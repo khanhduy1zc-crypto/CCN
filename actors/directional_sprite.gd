@@ -9,6 +9,7 @@ const FRAMES_PER_DIRECTION: int = 6
 const FRAME_W: int = 64
 const FRAME_H: int = 96
 var currently: String = "idle_S"
+var current_action: String = "idle"
 
 func _build_atlas(skin: String, states: Array) -> void:
 	var frameset: SpriteFrames = SpriteFrames.new()
@@ -111,11 +112,23 @@ func facing(direction: Vector2) -> String:
 	return DirectionResolver0212.resolve(direction, "S")
 
 func play_state(action: String, face: String) -> void:
-	var anim: String = "%s_%s" % [action, face]
+	var resolved_action: String = action
+	var anim: String = "%s_%s" % [resolved_action, face]
 	if not sprite_frames.has_animation(anim):
+		resolved_action = "idle"
 		anim = "idle_%s" % face
 	if not sprite_frames.has_animation(anim):
 		return
-	if animation != anim or not is_playing():
+	if animation != anim:
+		var preserve_phase: bool = resolved_action == current_action and is_playing() and sprite_frames.get_frame_count(anim) > 0
+		var prev_frame: int = frame
+		var prev_progress: float = frame_progress
+		play(anim)
+		if preserve_phase:
+			frame = prev_frame % sprite_frames.get_frame_count(anim)
+			frame_progress = prev_progress
+		current_action = resolved_action
+		currently = anim
+	elif not is_playing():
 		play(anim)
 	currently = anim

@@ -7,6 +7,13 @@ func _draw() -> void:
 	if game == null or game.player == null:
 		return
 	var player_at: Vector2 = game.player.position
+	if game.player.mouse_aim_enabled and not game.is_dialog_open():
+		var aim: Vector2 = DirectionResolver0212.normalize_or(game.player.facing)
+		var angle: float = aim.angle()
+		draw_arc(player_at, 20.0, angle - 0.38, angle + 0.38, 10, Color(0.85, 0.96, 0.88, 0.52), 1.8, true)
+		var tip: Vector2 = player_at + aim * 24.5
+		var side: Vector2 = Vector2(-aim.y, aim.x)
+		draw_colored_polygon(PackedVector2Array([tip, tip - aim * 5.0 + side * 3.0, tip - aim * 5.0 - side * 3.0]), Color(0.92, 0.99, 0.92, 0.70))
 	if game.save_data.cultivation.absorbing:
 		var now: float = float(Time.get_ticks_msec()) * 0.001
 		for index in range(7):

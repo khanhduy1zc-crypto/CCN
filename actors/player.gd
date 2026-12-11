@@ -16,11 +16,25 @@ var death_shown: bool = false
 var sprite: DirectionSprite021
 var mobility_visual: MobilityVisual023
 var wing_front: AnimatedSprite2D
+var shadow: Polygon2D
+var mouse_aim_enabled: bool = true
 
-const ACTOR_SCALE: Vector2 = Vector2(0.76, 0.76)
+const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)
 var _dir_name: String = "S"
 
+func _build_shadow() -> Polygon2D:
+	var poly := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for i in range(16):
+		var a: float = float(i) * TAU / 16.0
+		pts.append(Vector2(cos(a) * 16.0, sin(a) * 7.5))
+	poly.polygon = pts
+	poly.color = Color(0.03, 0.05, 0.04, 0.30)
+	return poly
+
 func _ready() -> void:
+	shadow = _build_shadow()
+	add_child(shadow)
 	# Add the mobility layer first: same world canvas as the actor (so terrain
 	# cannot hide it), but earlier sibling order keeps sword/wings behind body.
 	mobility_visual = MobilityVisual023.new()
@@ -54,12 +68,13 @@ func _physics_process(delta: float) -> void:
 	if cult.absorbing or game.is_dialog_open():
 		move_input = Vector2.ZERO
 	var input_dir: Vector2 = move_input.normalized() if move_input.length_squared() > 1.0 else move_input
-	# Walking controls facing in SCREEN/WORLD space. Aim is used only during an
-	# active directional cast, never as a persistent override of movement input.
+	# Movement direction is tracked separately from 360-degree cursor facing.
 	if input_dir.length_squared() > 0.015:
 		move_facing = input_dir.normalized()
 	var directional_cast: bool = action_timer > 0.0 and active_action in ["cast"]
-	if directional_cast:
+	if mouse_aim_enabled and not game.is_dialog_open():
+		facing = aim_facing
+	elif directional_cast:
 		facing = aim_facing
 	elif input_dir.length_squared() > 0.015:
 		facing = move_facing
@@ -79,7 +94,8 @@ func _physics_process(delta: float) -> void:
 	var candidate_y: Vector2 = position + Vector2(0.0, displacement.y)
 	if area.can_traverse_segment(position, candidate_y, collision_mode):
 		position.y = candidate_y.y
-	var actually_moved: bool = position.distance_squared_to(before_move) > 0.12
+	var actual_speed: float = position.distance_to(before_move) / maxf(delta, 0.0001)
+	var actually_moved: bool = input_dir.length_squared() > 0.015 and actual_speed > 8.0
 	var move_action: String = "walk" if actually_moved else "idle"
 	if move_action == "walk" and running:
 		move_action = "run"
@@ -93,13 +109,23 @@ func _physics_process(delta: float) -> void:
 		move_action = "hit"
 	# Tune animation cadence against *actual movement speed*, never position bob.
 	# State FPS is 10 (walk), 14 (run); 105/156 are reference movement speeds.
-	sprite.speed_scale = clampf(speed / (156.0 if move_action == "run" else 105.0), 0.65, 1.5) if move_action in ["walk", "run"] else 1.0
+	if move_action in ["walk", "run"]:
+		var ref_speed: float = 156.0 if move_action == "run" else 105.0
+		var backpedal: float = 0.9 if move_facing.dot(facing) < -0.35 else 1.0
+		sprite.speed_scale = clampf((actual_speed / ref_speed) * backpedal, 0.65, 1.5)
+	else:
+		sprite.speed_scale = 1.0
 	# Render-only anchor: feet and collision remain fixed. Flight altitude is
 	# applied to body AND wing/sword rig on the exact same frame.
 	sprite.offset = Vector2(0, -42) if travel_mode == "sword" else Vector2(0, -46)
 	_dir_name = DirectionResolver0212.resolve_stable(facing, _dir_name)
 	sprite.play_state(move_action, _dir_name)
-	sprite.position.y = -game.mobility.altitude if travel_mode != "ground" else 0.0
+	var altitude: float = game.mobility.altitude if travel_mode != "ground" else 0.0
+	sprite.position.y = -altitude
+	if shadow != null:
+		var alt_ratio: float = clampf(altitude / 72.0, 0.0, 0.45)
+		shadow.scale = Vector2.ONE * (1.0 - alt_ratio)
+		shadow.color = Color(0.03, 0.05, 0.04, 0.30 * (1.0 - alt_ratio))
 	if mobility_visual != null:
 		# Keep wings/sword aligned with the ascending character, not on the floor.
 		mobility_visual.position.y = sprite.position.y
@@ -107,17 +133,37 @@ func _physics_process(delta: float) -> void:
 		if wing_front != null:
 			wing_front.position.y = sprite.position.y
 
+func update_mouse_aim(mouse_world: Vector2) -> void:
+	var delta_pos: Vector2 = mouse_world - global_position
+	if delta_pos.length_squared() > 16.0:
+		aim_facing = delta_pos.normalized()
+
 func face_aim(direction: Vector2) -> void:
 	aim_facing = DirectionResolver0212.normalize_or(direction, facing)
 	facing = aim_facing
 	aim_lock = 0.70
 
-func action(which: String) -> void:
-	if action_timer > 0.08:
+func apply_attack_lunge(direction: Vector2, distance: float = 8.0) -> void:
+	if area == null:
+		return
+	var dir: Vector2 = DirectionResolver0212.normalize_or(direction, facing)
+	var travel_mode: String = game.mobility.mode if (game != null and game.mobility.active()) else "ground"
+	var collision_mode: String = travel_mode if (game != null and game.mobility.is_airborne()) else "ground"
+	var cand_x: Vector2 = position + Vector2(dir.x * distance, 0.0)
+	if area.can_traverse_segment(position, cand_x, collision_mode):
+		position.x = cand_x.x
+	var cand_y: Vector2 = position + Vector2(0.0, dir.y * distance)
+	if area.can_traverse_segment(position, cand_y, collision_mode):
+		position.y = cand_y.y
+
+func action(which: String, force_restart: bool = false) -> void:
+	if not force_restart and action_timer > 0.16:
 		return
 	active_action = which
-	action_timer = 0.42 if which in ["punch", "kick"] else 0.65
-	sprite.play_state(which, sprite.facing(facing))
+	action_timer = 0.34 if which in ["punch", "kick"] else 0.65
+	_dir_name = DirectionResolver0212.resolve_stable(facing, _dir_name)
+	sprite.stop()
+	sprite.play_state(which, _dir_name)
 
 func hit() -> void:
 	hurt_timer = 0.30

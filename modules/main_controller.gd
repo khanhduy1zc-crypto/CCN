@@ -33,6 +33,10 @@ var toast_throttle: float = 0.0
 var stun_timer: float = 0.0
 var dialog_open: bool = false
 var qa_mobility_session: bool = false # F8 isolated QA play session; save writes disabled
+var melee_combo_step: int = 0
+var melee_combo_timer: float = 0.0
+var melee_cooldown: float = 0.0
+var _foliage_sway_material: ShaderMaterial = null
 
 func _ready() -> void:
 	var existing: bool = save_data.load_game()
@@ -101,24 +105,60 @@ func _open_area(map_id: String, entry: String = "start", restoring: bool = false
 	elif mobility.active():
 		mobility.safe_ground = initial
 	transition_cooldown = 1.4
+	_apply_atmosphere(map_id)
 	if hud != null:
 		hud.show_area(str(area.map_data.get("name", map_id)))
 	if not restoring:
 		save_now(false)
 
+func _apply_atmosphere(map_id: String) -> void:
+	var tint_node: CanvasModulate = get_node_or_null("BiomeTint")
+	if tint_node == null:
+		tint_node = CanvasModulate.new()
+		tint_node.name = "BiomeTint"
+		add_child(tint_node)
+	match map_id:
+		"co_nguyet_trai":
+			tint_node.color = Color(1.02, 0.99, 0.94, 1.0)
+		"ngoai_trai", "duoi_chan_nui":
+			tint_node.color = Color(0.95, 0.99, 0.96, 1.0)
+		"nui_thanh_mao":
+			tint_node.color = Color(0.93, 0.97, 1.02, 1.0)
+		_:
+			tint_node.color = Color.WHITE
+	var motes: CPUParticles2D = camera.get_node_or_null("AmbientMotes")
+	if motes == null:
+		motes = CPUParticles2D.new()
+		motes.name = "AmbientMotes"
+		motes.z_index = 4
+		motes.amount = 26
+		motes.lifetime = 5.5
+		motes.preprocess = 2.0
+		motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		motes.emission_rect_extents = Vector2(680.0, 380.0)
+		motes.direction = Vector2(0.7, 0.35)
+		motes.spread = 28.0
+		motes.initial_velocity_min = 8.0
+		motes.initial_velocity_max = 22.0
+		motes.gravity = Vector2(0.0, 2.0)
+		motes.scale_amount_min = 1.5
+		motes.scale_amount_max = 3.0
+		camera.add_child(motes)
+	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else Color(0.76, 0.95, 0.84, 0.26)
+
 func _build_objects() -> void:
 	var objects: Dictionary = area.map_data.get("objects", {})
 	for building in objects.get("buildings", []):
 		var kind: String = str(building.get("kind", "cottage_0"))
-		# Keep former sprite anchors/collisions; scale reference buildings to legible RPG size.
-		var building_scale: float = 1.22 if area.uses_environment_v025(kind) else 0.78
-		_add_sprite(kind, Vector2i(int(building.get("x", 0)), int(building.get("y", 0))), building_scale, building)
+		# Balanced RPG proportion against 0.90x actors: buildings tower naturally without dwarfing characters.
+		var building_scale: float = 1.06 if area.uses_environment_v025(kind) else 0.85
+		_add_sprite(kind, Vector2i(int(building.get("x", 0)), int(building.get("y", 0))), building_scale, building, true)
 	for tree in objects.get("decorations", []):
 		var kind: String = str(tree.get("kind", "pine_0"))
-		var tree_scale: float = 0.95 if kind == "broadleaf_1" else (1.12 if area.uses_environment_v025(kind) else 0.85)
-		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale)
+		var tree_scale: float = 0.94 if kind == "broadleaf_1" else (1.06 if area.uses_environment_v025(kind) else 0.88)
+		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, true)
 	for obstacle in objects.get("traversal_obstacles", []):
-		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.68)
+		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.72, {}, false, false)
 	for data in objects.get("npcs", []):
 		var npc: Npc021 = NpcScript.new()
 		npc.initialize(data, area, self)
@@ -162,20 +202,73 @@ func _resource_info(raw: Dictionary) -> Dictionary:
 		return {"item_id": "linh_thao", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Linh thảo", "icon": "res://assets/item_herb.png"}
 	return {"item_id": "co_lieu", "amount": 1, "label": "Dấu Cổ liệu", "icon": "res://assets/item_gu_material.png"}
 
-func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_data: Dictionary = {}) -> void:
+func _get_foliage_sway_material() -> ShaderMaterial:
+	if _foliage_sway_material != null:
+		return _foliage_sway_material
+	var shader := Shader.new()
+	shader.code = "\n".join([
+		"shader_type canvas_item;",
+		"void vertex() {",
+		"\tfloat top_weight = clamp(1.0 - UV.y, 0.0, 1.0);",
+		"\tVERTEX.x += sin(TIME * 1.45 + VERTEX.x * 0.03) * top_weight * top_weight * 2.4;",
+		"}"
+	])
+	_foliage_sway_material = ShaderMaterial.new()
+	_foliage_sway_material.shader = shader
+	return _foliage_sway_material
+
+func _add_lantern_glow(parent_node: Node2D, local_pos: Vector2) -> void:
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for ring in [[34.0, 0.06], [20.0, 0.09], [10.0, 0.12]]:
+		var glow := Polygon2D.new()
+		var pts := PackedVector2Array()
+		var r: float = float(ring[0])
+		for i in range(16):
+			var a: float = float(i) * TAU / 16.0
+			pts.append(Vector2(cos(a) * r, sin(a) * r * 0.75))
+		glow.polygon = pts
+		glow.position = local_pos
+		glow.color = Color(1.0, 0.76, 0.34, float(ring[1]))
+		glow.material = mat
+		parent_node.add_child(glow)
+
+func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_data: Dictionary = {}, is_building: bool = false, sway_foliage: bool = false) -> void:
 	var display: Sprite2D = Sprite2D.new()
 	display.texture = area.texture_for_name(name)
 	if display.texture == null:
 		return
 	display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	display.position = area.tile_world(cell)
+	var world_anchor: Vector2 = area.tile_world(cell)
 	display.scale = Vector2.ONE * scale_factor
-	display.offset = Vector2(0, -display.texture.get_height() * 0.5 + 18)
+	if is_building:
+		# Place Y-sort split line along the building's front foundation baseline instead of
+		# its bottommost tip so characters walking beside front walls/steps stay in front.
+		var sort_lift: float = 26.0
+		display.position = world_anchor + Vector2(0.0, -sort_lift)
+		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 14.0 + sort_lift / scale_factor)
+	else:
+		display.position = world_anchor
+		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 12.0)
+		var shadow := Polygon2D.new()
+		shadow.show_behind_parent = true
+		var rx: float = clampf(float(display.texture.get_width()) * 0.22, 12.0, 36.0)
+		var ry: float = clampf(rx * 0.42, 6.0, 15.0)
+		var pts := PackedVector2Array()
+		for i in range(16):
+			var a: float = float(i) * TAU / 16.0
+			pts.append(Vector2(cos(a) * rx, sin(a) * ry + 3.0))
+		shadow.polygon = pts
+		shadow.color = Color(0.03, 0.05, 0.04, 0.22)
+		display.add_child(shadow)
+	if sway_foliage:
+		display.material = _get_foliage_sway_material()
 	actors_root.add_child(display)
 	if not building_data.is_empty() and str(building_data.get("label", "")) != "" and str(building_data.get("interact", "")) != "":
+		_add_lantern_glow(display, Vector2(0.0, 4.0))
 		var sign: NameDisplay0212 = NameScript.new()
 		actors_root.add_child(sign)
-		sign.global_position = display.global_position + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.85)
+		sign.global_position = world_anchor + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.82)
 		sign.configure(building_data, self, true)
 
 func _process(delta: float) -> void:
@@ -183,6 +276,11 @@ func _process(delta: float) -> void:
 	toast_throttle = maxf(0.0, toast_throttle - delta)
 	transition_cooldown = maxf(0.0, transition_cooldown - delta)
 	stun_timer = maxf(0.0, stun_timer - delta)
+	melee_cooldown = maxf(0.0, melee_cooldown - delta)
+	if melee_combo_timer > 0.0:
+		melee_combo_timer = maxf(0.0, melee_combo_timer - delta)
+		if melee_combo_timer == 0.0:
+			melee_combo_step = 0
 	gu_system.tick(delta, save_data, elapsed)
 	save_data.cultivation.tick(delta)
 	if mobility.active():
@@ -198,6 +296,9 @@ func _process(delta: float) -> void:
 			dropped.show_near_player(dropped.position.distance_to(player.position) <= 100.0)
 	player.move_input = _read_move_input()
 	player.running = Input.is_key_pressed(KEY_SHIFT)
+	player.mouse_aim_enabled = (hud == null or not hud.touch_mode) and not dialog_open and stun_timer <= 0.0
+	if player.mouse_aim_enabled:
+		player.update_mouse_aim(get_global_mouse_position())
 	if dialog_open or stun_timer > 0.0:
 		player.move_input = Vector2.ZERO
 	if Input.is_key_pressed(KEY_T) and not dialog_open:
@@ -223,6 +324,17 @@ func _read_move_input() -> Vector2:
 	if hud != null and hud.touch_mode and hud.joystick.vector.length() > 0.08:
 		desired = hud.joystick.vector
 	return desired.limit_length(1.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if dialog_open or stun_timer > 0.0:
+			return
+		if hud != null and (hud.touch_mode or (hud.modal != null and hud.modal.visible)):
+			return
+		if is_instance_valid(player):
+			player.update_mouse_aim(get_global_mouse_position())
+			player.face_aim(player.aim_facing)
+		perform_melee_combo()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -285,6 +397,40 @@ func save_now(show_notice: bool = true) -> void:
 func is_dialog_open() -> bool:
 	return dialog_open
 
+func perform_melee_combo() -> String:
+	if dialog_open or stun_timer > 0.0 or melee_cooldown > 0.0:
+		return ""
+	if save_data.cultivation.absorbing:
+		_notice("Đang hấp thu nguyên thạch")
+		return ""
+	var step: int = melee_combo_step
+	var anim_action: String = "kick" if step == 2 else "punch"
+	var fx_action: String = "kick" if step == 2 else ("punch_2" if step == 1 else "punch")
+	var power: float = 12.5 if step == 2 else (8.5 if step == 1 else 7.0)
+	var reach: float = 112.0 if step == 2 else 84.0
+	melee_combo_step = (step + 1) % 3
+	melee_combo_timer = 1.0
+	melee_cooldown = 0.34 if step == 2 else 0.24
+	if is_instance_valid(player):
+		player.apply_attack_lunge(player.facing, 11.0 if step == 2 else 6.0)
+		player.action(anim_action, true)
+	_apply_melee_hit(fx_action, power, reach)
+	return fx_action
+
+func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> void:
+	var power: float = base_power
+	if gu_system.has_buff("strength"):
+		power *= 1.75
+	var fx: AttackFx021 = AttackScript.new()
+	actors_root.add_child(fx)
+	fx.configure(player.position + player.facing * 32.0, player.facing, fx_action)
+	for enemy in active_enemies:
+		if not is_instance_valid(enemy) or enemy.state == "dead":
+			continue
+		var separation: Vector2 = enemy.position - player.position
+		if separation.length() < reach and separation.normalized().dot(player.facing) > 0.28:
+			enemy.take_hit(power)
+
 func perform_action(action_id: String) -> void:
 	if dialog_open and action_id != "absorb":
 		return
@@ -295,17 +441,8 @@ func perform_action(action_id: String) -> void:
 				return
 			player.action(action_id)
 			var power: float = 11.0 if action_id == "kick" else 7.0
-			if gu_system.has_buff("strength"):
-				power *= 1.75
-			var fx: AttackFx021 = AttackScript.new()
-			actors_root.add_child(fx)
-			fx.configure(player.position + player.facing * 32.0, player.facing, action_id)
-			for enemy in active_enemies:
-				if not is_instance_valid(enemy) or enemy.state == "dead":
-					continue
-				var separation: Vector2 = enemy.position - player.position
-				if separation.length() < (108.0 if action_id == "kick" else 79.0) and separation.normalized().dot(player.facing) > 0.30:
-					enemy.take_hit(power)
+			var reach: float = 108.0 if action_id == "kick" else 79.0
+			_apply_melee_hit(action_id, power, reach)
 		"interact": _interact()
 		"absorb":
 			if mobility.active():

@@ -172,8 +172,9 @@ func is_walkable_tile(cell: Vector2i, traversal_mode: String = "ground") -> bool
 	if flag in ["shallow_water", "low_gap", "low_rock"] and not airborne:
 		return false
 	for item in buildings:
+		var rad: float = float(item.get("rad", 1.8))
 		var diff: Vector2 = Vector2(float(cell.x) - float(item.get("x", 0)), float(cell.y) - float(item.get("y", 0)))
-		if diff.length_squared() < 2.3:
+		if diff.length_squared() < rad * rad:
 			return false
 	for item in decorations:
 		var diff: Vector2 = Vector2(float(cell.x) - float(item.get("x", 0)), float(cell.y) - float(item.get("y", 0)))

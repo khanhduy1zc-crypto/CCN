@@ -7,13 +7,26 @@ var npc_info: Dictionary = {}
 var anchor: Vector2
 var target: Vector2
 var think_timer: float = 0.0
+var dwell_timer: float = 0.0
 var path: PackedVector2Array = PackedVector2Array()
 var waypoint_index: int = 0
 var sprite: DirectionSprite021
 var name_display: NameDisplay0212
-const NPC_SCALE: Vector2 = Vector2(0.76, 0.76)
+var shadow: Polygon2D
+const NPC_SCALE: Vector2 = Vector2(0.90, 0.90)
+const NPC_WALK_SPEED: float = 46.0
 var face: Vector2 = Vector2(0, 1)
 var _dir_name: String = "S"
+
+func _build_shadow() -> Polygon2D:
+	var poly := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for i in range(16):
+		var a: float = float(i) * TAU / 16.0
+		pts.append(Vector2(cos(a) * 15.0, sin(a) * 7.0))
+	poly.polygon = pts
+	poly.color = Color(0.03, 0.05, 0.04, 0.28)
+	return poly
 
 func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	npc_info = data.duplicate(true)
@@ -24,6 +37,8 @@ func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	target = anchor
 
 func _ready() -> void:
+	shadow = _build_shadow()
+	add_child(shadow)
 	sprite = DirectionSprite021.new()
 	add_child(sprite)
 	var role: String = str(npc_info.get("role", "villager"))
@@ -45,7 +60,7 @@ func _ready() -> void:
 	name_display = NameDisplay0212.new()
 	add_child(name_display)
 	name_display.configure(npc_info, game)
-	name_display.position.y = -76.0
+	name_display.position.y = -88.0
 
 func _physics_process(delta: float) -> void:
 	if game == null or area == null:
@@ -57,10 +72,15 @@ func _physics_process(delta: float) -> void:
 	if position.distance_to(game.player.position) > 850.0:
 		sprite.play_state("idle", _dir_name)
 		return # Do not pathfind for off-screen NPCs every frame.
+	if dwell_timer > 0.0:
+		dwell_timer = maxf(0.0, dwell_timer - delta)
+		sprite.speed_scale = 1.0
+		sprite.play_state("idle", _dir_name)
+		return
 	think_timer -= delta
 	if think_timer <= 0.0:
-		think_timer = randf_range(1.0, 2.4)
-		if position.distance_to(anchor) > 240.0:
+		think_timer = randf_range(1.4, 2.8)
+		if position.distance_to(anchor) > 220.0:
 			target = anchor
 		else:
 			var offset: Vector2i = Vector2i(randi_range(-3, 3), randi_range(-3, 3))
@@ -70,26 +90,35 @@ func _physics_process(delta: float) -> void:
 				target = area.tile_world(desired)
 		path = area.find_path(position, target)
 		waypoint_index = 0
-	while waypoint_index < path.size() and position.distance_to(path[waypoint_index]) < 7.0:
+	while waypoint_index < path.size() and position.distance_to(path[waypoint_index]) < 8.0:
 		waypoint_index += 1
 	var destination: Vector2 = target
 	if waypoint_index < path.size():
 		destination = path[waypoint_index]
-	elif position.distance_to(destination) < 7.0:
+	elif position.distance_to(destination) < 8.0:
+		dwell_timer = randf_range(1.4, 3.2)
+		sprite.speed_scale = 1.0
 		sprite.play_state("idle", _dir_name)
 		return
 	var direction: Vector2 = (destination - position).normalized()
-	# Pathfinding gives SCREEN-space movement; do not smooth the VECTOR across
-	# opposite headings: interpolation can temporarily turn a moving NPC backwards.
 	face = direction
 	_dir_name = DirectionResolver0212.resolve_stable(face, _dir_name)
-	var step: Vector2 = direction * 44.0 * delta
-	if area.is_walkable_world(position + step):
-		position += step
-		sprite.speed_scale = 0.64 # 44 px/s NPC walking gait matched to 0.76 scale
+	var before_move: Vector2 = position
+	var displacement: Vector2 = direction * NPC_WALK_SPEED * delta
+	var cand_x: Vector2 = position + Vector2(displacement.x, 0.0)
+	if area.can_traverse_segment(position, cand_x, "ground"):
+		position.x = cand_x.x
+	var cand_y: Vector2 = position + Vector2(0.0, displacement.y)
+	if area.can_traverse_segment(position, cand_y, "ground"):
+		position.y = cand_y.y
+	var actual_speed: float = position.distance_to(before_move) / maxf(delta, 0.0001)
+	if actual_speed > 6.0:
+		sprite.speed_scale = clampf(actual_speed / 82.0, 0.5, 0.85)
 		sprite.play_state("walk", _dir_name)
 	else:
-		think_timer = 0.0
+		path.clear()
+		dwell_timer = randf_range(0.8, 1.6)
+		sprite.speed_scale = 1.0
 		sprite.play_state("idle", _dir_name)
 
 func turn_to_player() -> void:
