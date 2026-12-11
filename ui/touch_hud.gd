@@ -283,7 +283,7 @@ func _process(delta: float) -> void:
 		return
 	var cult: Cultivation021 = game.save_data.cultivation
 	header_left.text = "PHƯƠNG NGUYÊN  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
-	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + str(game.area.map_data.get("name", "Thanh Mao Sơn"))
+	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + str(game.area.map_data.get("name", "Thanh Mao Sơn") if game.area != null else "Thanh Mao Sơn")
 	hp_bar.max_value = float(game.save_data.max_hp)
 	hp_bar.value = float(game.save_data.hp)
 	essence_bar.max_value = maxf(1.0, cult.max_essence())
@@ -294,7 +294,7 @@ func _process(delta: float) -> void:
 	if quest_label != null:
 		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
 		quest_label.text = "%s · %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
-	var boss: Enemy021 = game.get_active_boss()
+	var boss = game.get_active_boss()
 	boss_label.text = "%s  %d / %d HP" % [boss.display_title().to_upper(), int(boss.hp), int(boss.max_hp)] if boss != null else ""
 	boss_bar.visible = boss != null
 	boss_portrait.visible = boss != null

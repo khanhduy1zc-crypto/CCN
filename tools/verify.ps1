@@ -13,20 +13,20 @@ try {
         throw "GDScript syntax audit failed with exit code $LASTEXITCODE"
     }
 
-    Write-Host "`n=== [2/3] Python Static & Asset Tests ===" -ForegroundColor Cyan
+    Write-Host "`n=== [2/3] Python 3D Architecture & Data Tests ===" -ForegroundColor Cyan
     python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pytest') else 1)"
     if ($LASTEXITCODE -eq 0) {
-        python -m pytest tests/
+        python -m pytest tests/test_3d_architecture.py
         if ($LASTEXITCODE -ne 0) {
             throw "pytest failed with exit code $LASTEXITCODE"
         }
     } elseif ($RequirePytest) {
         throw "pytest is not installed. Run: pip install pytest pillow"
     } else {
-        Write-Host "[SKIP] pytest not installed (run 'pip install pytest pillow' to enable Python asset tests)." -ForegroundColor Yellow
+        Write-Host "[SKIP] pytest not installed (run 'pip install pytest pillow' to enable Python tests)." -ForegroundColor Yellow
     }
 
-    Write-Host "`n=== [3/3] Godot Headless Runtime Smoke ===" -ForegroundColor Cyan
+    Write-Host "`n=== [3/3] Godot 4.7.2 Headless 3D Runtime Smoke ===" -ForegroundColor Cyan
     $GodotBin = $env:GODOT_BIN
     if (-not $GodotBin) {
         $cmd = Get-Command godot -ErrorAction SilentlyContinue
@@ -43,10 +43,7 @@ try {
 
     Write-Host "Using Godot: $GodotBin"
     $SmokeScripts = @(
-        "res://tests/v025_rc2_runtime.gd",
-        "res://tests/runtime_smoke.gd",
-        "res://tests/movement_aim_scale_runtime.gd",
-        "res://tests/gu_skills_vfx_runtime.gd",
+        "res://tests/world3d_rebuild_runtime.gd",
         "res://tests/story_boss_progression_runtime.gd"
     )
     foreach ($script in $SmokeScripts) {

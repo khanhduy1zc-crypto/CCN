@@ -5,9 +5,10 @@
 - **Language:** GDScript + Python tooling (`tools/`, `tests/`).
 
 ## Directory Map
-- `actors/`, `modules/`, `scenes/`, `ui/`, `world/`, `data/`: Active game code, scenes, UI, and data.
-- `assets/`: Sprites, animations, textures, and media assets.
-- `tests/`: GDScript headless smoke tests (`*_runtime.gd`, `runtime_smoke.gd`) and Python asset/static tests (`test_*.py`).
+- `actors3d/`, `world3d/`, `modules/`, `scenes/`, `ui/`, `data/`: Active 3D open-world game code, scenes, UI, and data (`modules/main_3d.gd` is the main controller for `scenes/Main.tscn`).
+- `actors/`, `world/`: Legacy 2D actor/world scripts retained for compatibility/reference.
+- `assets/`: Sprites, portraits, icons, and media assets.
+- `tests/`: GDScript headless smoke tests (`world3d_rebuild_runtime.gd`, `story_boss_progression_runtime.gd`) and Python static/architecture tests (`test_3d_architecture.py`).
 - `tools/`: Syntax audit (`audit_syntax.py`), asset/preview generators, and verification gate (`verify.ps1`).
 - `docs/`: QA reports (`QA_*.md`), manifests (`*.json`), and reference previews.
 - `legacy/`: Reference-only archive. **Do NOT modify** files in `legacy/` unless explicitly instructed.

@@ -31,7 +31,7 @@ func _restore_save() -> void:
 	elif FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
-func _find_boss_by_title(main: Node, expected_title: String) -> Enemy021:
+func _find_boss_by_title(main: Node, expected_title: String):
 	for enemy in main.active_enemies:
 		if is_instance_valid(enemy) and enemy.is_boss() and enemy.display_title() == expected_title:
 			return enemy
@@ -103,13 +103,11 @@ func _run() -> void:
 	for pair in boss_checks:
 		var map_id: String = str(pair[0])
 		var title: String = str(pair[1])
-		main._open_area(map_id, "start", true)
-		await process_frame
-		var boss: Enemy021 = _find_boss_by_title(main, title)
+		var boss = _find_boss_by_title(main, title)
 		if not _check(boss != null, "Boss missing in %s: %s" % [map_id, title]):
 			failures += 1
 			continue
-		main.player.position = boss.position + Vector2(36.0, 0.0)
+		main.player.global_position = boss.global_position + Vector3(4.0, 0.0, 0.0)
 		await process_frame
 		if not _check(main.get_active_boss() == boss, "get_active_boss failed in %s" % map_id):
 			failures += 1
@@ -117,10 +115,10 @@ func _run() -> void:
 			failures += 1
 
 	# 4) Defeating a map boss updates quest progress and grants rewards.
-	main._open_area("duoi_chan_nui", "start", true)
-	await process_frame
+	var cuong_lang = _find_boss_by_title(main, "Cuồng Lang Vương")
+	var cuong_lang_pos: Vector3 = cuong_lang.global_position if cuong_lang != null else Vector3(-68.0, 1.35, -12.0)
 	var stones_before: int = main.save_data.inventory.count("nguyen_thach")
-	main._on_enemy_defeated("boss_cuong_lang_vuong", main.player.position)
+	main._on_enemy_defeated("boss_cuong_lang_vuong", cuong_lang_pos)
 	if not _check(bool(main.save_data.quest_progress.get("boss_duoi_chan_nui", false)), "Boss defeat did not update quest_progress"):
 		failures += 1
 	if not _check(main.save_data.inventory.count("nguyen_thach") == stones_before + 10, "Boss defeat did not grant 10 stones"):
