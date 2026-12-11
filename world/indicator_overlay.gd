@@ -11,6 +11,11 @@ func _draw() -> void:
 		_draw_moonlight_aim(player_at, game.player.facing)
 	if game.save_data.cultivation.absorbing:
 		_draw_absorbing_aura(player_at)
+	if game.gu_system != null:
+		if game.gu_system.has_buff("strength"):
+			_draw_strength_aura(player_at)
+		if game.gu_system.has_buff("speed"):
+			_draw_speed_aura(player_at)
 	if game.gu_system.shield_active:
 		var fraction: float = game.gu_system.shield_hp / maxf(1.0, game.gu_system.shield_max_hp)
 		var pulse: float = game.gu_system.shield_flash
@@ -82,3 +87,58 @@ func _draw_absorbing_aura(player_at: Vector2) -> void:
 		var fade: float = sin(prog * PI)
 		var wisp_at: Vector2 = aperture_center + Vector2(cos(theta) * 28.0 * dist_scale, sin(theta) * 12.0 * dist_scale - prog * 2.0)
 		draw_circle(wisp_at, 1.4 + 0.5 * fade, Color(0.68, 0.97, 0.88, 0.52 * fade))
+
+func _draw_strength_aura(player_at: Vector2) -> void:
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var pulse: float = 0.5 + 0.5 * sin(now * 4.2)
+	var foot_center: Vector2 = player_at + Vector2(0.0, -5.0)
+	var ring_pts: PackedVector2Array = PackedVector2Array()
+	var rx: float = 17.5 + 2.2 * pulse
+	var ry: float = 7.8 + 1.0 * pulse
+	for step in range(25):
+		var theta: float = float(step) * TAU / 24.0
+		ring_pts.append(foot_center + Vector2(cos(theta) * rx, sin(theta) * ry))
+	draw_polyline(ring_pts, Color(0.92, 0.54, 0.16, 0.46 + 0.18 * pulse), 2.0, true)
+	for side_sign in [-1.0, 1.0]:
+		var shoulder_at: Vector2 = player_at + Vector2(side_sign * 13.0, -30.0)
+		var arc_dir: float = 0.0 if side_sign > 0.0 else PI
+		draw_arc(shoulder_at, 8.5 + 2.0 * pulse, arc_dir - 0.85, arc_dir + 0.85, 10, Color(1.0, 0.76, 0.24, 0.55 + 0.20 * pulse), 2.2, true)
+		draw_circle(shoulder_at + Vector2(side_sign * 2.0, 3.0), 3.0 + 0.8 * pulse, Color(1.0, 0.84, 0.36, 0.24 + 0.12 * pulse))
+	for i in range(6):
+		var prog: float = fmod(now * 1.15 + float(i) * 0.167, 1.0)
+		var sway: float = sin(now * 5.0 + float(i) * 1.7) * 3.5
+		var x_off: float = lerpf(-15.0, 15.0, float(i) / 5.0) + sway
+		var spark_at: Vector2 = player_at + Vector2(x_off, lerpf(-10.0, -52.0, prog))
+		var alpha: float = sin(prog * PI)
+		draw_circle(spark_at, 2.2 * (1.0 - 0.3 * prog), Color(1.0, 0.80, 0.26, 0.78 * alpha))
+
+func _draw_speed_aura(player_at: Vector2) -> void:
+	var game = get_parent()
+	if game == null or game.player == null:
+		return
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var foot_center: Vector2 = player_at + Vector2(0.0, -4.0)
+	var base_ring: PackedVector2Array = PackedVector2Array()
+	for step in range(25):
+		var theta: float = float(step) * TAU / 24.0
+		base_ring.append(foot_center + Vector2(cos(theta) * 19.0, sin(theta) * 8.5))
+	draw_polyline(base_ring, Color(0.45, 0.82, 1.0, 0.36), 1.6, true)
+	for seg in range(2):
+		var base_a: float = now * 4.4 + float(seg) * PI
+		var arc_pts: PackedVector2Array = PackedVector2Array()
+		for step in range(8):
+			var theta: float = base_a + float(step) * (1.15 / 7.0)
+			arc_pts.append(foot_center + Vector2(cos(theta) * 22.0, sin(theta) * 9.8))
+		draw_polyline(arc_pts, Color(0.66, 0.56, 1.0, 0.68), 2.0, true)
+	var vel: Vector2 = game.player.move_velocity
+	if vel.length_squared() > 256.0:
+		var move_dir: Vector2 = vel.normalized()
+		var side: Vector2 = Vector2(-move_dir.y, move_dir.x)
+		var waist: Vector2 = player_at + Vector2(0.0, -24.0)
+		for i in range(3):
+			var step_phase: float = fmod(now * 3.5 + float(i) * 0.33, 1.0)
+			var dist: float = 16.0 + float(i) * 10.0 + step_phase * 6.0
+			var tip: Vector2 = waist - move_dir * dist
+			var wing_back: Vector2 = tip - move_dir * 8.0
+			var col: Color = Color(0.52, 0.84, 1.0, (0.68 - 0.16 * float(i)) * (1.0 - 0.3 * step_phase))
+			draw_polyline(PackedVector2Array([wing_back + side * 8.0, tip, wing_back - side * 8.0]), col, 2.0, true)

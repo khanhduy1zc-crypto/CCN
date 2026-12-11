@@ -5,12 +5,16 @@ var direction: Vector2 = Vector2.RIGHT
 var life: float = 0.25
 var max_life: float = 0.25
 var fx_type: String = "punch"
+var empowered: bool = false
 
-func configure(at: Vector2, direction_value: Vector2, effect: String) -> void:
+func configure(at: Vector2, direction_value: Vector2, effect: String, is_empowered: bool = false) -> void:
 	position = at
-	direction = direction_value.normalized()
+	direction = direction_value.normalized() if direction_value.length_squared() > 0.001 else Vector2.RIGHT
 	fx_type = effect
+	empowered = is_empowered
 	max_life = 0.28 if effect == "kick" else 0.22
+	if empowered:
+		max_life += 0.04
 	life = max_life
 
 func _process(delta: float) -> void:
@@ -30,3 +34,12 @@ func _draw() -> void:
 		var a: float = angle + flip_dir * (-0.65 + float(i) * 0.36)
 		var midpoint: Vector2 = Vector2.from_angle(a) * (18.0 + float(i) * 10.0)
 		draw_arc(midpoint, length * (0.45 + 0.15 * float(i)), a - 0.7, a + 0.45, 14, color, 3.0 if fx_type == "kick" else 2.5, true)
+	if empowered:
+		var outer_amber: Color = Color(1.0, 0.72, 0.20, fade * 0.90)
+		var outer_bronze: Color = Color(0.86, 0.44, 0.10, fade * 0.68)
+		for i in range(2):
+			var a: float = angle + flip_dir * (-0.42 + float(i) * 0.54)
+			var shock_mid: Vector2 = Vector2.from_angle(a) * (24.0 + float(i) * 12.0)
+			var shock_r: float = length * (0.68 + 0.18 * float(i))
+			draw_arc(shock_mid, shock_r, a - 0.78, a + 0.52, 16, outer_bronze, 5.5, true)
+			draw_arc(shock_mid, shock_r * 0.95, a - 0.70, a + 0.46, 16, outer_amber, 3.2, true)

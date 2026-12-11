@@ -14,6 +14,8 @@ const AttackTargetingScript: GDScript = preload("res://world/attack_targeting.gd
 const AttackScript: GDScript = preload("res://world/attack_fx.gd")
 const NameScript: GDScript = preload("res://actors/name_display.gd")
 const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
+const IndicatorOverlayScript: GDScript = preload("res://world/indicator_overlay.gd")
+const GuSkillFxScript: GDScript = preload("res://world/gu_skill_fx.gd")
 
 var save_data: SaveData021 = SaveData021.new()
 var gu_system: GuSystem021 = GuSystem021.new()
@@ -39,6 +41,8 @@ var melee_cooldown: float = 0.0
 var _foliage_sway_material: ShaderMaterial = null
 var _shake_timer: float = 0.0
 var _shake_intensity: float = 0.0
+var _trail_fx_timer: float = 0.0
+var _was_shield_active: bool = false
 const SHAKE_DURATION: float = 0.10
 
 func _ready() -> void:
@@ -47,8 +51,12 @@ func _ready() -> void:
 		save_data.area_id = "co_nguyet_trai"
 	gu_system.load_database()
 	gu_system.restore_defense_state(save_data.defense_state, save_data, elapsed)
+	_was_shield_active = gu_system.shield_active
 	for gu_id in save_data.cooldowns_remaining.keys():
 		save_data.inventory.cooldown_until[gu_id] = elapsed + maxf(0.0, float(save_data.cooldowns_remaining[gu_id]))
+	var world_fx: Node = get_node_or_null("WorldFx")
+	if world_fx != null and world_fx.get_script() == null:
+		world_fx.set_script(IndicatorOverlayScript)
 	actors_root = $ActorsAndObjects
 	# Y-sort buildings/trees/actors by their ground foot-pivot, not node creation order.
 	actors_root.y_sort_enabled = true
@@ -285,6 +293,9 @@ func _process(delta: float) -> void:
 		if melee_combo_timer == 0.0:
 			melee_combo_step = 0
 	gu_system.tick(delta, save_data, elapsed)
+	if _was_shield_active and not gu_system.shield_active and is_instance_valid(player) and actors_root != null:
+		GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "jade_shatter")
+	_was_shield_active = gu_system.shield_active
 	save_data.cultivation.tick(delta)
 	if mobility.active():
 		var flying: Dictionary = mobility.update(delta, save_data.cultivation, area, player.position)
@@ -294,6 +305,18 @@ func _process(delta: float) -> void:
 	scout_tracker.tick(delta, self)
 	if not is_instance_valid(player):
 		return
+	var is_moving: bool = player.move_velocity.length_squared() > 64.0 or player.move_input.length_squared() > 0.015
+	if is_moving and (mobility.active() or gu_system.has_buff("speed")):
+		_trail_fx_timer -= delta
+		if _trail_fx_timer <= 0.0:
+			_trail_fx_timer = 0.09
+			var trail_dir: Vector2 = player.move_velocity.normalized() if player.move_velocity.length_squared() > 1.0 else player.facing
+			if mobility.active():
+				GuSkillFxScript.spawn(actors_root, player.position + Vector2(0.0, -mobility.altitude - 16.0), "flight_trail", trail_dir)
+			if gu_system.has_buff("speed"):
+				GuSkillFxScript.spawn(actors_root, player.position + Vector2(0.0, -24.0), "speed_afterimage", trail_dir)
+	else:
+		_trail_fx_timer = 0.0
 	for dropped in active_pickups:
 		if is_instance_valid(dropped):
 			dropped.show_near_player(dropped.position.distance_to(player.position) <= 100.0)
@@ -434,7 +457,7 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 		power *= 1.75
 	var fx: AttackFx021 = AttackScript.new()
 	actors_root.add_child(fx)
-	fx.configure(player.position + player.facing * 32.0, player.facing, fx_action)
+	fx.configure(player.position + player.facing * 32.0, player.facing, fx_action, gu_system.has_buff("strength"))
 	var landed: bool = false
 	for enemy in active_enemies:
 		if not is_instance_valid(enemy) or enemy.state == "dead":
@@ -526,10 +549,13 @@ func _talk_to(info: Dictionary) -> void:
 			options = [{"id": "rest", "label": "Nghỉ (2 nguyên thạch)"}, {"id": "rumor", "label": "Hỏi tin"}]
 		"shop":
 			lines = ["Linh thảo tươi, Cổ liệu thô. Nguyên thạch trao tay, hàng trao tay.", "Các Cổ di chuyển chỉ phù hợp ngoài trại, nơi đủ khoảng trống."]
-			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_gu_material", "label": "Mua Cổ liệu (3 nguyên thạch)"}, {"id": "buy_hoa_tien", "label": "Hỏa Tiễn Cổ (8 nguyên thạch)"}]
+			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_gu_material", "label": "Mua Cổ liệu (3 nguyên thạch)"}, {"id": "buy_hoa_tien", "label": "Hỏa Tiễn Cổ (8 nguyên thạch)"}, {"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"}]
 			if save_data.cultivation.rank >= 2:
 				options.append({"id": "buy_kiem_don", "label": "Kiếm Độn Cổ · 18 nguyên thạch"})
 				options.append({"id": "buy_canh_duc", "label": "Cánh Dực Cổ · 24 nguyên thạch"})
+		"herbalist":
+			lines = ["Thảo Mộc Cổ giúp ổn định khí huyết, hồi sinh lực khi săn thú ngoài trại.", "Cần linh thảo hay muốn luyện hóa Thảo Mộc Cổ?"]
+			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"}, {"id": "close", "label": "Rời đi"}]
 		_:
 			lines = ["%s nhìn quanh rồi chào khẽ." % name, "Gần đây rừng Thanh Mao có tiếng thú hú. Đừng đi sâu nếu chưa đủ sức."]
 			options = [{"id": "rumor", "label": "Nghe tin"}, {"id": "close", "label": "Rời đi"}]
@@ -587,6 +613,17 @@ func apply_dialog_choice(action: String) -> void:
 				_notice("Hỏa Tiễn Cổ đã gán phím 6 · ngắm chuột để bắn")
 			else:
 				_notice("Cần 8 nguyên thạch")
+		"buy_thao_moc":
+			if not save_data.cultivation.awakened:
+				_notice("Phải Khai Khiếu để luyện hóa Thảo Mộc Cổ")
+			elif save_data.inventory.owned_gu.has("thao_moc"):
+				_notice("Đã sở hữu Thảo Mộc Cổ")
+			elif save_data.inventory.spend("nguyen_thach", 10):
+				save_data.inventory.obtain_gu("thao_moc")
+				save_data.inventory.equip("thao_moc", 7, gu_system.database)
+				_notice("Thảo Mộc Cổ đã gán phím 7 · hồi 22 sinh lực")
+			else:
+				_notice("Cần 10 nguyên thạch")
 		"buy_kiem_don", "buy_canh_duc":
 			var id: String = "kiem_don" if action == "buy_kiem_don" else "canh_duc"
 			var price: int = 18 if id == "kiem_don" else 24
@@ -638,18 +675,33 @@ func use_gu(slot: int) -> void:
 			player.action("cast")
 		"mark_and_detect":
 			scout_tracker.begin(self, gu_system.scout_timer)
+			GuSkillFxScript.spawn(actors_root, player.position, "scout_pulse")
 			var count: int = scout_tracker.visible_markers(self).size()
 			_notice("Trinh Sát: %d dấu hiệu hợp lệ trong khu vực (không xuyên vách)" % count)
-		"speed_buff": _notice("Ảnh Bộ: chạy nhanh hơn 2,6 giây, không xuyên vật cản")
+		"speed_buff":
+			GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "speed_burst", player.facing)
+			_notice("Ảnh Bộ: chạy nhanh hơn 2,6 giây, không xuyên vật cản")
 		"sword_flight", "wing_flight":
 			var effect: String = str(result.get("effect", ""))
 			var data: Dictionary = gu_system.database.get(str(result.get("id", "")), {})
 			if mobility.launch(effect, data, area, player.position):
+				GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "sword_launch" if effect == "sword_flight" else "wing_launch", player.facing)
 				_notice("Kiếm Độn: tốc độ bùng nổ" if effect == "sword_flight" else "Cánh Dực: bay linh hoạt, hao chân nguyên duy trì")
-		"defense_buff": _notice("Ngọc Bì: hộ thể 35 HP, duy trì 0,75 chân nguyên/giây")
-		"defense_off": _notice("Ngọc Bì đã tắt; bắt đầu hồi chiêu")
-		"strength_buff": _notice("Cường Lực: quyền cước được cường hóa")
-		"heal": _notice("Thảo Mộc Cổ hồi 22 sinh lực")
+		"defense_buff":
+			_was_shield_active = true
+			GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "jade_activate")
+			_notice("Ngọc Bì: hộ thể 35 HP, duy trì 0,75 chân nguyên/giây")
+		"defense_off":
+			_was_shield_active = false
+			GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "jade_shatter")
+			_notice("Ngọc Bì đã tắt; bắt đầu hồi chiêu")
+		"strength_buff":
+			GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "strength_burst")
+			_notice("Cường Lực: quyền cước được cường hóa")
+		"heal":
+			GuSkillFxScript.spawn(actors_root, player.position, "heal_bloom")
+			_show_heal_feedback(player.position, 22)
+			_notice("Thảo Mộc Cổ hồi 22 sinh lực")
 	save_now(false)
 
 func start_mobility_qa() -> void:
@@ -750,6 +802,25 @@ func show_damage_feedback(target: Vector2, power: float, boss: bool = false) -> 
 	var impact: DamageFeedback022 = DamageFeedbackScript.new()
 	actors_root.add_child(impact)
 	impact.configure(target, power, boss)
+
+func _show_heal_feedback(target: Vector2, amount: int) -> void:
+	if actors_root == null:
+		return
+	var popup: Label = Label.new()
+	popup.text = "+%d HP" % amount
+	popup.position = target + Vector2(-28.0, -52.0)
+	popup.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	popup.z_index = 16
+	popup.add_theme_color_override("font_color", Color("7ef29d"))
+	popup.add_theme_color_override("font_outline_color", Color("172527"))
+	popup.add_theme_constant_override("outline_size", 4)
+	popup.add_theme_font_size_override("font_size", 17)
+	actors_root.add_child(popup)
+	var tw: Tween = popup.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(popup, "position:y", popup.position.y - 22.0, 0.65)
+	tw.tween_property(popup, "modulate:a", 0.0, 0.65)
+	tw.chain().tween_callback(popup.queue_free)
 
 func _on_enemy_defeated(enemy_id: String, at: Vector2) -> void:
 	save_data.defeated["%s/%s" % [area.map_id, enemy_id]] = true

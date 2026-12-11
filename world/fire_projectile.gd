@@ -5,6 +5,15 @@ class_name FireProjectile0231
 # as MoonProjectile021; only speed, lifetime and visual identity differ.
 var ember_clock: float = 0.0
 
+func _muzzle_fx_name() -> String:
+	return "fire_muzzle"
+
+func _impact_fx_name() -> String:
+	return "fire_impact"
+
+func _trail_fx_name() -> String:
+	return "fire_trail"
+
 func configure(main: Node, start: Vector2, facing: Vector2, power: float = 17.0) -> void:
 	speed = 405.0
 	life = 0.88

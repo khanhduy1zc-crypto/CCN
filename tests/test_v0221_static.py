@@ -88,9 +88,11 @@ def test_baseline_systems_kept():
     # Portable SHA-256 of unchanged v0.22 files (does not need old source folder).
     expected = {'scenes/Main.tscn': '77efcdb2fbf2cb291038aed1bbb7041de5816c5efcdbc5b3182a4bf107da04ae', 'world/moon_projectile.gd': 'db33ce46c63bdeb9cd281d767eb638d571ca410149287ffc1e4ae17aad7ad4ea', 'actors/player.gd': '4a1648d61fb787732db52b025f5b93a9aad5ce30cdc2360e3cf52e6163b3a62c', 'world/area_view.gd': '285ab48dce30887437b194088e8664a84b5ebed43c6e52b51a237b8b6bd15a8c'}
     for relative, digest in expected.items():
-        if relative in ['actors/player.gd', 'world/area_view.gd']:
-            continue  # These modules are intentionally extended for traversal in v0.23.
+        if relative in ['actors/player.gd', 'world/area_view.gd', 'world/moon_projectile.gd']:
+            continue  # These modules are intentionally extended for traversal and Gu VFX.
         assert sha256((ROOT/relative).read_bytes()).hexdigest() == digest, relative
+    m=(ROOT/'world/moon_projectile.gd').read_text()
+    assert '_resolve_segment' in m and 'segment_circle_t' in m
     p=(ROOT/'actors/player.gd').read_text()
     a=(ROOT/'world/area_view.gd').read_text()
     assert 'play_state' in p and 'can_traverse_segment' in p
