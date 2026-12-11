@@ -1,0 +1,249 @@
+[
+  {
+    "id": "nguyet_quang",
+    "name": "Nguyệt Quang Cổ",
+    "rank": 1,
+    "kind": "attack",
+    "mp": 6,
+    "cooldown": 1.4,
+    "description": "Bắn Nguyệt Nhận theo hướng ngắm, 21 sát thương.",
+    "colors": [
+      "#62d7e2",
+      "#dffcff"
+    ],
+    "implemented": true,
+    "effect_key": "moon_projectile",
+    "icon": "res://assets/gu_nguyet_quang.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 1
+  },
+  {
+    "id": "cuong_luc",
+    "name": "Cường Lực Cổ",
+    "rank": 1,
+    "kind": "buff",
+    "mp": 8,
+    "cooldown": 9,
+    "description": "Tăng sức mạnh quyền cước trong 16 giây.",
+    "colors": [
+      "#ce8a52",
+      "#fce0ad"
+    ],
+    "implemented": true,
+    "effect_key": "strength_buff",
+    "icon": "res://assets/gu_cuong_luc.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 1
+  },
+  {
+    "id": "trinh_sat",
+    "name": "Trinh Sát Cổ",
+    "rank": 1,
+    "kind": "scout",
+    "mp": 7,
+    "cooldown": 16,
+    "description": "Lắng nghe và dò động tĩnh trong 12 giây; có thể phát hiện dã thú ẩn bụi, dấu vết và tài nguyên gần. Không nhìn xuyên nhà/vách đá.",
+    "colors": [
+      "#64c994",
+      "#bff9ba"
+    ],
+    "implemented": true,
+    "effect_key": "mark_and_detect",
+    "icon": "res://assets/gu_trinh_sat.png",
+    "feed_item": "linh_thao",
+    "feed_interval_hours": 24,
+    "required_rank": 1,
+    "scan_duration": 12.0,
+    "detect_radius": 410.0,
+    "trace_radius": 310.0,
+    "resource_radius": 260.0
+  },
+  {
+    "id": "ngoc_bi",
+    "name": "Ngọc Bì Cổ",
+    "rank": 1,
+    "kind": "defense",
+    "mp": 5,
+    "cooldown": 12,
+    "description": "Hộ thể áp sát làn da, chịu 35 sát thương trong tối đa 10 giây; hao 0,75 chân nguyên/giây, hồi 12 giây tính từ lúc tắt.",
+    "colors": [
+      "#90cabe",
+      "#eafff3"
+    ],
+    "implemented": true,
+    "effect_key": "defense_buff",
+    "icon": "res://assets/gu_ngoc_bi.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 1,
+    "shield_hp": 35.0,
+    "shield_duration": 10.0,
+    "shield_upkeep_per_second": 0.75
+  },
+  {
+    "id": "thao_moc",
+    "name": "Thảo Mộc Cổ",
+    "rank": 1,
+    "kind": "healing",
+    "mp": 8,
+    "cooldown": 8,
+    "description": "Hồi 22 sinh lực trong thời gian ngắn.",
+    "colors": [
+      "#7cb868",
+      "#e6f59e"
+    ],
+    "implemented": true,
+    "effect_key": "heal",
+    "icon": "res://assets/gu_thao_moc.png",
+    "feed_item": "linh_thao",
+    "feed_interval_hours": 24,
+    "required_rank": 1
+  },
+  {
+    "id": "anh_bo",
+    "name": "Ảnh Bộ Cổ",
+    "rank": 2,
+    "kind": "movement",
+    "mp": 10,
+    "cooldown": 5,
+    "description": "Lướt theo hướng hiện tại.",
+    "colors": [
+      "#8295db",
+      "#e6daff"
+    ],
+    "implemented": true,
+    "effect_key": "speed_buff",
+    "icon": "res://assets/gu_anh_bo.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 2
+  },
+  {
+    "id": "song_nguyet",
+    "name": "Song Nguyệt Cổ",
+    "rank": 2,
+    "kind": "attack",
+    "mp": 13,
+    "cooldown": 6,
+    "description": "Phóng hai Nguyệt Nhận lệch góc.",
+    "colors": [
+      "#5db9ce",
+      "#d9faff"
+    ],
+    "implemented": false,
+    "effect_key": "not_implemented",
+    "icon": "res://assets/gu_song_nguyet.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 2
+  },
+  {
+    "id": "hoi_nguyen",
+    "name": "Hồi Nguyên Cổ",
+    "rank": 1,
+    "kind": "consumable",
+    "mp": 0,
+    "cooldown": 2,
+    "description": "Dùng một lần, hồi 24 chân nguyên.",
+    "colors": [
+      "#c2ad74",
+      "#fff1b4"
+    ],
+    "implemented": false,
+    "effect_key": "not_implemented",
+    "icon": "res://assets/gu_hoi_nguyen.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 1
+  },
+  {
+    "id": "doc_cham",
+    "name": "Độc Châm Cổ",
+    "rank": 2,
+    "kind": "attack",
+    "mp": 11,
+    "cooldown": 7,
+    "description": "Kim độc xuyên thẳng gây 35 sát thương.",
+    "colors": [
+      "#b781cc",
+      "#f8d1ff"
+    ],
+    "implemented": false,
+    "effect_key": "not_implemented",
+    "icon": "res://assets/gu_doc_cham.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 2
+  },
+  {
+    "id": "tuu_trung",
+    "name": "Tửu Trùng",
+    "rank": 1,
+    "kind": "passive",
+    "mp": 0,
+    "cooldown": 0,
+    "description": "Cổ hỗ trợ tinh luyện chân nguyên, tự động có tác dụng khi sở hữu.",
+    "colors": [
+      "#c9a75f",
+      "#fcdf9b"
+    ],
+    "implemented": false,
+    "effect_key": "not_implemented",
+    "icon": "res://assets/gu_tuu_trung.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "required_rank": 1
+  },
+  {
+    "id": "kiem_don",
+    "name": "Kiếm Độn Cổ",
+    "rank": 2,
+    "kind": "mobility",
+    "mp": 18,
+    "cooldown": 24,
+    "description": "Phi kiếm tốc độ bùng nổ, hao 2,6 chân nguyên/giây khi duy trì, chủ động tắt bằng phím kích hoạt. Chỉ vượt chướng ngại thấp. Cân bằng gameplay.",
+    "implemented": true,
+    "effect_key": "sword_flight",
+    "icon": "res://assets/gu_kiem_don.png",
+    "required_rank": 2,
+    "flight_upkeep": 2.6,
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "source_tag": "gameplay_design"
+  },
+  {
+    "id": "canh_duc",
+    "name": "Cốt Dực Cổ",
+    "rank": 2,
+    "kind": "mobility",
+    "mp": 12,
+    "cooldown": 26,
+    "description": "Đôi cánh bay linh hoạt 18 giây tối đa, hao 1,35 chân nguyên/giây, bật/tắt chủ động. Không xuyên vách nhà và núi cao. Cân bằng gameplay.",
+    "implemented": true,
+    "effect_key": "wing_flight",
+    "icon": "res://assets/gu_canh_duc.png",
+    "required_rank": 2,
+    "flight_upkeep": 1.35,
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "source_tag": "gameplay_design"
+  },
+  {
+    "id": "hoa_tien",
+    "name": "Hỏa Tiễn Cổ",
+    "rank": 1,
+    "required_rank": 1,
+    "kind": "attack",
+    "mp": 9,
+    "cooldown": 3.0,
+    "description": "Bắn ngọn lửa thẳng theo hướng ngắm, gây 17 sát thương lên một mục tiêu; không xuyên tường. (Cơ chế gameplay thử nghiệm)",
+    "effect_key": "fire_projectile",
+    "implemented": true,
+    "icon": "res://assets/gu_hoa_tien.png",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24,
+    "source_tag": "gameplay_design"
+  }
+]

@@ -1,0 +1,13 @@
+# Godot 4+ generated files
+.godot/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS & temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

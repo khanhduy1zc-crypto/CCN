@@ -1,0 +1,784 @@
+{
+  "version": "0.23",
+  "source_version": "0.22.4",
+  "godot_runtime_verified": false,
+  "directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "atlas_layout": "rows=8 compass directions; columns=6 frames; each original frame is independently pixel-authored",
+  "human_frame": [
+    64,
+    96
+  ],
+  "beast_frame": [
+    96,
+    72
+  ],
+  "status": "gameplay integrated in GDScript; in-engine art and runtime QA pending",
+  "entities": {
+    "hero": {
+      "type": "player",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "punch",
+        "kick",
+        "cast",
+        "hit",
+        "death",
+        "ride_idle",
+        "ride_move"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/hero_idle_8dir.png",
+          "sha256": "56ed61b3bfb10c210de94f20a4050d6f7b753da3915b489865b6f2cb9e03eac7"
+        },
+        "walk": {
+          "path": "assets/production/hero_walk_8dir.png",
+          "sha256": "68191c3726e2837c90bafb46678e3aa509d43c0c5fbe050e4d59daf9b22c0d9f"
+        },
+        "run": {
+          "path": "assets/production/hero_run_8dir.png",
+          "sha256": "e2d27e67411e92ced63bf02a01648a5a02eda07de14eee52b510a48437a5f8a1"
+        },
+        "punch": {
+          "path": "assets/production/hero_punch_8dir.png",
+          "sha256": "b61c1f3b92fc1f0bc928003121f59c7b3a7c2d5c8ca3697e2e75715178eb7cdf"
+        },
+        "kick": {
+          "path": "assets/production/hero_kick_8dir.png",
+          "sha256": "8817de54a835eb2897bc637a71fb31555d61b08c397478381b2547e1d71a50e3"
+        },
+        "cast": {
+          "path": "assets/production/hero_cast_8dir.png",
+          "sha256": "b3d2e8dadf981a4af112e83c01bf2fdf0c9eb2fd3a00e439f0c56557e9120e44"
+        },
+        "hit": {
+          "path": "assets/production/hero_hit_8dir.png",
+          "sha256": "4cc8929e7464c233f7091752cd572c75e05916377ba69cbcfa7c3a249c33163a"
+        },
+        "death": {
+          "path": "assets/production/hero_death_8dir.png",
+          "sha256": "4589bba2ff192e3399ca3e47c38258d1185e6bc44dc0532c08ea3bcb75c99970"
+        },
+        "ride_idle": {
+          "path": "assets/production/hero_ride_idle_8dir.png",
+          "sha256": "c1fdf029e91302c0c1335d9a2efade95604745dc7516b891cd37a8787f476a53"
+        },
+        "ride_move": {
+          "path": "assets/production/hero_ride_move_8dir.png",
+          "sha256": "1fce626a0d96ec5f75d137addc2ad67ce300f35909b8a3303e97696ef9609ac6"
+        }
+      }
+    },
+    "npc_elder": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_elder_idle_8dir.png",
+          "sha256": "99e1b8b91e41d400ef3a83b0ee5645827c67520f4b9fc8418830a623fee39741"
+        },
+        "walk": {
+          "path": "assets/production/npc_elder_walk_8dir.png",
+          "sha256": "b545e59cf1828e5aa63f4dde23a8faf104b6bb440c8715ed838c59df8db254ba"
+        },
+        "run": {
+          "path": "assets/production/npc_elder_run_8dir.png",
+          "sha256": "11b7820df2cb5d4bfa3a923cb007805e04e088f1ccdc951d5f6e594c23debd14"
+        },
+        "attack": {
+          "path": "assets/production/npc_elder_attack_8dir.png",
+          "sha256": "61439c516580137673175faa9dcd2b4608e0a6adfc1c1cdccf611b85da0b5c14"
+        },
+        "cast": {
+          "path": "assets/production/npc_elder_cast_8dir.png",
+          "sha256": "c31c37bce26728d3a520f70154105b3de537e0e4adad92f0a96a97b1228ef269"
+        },
+        "hit": {
+          "path": "assets/production/npc_elder_hit_8dir.png",
+          "sha256": "08e6e19fe2ca7bf972b88dcd1c6cf623eacc52b93410c3fa36456ac5e20902f0"
+        },
+        "death": {
+          "path": "assets/production/npc_elder_death_8dir.png",
+          "sha256": "2a3480d7c653e0521fe70445895f3ab3c905561d41283e0b156c1ae510840d3a"
+        }
+      }
+    },
+    "npc_villager": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_villager_idle_8dir.png",
+          "sha256": "6eb4ff24ac2519ed3dd1d8f3691f20497ff9b8777cc5d095fafeaeb55d080a5d"
+        },
+        "walk": {
+          "path": "assets/production/npc_villager_walk_8dir.png",
+          "sha256": "5e98ecb46d92331be5153843879a38ba4e1d12d594183a0de5bd2f04b3f2a3a5"
+        },
+        "run": {
+          "path": "assets/production/npc_villager_run_8dir.png",
+          "sha256": "674271226cf40464b7fae71080015a0baff03b9d9c844407cc3c9ce2cb8f02c0"
+        },
+        "attack": {
+          "path": "assets/production/npc_villager_attack_8dir.png",
+          "sha256": "b6c6888224da966175fc7f5583d64e29fb66805912d1a2ad976ccfaaafc7fbd0"
+        },
+        "cast": {
+          "path": "assets/production/npc_villager_cast_8dir.png",
+          "sha256": "37ae7edb8279d022966f6b0068e3e3a9b496dcb16fc7c94eebf38d67f2d49407"
+        },
+        "hit": {
+          "path": "assets/production/npc_villager_hit_8dir.png",
+          "sha256": "5ca6b317fb2028cfe516e0228836e15afcf0b9cb791b2a392a211a50b474736b"
+        },
+        "death": {
+          "path": "assets/production/npc_villager_death_8dir.png",
+          "sha256": "53fc522d1b1dda78f981d14e43dd3df267d5d6c7f0b353ac479079f14369e23d"
+        }
+      }
+    },
+    "npc_female": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_female_idle_8dir.png",
+          "sha256": "6c389121caa32b9e7e871719fa2ef372abe2ef7829ef1cf356344cb8a706abbc"
+        },
+        "walk": {
+          "path": "assets/production/npc_female_walk_8dir.png",
+          "sha256": "371a0c692dbc300258857405838db890b6acd6316e22ebcde5130a4f98a3459d"
+        },
+        "run": {
+          "path": "assets/production/npc_female_run_8dir.png",
+          "sha256": "8a21c8a127a3dfd87dd27cde679d49be01aec80035e5b918e752fb61088e0416"
+        },
+        "attack": {
+          "path": "assets/production/npc_female_attack_8dir.png",
+          "sha256": "92253ca4e22085fcc818add75ad51e6c07908c4dad8507fe927f54bfe1cec532"
+        },
+        "cast": {
+          "path": "assets/production/npc_female_cast_8dir.png",
+          "sha256": "b81469532ee74d16a31de78bba14b542f703f6520222dddfb1fe26a1d3ad6946"
+        },
+        "hit": {
+          "path": "assets/production/npc_female_hit_8dir.png",
+          "sha256": "6dba917a6e66ac21f8f83cf7af874a13daa28f09f07b3d56e58f888c1284ad5b"
+        },
+        "death": {
+          "path": "assets/production/npc_female_death_8dir.png",
+          "sha256": "c4e6bb454b607196cc0f8ab07f463d5104dbf9558bcf834a2a50841279330dae"
+        }
+      }
+    },
+    "npc_smith": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_smith_idle_8dir.png",
+          "sha256": "b53e13cbee9caacefb6c266e9505beefa0dd6c606e0683ae9cee86b06dc2f154"
+        },
+        "walk": {
+          "path": "assets/production/npc_smith_walk_8dir.png",
+          "sha256": "b2434f7e72dac196cc2323c34024027e2f76e4991dad4353c43b935e50635859"
+        },
+        "run": {
+          "path": "assets/production/npc_smith_run_8dir.png",
+          "sha256": "666936938cf8104424a9a6e5deb44a470e86ddb393822c91fe08f9489d812a4a"
+        },
+        "attack": {
+          "path": "assets/production/npc_smith_attack_8dir.png",
+          "sha256": "6d5ac415e3410fb35ad87fbc531815a95e899ea8e9a14142ecb79644d976be20"
+        },
+        "cast": {
+          "path": "assets/production/npc_smith_cast_8dir.png",
+          "sha256": "085726e351d0039e8bc48b4275113c817758aab917844efe56d3a831e8008f9b"
+        },
+        "hit": {
+          "path": "assets/production/npc_smith_hit_8dir.png",
+          "sha256": "6ed4c7a1838c647ab4b6e520d3b701dfccb1251f70a63889acd4901f6ca74d22"
+        },
+        "death": {
+          "path": "assets/production/npc_smith_death_8dir.png",
+          "sha256": "315c68e68bb4439eb75fcd533893a1252e3af019de1d019c4837ac3f58b29a0b"
+        }
+      }
+    },
+    "npc_waiter": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_waiter_idle_8dir.png",
+          "sha256": "5b4d93fa46bcf9d1839483d0fb10e712e5f6951b4c5768b17035ecb22e6da668"
+        },
+        "walk": {
+          "path": "assets/production/npc_waiter_walk_8dir.png",
+          "sha256": "027227dbb40a7db25338ed77daa4ba1617c5436a98cd40613c48914232dac605"
+        },
+        "run": {
+          "path": "assets/production/npc_waiter_run_8dir.png",
+          "sha256": "c3a9be64a2b6f81732ef6fec4492b37f7f676e989fd9c5b0c9072e232dad1075"
+        },
+        "attack": {
+          "path": "assets/production/npc_waiter_attack_8dir.png",
+          "sha256": "4c079ed4bb405c5365d29f1f422fad0adb1f318c9e3c17d8be588974ce4bec94"
+        },
+        "cast": {
+          "path": "assets/production/npc_waiter_cast_8dir.png",
+          "sha256": "462476c49e01bd2c4947ddb704464ab3ef7c69a197a011d5d5fbce7cfb582f76"
+        },
+        "hit": {
+          "path": "assets/production/npc_waiter_hit_8dir.png",
+          "sha256": "c4dda4767acf616c0c68cd29f7af8a48b989c939e60e9c806b128df2e7858dfe"
+        },
+        "death": {
+          "path": "assets/production/npc_waiter_death_8dir.png",
+          "sha256": "0a8d882b229dafbb2eb5813686330549459254c77751282f339aeca0351fb203"
+        }
+      }
+    },
+    "npc_merchant": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_merchant_idle_8dir.png",
+          "sha256": "c3d8d714afa7c14add39e687464f921cc2a6552af5a9232bb3e0ab408238796a"
+        },
+        "walk": {
+          "path": "assets/production/npc_merchant_walk_8dir.png",
+          "sha256": "572907b4924f0a4b3f9a09f9322b00ae1d13771cd0bb8ed89fbca4cb3daa908b"
+        },
+        "run": {
+          "path": "assets/production/npc_merchant_run_8dir.png",
+          "sha256": "2a457779f550e36a110679ad2e67f80738bdbb09ed2babc096797c11fc85ba60"
+        },
+        "attack": {
+          "path": "assets/production/npc_merchant_attack_8dir.png",
+          "sha256": "62cf05a81465f5c88ec2cd06fb796e00bb728afea254863ec0e66d426c03b7e2"
+        },
+        "cast": {
+          "path": "assets/production/npc_merchant_cast_8dir.png",
+          "sha256": "ee270171c6b5790165c39d00a4c60a40f41aebbd26010e35db3d953cfa5c990a"
+        },
+        "hit": {
+          "path": "assets/production/npc_merchant_hit_8dir.png",
+          "sha256": "a279cd619fa1e26f72cb6c495b0aafb0ffa826220b385702c2c5f80fa8ebef4d"
+        },
+        "death": {
+          "path": "assets/production/npc_merchant_death_8dir.png",
+          "sha256": "26c7fc2840ab03d19e6c77cfb96fee9ce3c358e75586c6e2f8b64a93843a2314"
+        }
+      }
+    },
+    "npc_guard": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_guard_idle_8dir.png",
+          "sha256": "e1731665d5d0c34af33befc2fdf449884f4f3a4303c45254ad85a8c86ae74694"
+        },
+        "walk": {
+          "path": "assets/production/npc_guard_walk_8dir.png",
+          "sha256": "aab217d9c6d30ef9ed7a894280d25be002806d229bf4c1874fff94ef9b51ecb1"
+        },
+        "run": {
+          "path": "assets/production/npc_guard_run_8dir.png",
+          "sha256": "3de2b6e4c68c99e3c111f2fdbca10fe4387ada424fe722882e08384f0eb2effe"
+        },
+        "attack": {
+          "path": "assets/production/npc_guard_attack_8dir.png",
+          "sha256": "4e268553e798f38b9d971b77aeef160c406b5bf4e12a79da6fcd3a259a299717"
+        },
+        "cast": {
+          "path": "assets/production/npc_guard_cast_8dir.png",
+          "sha256": "7068154755d17b086d080fd689ab9dc304a611744505d1f3d3546614984f6bc4"
+        },
+        "hit": {
+          "path": "assets/production/npc_guard_hit_8dir.png",
+          "sha256": "13b9bc6ed22dede1867f7a1dfe0ce2c95e07bce77e35278e87fc9a2051a2496d"
+        },
+        "death": {
+          "path": "assets/production/npc_guard_death_8dir.png",
+          "sha256": "1789404538827742e760dfa0ba2c961954a85af97af0e08eb865d81efb1ebeff"
+        }
+      }
+    },
+    "npc_cultivator": {
+      "type": "npc",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "cast",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/npc_cultivator_idle_8dir.png",
+          "sha256": "dea405f13209193c232985dce9fd3af0fa053fcaab9cf32d9e85ee7c8b36da8f"
+        },
+        "walk": {
+          "path": "assets/production/npc_cultivator_walk_8dir.png",
+          "sha256": "269014dad38bea6911b93bec2e3cb3c40fce510a5103e8f4ce4d1c153d60a0a4"
+        },
+        "run": {
+          "path": "assets/production/npc_cultivator_run_8dir.png",
+          "sha256": "91eb49915199bd6a43117d0971eebda8525ec4ec8d3c6cefd98bf9bc08857103"
+        },
+        "attack": {
+          "path": "assets/production/npc_cultivator_attack_8dir.png",
+          "sha256": "cfbfe6efc1b7a6598b60f76b7a463f94d860c102386b5562dc6c73b36ebd8a0d"
+        },
+        "cast": {
+          "path": "assets/production/npc_cultivator_cast_8dir.png",
+          "sha256": "ea8ddc5a95ad431195526e12a047c0841add6db8ba97b37fa027e4f76c11c4b5"
+        },
+        "hit": {
+          "path": "assets/production/npc_cultivator_hit_8dir.png",
+          "sha256": "6754a1fc8752230d77831ae6952a8ebb796ded3f90a9979390c51229f44a5a85"
+        },
+        "death": {
+          "path": "assets/production/npc_cultivator_death_8dir.png",
+          "sha256": "7b11bdcc8218b0c6ba720a4e93685fc9434698447ac1d9c066c1346a73ccd499"
+        }
+      }
+    },
+    "wolf": {
+      "type": "beast",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        96,
+        72
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/wolf_idle_8dir.png",
+          "sha256": "a37c61cbdc2cd49e4a57b3177d548309275f12c212be55fca8e02fb0544a4b23"
+        },
+        "walk": {
+          "path": "assets/production/wolf_walk_8dir.png",
+          "sha256": "98279a28a5c3cf7b3c3c7dacda5e0b4e988df14f2d062753e75c5f7fa51a6e93"
+        },
+        "run": {
+          "path": "assets/production/wolf_run_8dir.png",
+          "sha256": "a0a8283ca80edef59e86f793fd22513ff50f0c4002d5424879463d5b931b19c4"
+        },
+        "attack": {
+          "path": "assets/production/wolf_attack_8dir.png",
+          "sha256": "1e98d0a9650c03909a07b6224a3d839d9d7196e459af19b7c01ce903bbf9ea67"
+        },
+        "charge": {
+          "path": "assets/production/wolf_charge_8dir.png",
+          "sha256": "b7ff864aad2a4c1496e255bbe34b7e3a69fb7ecb78447c4ae2f534beff62f328"
+        },
+        "hit": {
+          "path": "assets/production/wolf_hit_8dir.png",
+          "sha256": "2609f4b2f89e20d4a38e160a45da8c171b1e4599a4a539450e0b88987d31e822"
+        },
+        "death": {
+          "path": "assets/production/wolf_death_8dir.png",
+          "sha256": "126dc7f223511d64fca69cff316bb797ec7be910a1afaa221fbf1b0b474603c3"
+        }
+      }
+    },
+    "wolf_crazy": {
+      "type": "beast",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        96,
+        72
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/wolf_crazy_idle_8dir.png",
+          "sha256": "89419cb1c285be875cc74edb32af013f87c2a912ea4acf6e621b90836e5c8d98"
+        },
+        "walk": {
+          "path": "assets/production/wolf_crazy_walk_8dir.png",
+          "sha256": "04358ee101042eb927493d9662364e991133ee60a83bc728a7b54fa05b50c290"
+        },
+        "run": {
+          "path": "assets/production/wolf_crazy_run_8dir.png",
+          "sha256": "ea4b5cfb228a405b7eed3d440af7a940fc6736e60b97b7ed7322b91443bdf015"
+        },
+        "attack": {
+          "path": "assets/production/wolf_crazy_attack_8dir.png",
+          "sha256": "aac367a4a2bc8218ac985e967efb1e739e1825f2b62453acdd1da91ac47ac5b5"
+        },
+        "charge": {
+          "path": "assets/production/wolf_crazy_charge_8dir.png",
+          "sha256": "455a02352e18d53565b35b2ca0cf668890fd5ca34ade6d9b902238087ab5dc9e"
+        },
+        "hit": {
+          "path": "assets/production/wolf_crazy_hit_8dir.png",
+          "sha256": "98b4887e788bcea15e04f530c3444bf7b131e58484064d0f20b949c876352f16"
+        },
+        "death": {
+          "path": "assets/production/wolf_crazy_death_8dir.png",
+          "sha256": "33d4d8dc7a29cc199c9e94745962e6bee8b5578991cb7c4993a18dec7906ac1c"
+        }
+      }
+    },
+    "wolf_king": {
+      "type": "beast",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        96,
+        72
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/wolf_king_idle_8dir.png",
+          "sha256": "8a1b8a263a14e480efe7b54c1eec9953cac4e539b86212fb370095ac5cfbbda7"
+        },
+        "walk": {
+          "path": "assets/production/wolf_king_walk_8dir.png",
+          "sha256": "82ea209480699f883869f97d1ad860c0eadab19868b3ef76acf6cff61b33ccee"
+        },
+        "run": {
+          "path": "assets/production/wolf_king_run_8dir.png",
+          "sha256": "5d9bdd486f0883cbd4784d7406d50eaa382be2ca0ce21fc2c1d8c50ffde6afa6"
+        },
+        "attack": {
+          "path": "assets/production/wolf_king_attack_8dir.png",
+          "sha256": "517d327564588b0bf4bf2467c74c16783fc38593838eacd9290d5df284a14250"
+        },
+        "charge": {
+          "path": "assets/production/wolf_king_charge_8dir.png",
+          "sha256": "8ecf2f52805733c8d46e22e659b6b335c2ab24fa6e51c1ff8f326b240a6f424a"
+        },
+        "hit": {
+          "path": "assets/production/wolf_king_hit_8dir.png",
+          "sha256": "89c73c4480801e05a42550ed4cffd1922dc56f887fcf353c527cbaa1b1c1cc95"
+        },
+        "death": {
+          "path": "assets/production/wolf_king_death_8dir.png",
+          "sha256": "3c09bb16e84f808045156ed10bf6378bb58fc3f4ecc6a59d3ac71a2720f3d405"
+        }
+      }
+    },
+    "boar": {
+      "type": "beast",
+      "states": [
+        "idle",
+        "walk",
+        "run",
+        "attack",
+        "charge",
+        "hit",
+        "death"
+      ],
+      "frame": [
+        96,
+        72
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/boar_idle_8dir.png",
+          "sha256": "f0e450138933b7b4e75d324dd8d1a2672b6baa30fa51e56486a09c8287946b3e"
+        },
+        "walk": {
+          "path": "assets/production/boar_walk_8dir.png",
+          "sha256": "bb2fd47e295d0a3814228805e502f94eb36ce9bb0b8426701983d7d743168511"
+        },
+        "run": {
+          "path": "assets/production/boar_run_8dir.png",
+          "sha256": "c20888327d07548f5236c3feb4e118f8dc3736c2ae62092bff3f20fc5e4f2cf4"
+        },
+        "attack": {
+          "path": "assets/production/boar_attack_8dir.png",
+          "sha256": "660c39e053a6938f2bb9d044ba1093b9f3ae7da8fd314651efd5d7af2aaade82"
+        },
+        "charge": {
+          "path": "assets/production/boar_charge_8dir.png",
+          "sha256": "be4303ec2f0152426c3a8ae202425c5358e9cbb8e8b72cc0e0e5a404d7f437f3"
+        },
+        "hit": {
+          "path": "assets/production/boar_hit_8dir.png",
+          "sha256": "d617861bda2d86ba580b50eeb59afe90e3294c62350e65f4148b4cdad5ae1953"
+        },
+        "death": {
+          "path": "assets/production/boar_death_8dir.png",
+          "sha256": "73536f4434780c8fce6038e15788db4490527ee900a17f5a46220218addfd5a3"
+        }
+      }
+    },
+    "mobility_sword": {
+      "type": "mobility_layer",
+      "states": [
+        "idle",
+        "move",
+        "activate",
+        "end"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/mobility_sword_idle_8dir.png",
+          "sha256": "fd972d080e80219e5cbadcbda8ace2fd54b200f1025817d9dda00a0e43b57688"
+        },
+        "move": {
+          "path": "assets/production/mobility_sword_move_8dir.png",
+          "sha256": "bddf5f9ee550be8b571ab4cd5418d7508809617fb84acf4901e19b796d1b4f6b"
+        },
+        "activate": {
+          "path": "assets/production/mobility_sword_activate_8dir.png",
+          "sha256": "fd972d080e80219e5cbadcbda8ace2fd54b200f1025817d9dda00a0e43b57688"
+        },
+        "end": {
+          "path": "assets/production/mobility_sword_end_8dir.png",
+          "sha256": "fd972d080e80219e5cbadcbda8ace2fd54b200f1025817d9dda00a0e43b57688"
+        }
+      }
+    },
+    "mobility_wings": {
+      "type": "mobility_layer",
+      "states": [
+        "idle",
+        "move",
+        "activate",
+        "end"
+      ],
+      "frame": [
+        64,
+        96
+      ],
+      "files": {
+        "idle": {
+          "path": "assets/production/mobility_wings_idle_8dir.png",
+          "sha256": "a31620e95714007d57b3493bb544b44711b4ac8942156c64c7bdce5289c58763"
+        },
+        "move": {
+          "path": "assets/production/mobility_wings_move_8dir.png",
+          "sha256": "a7b5679050eeddc6a1e1c1cd3e9f2ca4fc66a32bbac8872ace6b17a79dcd92a2"
+        },
+        "activate": {
+          "path": "assets/production/mobility_wings_activate_8dir.png",
+          "sha256": "35124d99d7388b5dce2f6c91a148428bc6f27347cf29b96a1a209a38c1e62d1d"
+        },
+        "end": {
+          "path": "assets/production/mobility_wings_end_8dir.png",
+          "sha256": "5c216902bec34222270ab9a6dd963a2687834eef42e76a37f86308da2026a966"
+        }
+      }
+    }
+  },
+  "pickups": {
+    "herb": {
+      "world_sprite": "assets/world_pickups/herb.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "ore": {
+      "world_sprite": "assets/world_pickups/ore.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "material": {
+      "world_sprite": "assets/world_pickups/material.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "fang": {
+      "world_sprite": "assets/world_pickups/fang.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "hide": {
+      "world_sprite": "assets/world_pickups/hide.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "meat": {
+      "world_sprite": "assets/world_pickups/meat.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "wood": {
+      "world_sprite": "assets/world_pickups/wood.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "boar_meat": {
+      "world_sprite": "assets/world_pickups/boar_meat.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "boar_hide": {
+      "world_sprite": "assets/world_pickups/boar_hide.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    "boar_tusk": {
+      "world_sprite": "assets/world_pickups/boar_tusk.png",
+      "icon_separate": true,
+      "dimensions": [
+        48,
+        48
+      ]
+    }
+  }
+}

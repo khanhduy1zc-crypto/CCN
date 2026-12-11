@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://world/area_view.gd" id="1_area"]
+
+[node name="CoNguyetTrai" type="Node2D"]
+script = ExtResource("1_area")
+initial_area_id = "co_nguyet_trai"

@@ -1,0 +1,7 @@
+{
+  "version":"0.23.2",
+  "hero":{"states":["idle","walk","run","punch","kick","cast","hit","death","ride_idle","ride_move"],"directions":8,"frame_px":[64,96],"frames_per_direction":6,"status":"existing_silhouette_detail_polish_not_final"},
+  "npc":{"roles":["elder","villager","female","smith","waiter","merchant","guard","cultivator"],"directions":8,"frame_px":[64,96],"status":"existing_silhouette_detail_polish_not_final"},
+  "mobs":{"species":["wolf","wolf_crazy","wolf_king","boar"],"directions":8,"frame_px":[128,96],"status":"existing_silhouette_detail_polish_not_final"},
+  "art_pipeline":{"native_rgba":true,"nearest_filter":true,"source":"assets/production_v0231_backup","runtime":"assets/production","script":"tools/art_rework_0232.py"}
+}

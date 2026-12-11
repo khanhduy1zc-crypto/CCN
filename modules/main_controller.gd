@@ -1,0 +1,635 @@
+extends Node2D
+
+const WorldScript: GDScript = preload("res://world/area_view.gd")
+const PlayerScript: GDScript = preload("res://actors/player.gd")
+const NpcScript: GDScript = preload("res://actors/npc.gd")
+const EnemyScript: GDScript = preload("res://actors/enemy.gd")
+const BoarScript: GDScript = preload("res://actors/boar.gd")
+const ScoutScript: GDScript = preload("res://modules/scout_tracker.gd")
+const PickupScript: GDScript = preload("res://world/pickup.gd")
+const HudScript: GDScript = preload("res://ui/touch_hud.gd")
+const ProjectileScript: GDScript = preload("res://world/moon_projectile.gd")
+const FireProjectileScript: GDScript = preload("res://world/fire_projectile.gd")
+const AttackTargetingScript: GDScript = preload("res://world/attack_targeting.gd")
+const AttackScript: GDScript = preload("res://world/attack_fx.gd")
+const NameScript: GDScript = preload("res://actors/name_display.gd")
+const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
+
+var save_data: SaveData021 = SaveData021.new()
+var gu_system: GuSystem021 = GuSystem021.new()
+var mobility: MobilityController023 = MobilityController023.new()
+var scout_tracker: ScoutTracker0221 = ScoutScript.new()
+var area: AreaView021
+var player: Player021
+var hud: TouchHud021
+var camera: Camera2D
+var actors_root: Node2D
+var active_npcs: Array[Npc021] = []
+var active_enemies: Array[Enemy021] = []
+var active_pickups: Array[Pickup021] = []
+var elapsed: float = 0.0
+var transition_cooldown: float = 0.0
+var toast_throttle: float = 0.0
+var stun_timer: float = 0.0
+var dialog_open: bool = false
+var qa_mobility_session: bool = false # F8 isolated QA play session; save writes disabled
+
+func _ready() -> void:
+	var existing: bool = save_data.load_game()
+	if not existing:
+		save_data.area_id = "co_nguyet_trai"
+	gu_system.load_database()
+	gu_system.restore_defense_state(save_data.defense_state, save_data, elapsed)
+	for gu_id in save_data.cooldowns_remaining.keys():
+		save_data.inventory.cooldown_until[gu_id] = elapsed + maxf(0.0, float(save_data.cooldowns_remaining[gu_id]))
+	actors_root = $ActorsAndObjects
+	# Y-sort buildings/trees/actors by their ground foot-pivot, not node creation order.
+	actors_root.y_sort_enabled = true
+	camera = $Camera
+	player = PlayerScript.new()
+	actors_root.add_child(player)
+	player.game = self
+	camera.zoom = Vector2.ONE # Native pixel art: integer 1:1 zoom prevents fractional resampling
+	hud = HudScript.new()
+	$Canvas.add_child(hud)
+	# HUD must be initialized before _open_area(), because that function
+	# calls hud.show_area() after loading a map.
+	hud.setup(self)
+	_open_area(save_data.area_id, "start", true)
+	mobility.restore(save_data.mobility_state, area, player.position)
+	if area != null and not area.map_data.is_empty():
+		hud.show_area(str(area.map_data.get("name", "Cổ Nguyệt Sơn Trại")))
+	if not existing:
+		hud.show_message("WASD hoặc cần ảo để đi. Gặp gia lão học đường để Khai Khiếu.")
+
+func _open_area(map_id: String, entry: String = "start", restoring: bool = false) -> void:
+	var scene_path: String = "res://scenes/areas/%s.tscn" % map_id
+	if not ResourceLoader.exists(scene_path):
+		push_error("Thiếu scene khu vực: " + scene_path)
+		return
+	scout_tracker.clear()
+	$WorldFx.queue_redraw()
+	if area != null:
+		$Terrain.remove_child(area)
+		area.queue_free()
+	area = load(scene_path).instantiate()
+	$Terrain.add_child(area)
+	if area.map_id != map_id:
+		push_error("Không thể đọc dữ liệu khu vực: " + map_id)
+		return
+	save_data.area_id = map_id
+	for entity in actors_root.get_children():
+		if entity != player:
+			actors_root.remove_child(entity)
+			entity.queue_free()
+	active_npcs.clear()
+	active_enemies.clear()
+	active_pickups.clear()
+	_build_objects()
+	var initial: Vector2 = area.spawn_point(entry)
+	if save_data.area_positions.has(map_id):
+		var saved_pos: Variant = save_data.area_positions[map_id]
+		if saved_pos is Dictionary:
+			var restored: Vector2 = Vector2(float(saved_pos.get("x", initial.x)), float(saved_pos.get("y", initial.y)))
+			if area.is_walkable_world(restored):
+				initial = restored
+	player.area = area
+	player.position = initial
+	camera.position = initial
+	if mobility.active() and not area.allows_aerial():
+		mobility.end("area_restricted", area, initial)
+	elif mobility.active():
+		mobility.safe_ground = initial
+	transition_cooldown = 1.4
+	if hud != null:
+		hud.show_area(str(area.map_data.get("name", map_id)))
+	if not restoring:
+		save_now(false)
+
+func _build_objects() -> void:
+	var objects: Dictionary = area.map_data.get("objects", {})
+	for building in objects.get("buildings", []):
+		var kind: String = str(building.get("kind", "cottage_0"))
+		# Keep former sprite anchors/collisions; scale reference buildings to legible RPG size.
+		var building_scale: float = 1.22 if area.uses_environment_v025(kind) else 0.78
+		_add_sprite(kind, Vector2i(int(building.get("x", 0)), int(building.get("y", 0))), building_scale, building)
+	for tree in objects.get("decorations", []):
+		var kind: String = str(tree.get("kind", "pine_0"))
+		var tree_scale: float = 0.95 if kind == "broadleaf_1" else (1.12 if area.uses_environment_v025(kind) else 0.85)
+		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale)
+	for obstacle in objects.get("traversal_obstacles", []):
+		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.68)
+	for data in objects.get("npcs", []):
+		var npc: Npc021 = NpcScript.new()
+		npc.initialize(data, area, self)
+		actors_root.add_child(npc)
+		active_npcs.append(npc)
+	for raw in objects.get("resources", []):
+		var key: String = "%s/%s" % [area.map_id, str(raw.get("id", ""))]
+		if save_data.collected.has(key):
+			continue
+		var item: Dictionary = _resource_info(raw)
+		item["id"] = str(raw.get("id", ""))
+		var pickup: Pickup021 = PickupScript.new()
+		actors_root.add_child(pickup)
+		pickup.configure(item, area.tile_world(Vector2i(int(raw.get("x", 0)), int(raw.get("y", 0)))))
+		active_pickups.append(pickup)
+	# Persist drops independent of dead enemies, so save/load cannot erase loot.
+	for saved_id in save_data.pending_loot.keys():
+		if not str(saved_id).begins_with(area.map_id + "/"):
+			continue
+		var payload: Dictionary = save_data.pending_loot[saved_id]
+		var loot_actor: Pickup021 = PickupScript.new()
+		actors_root.add_child(loot_actor)
+		loot_actor.configure(payload, Vector2(float(payload.get("x", 0)), float(payload.get("y", 0))))
+		active_pickups.append(loot_actor)
+	if str(area.map_data.get("biome", "")) != "village" and area.map_id != "co_nguyet_trai":
+		for raw in area.map_data.get("enemySpawns", []):
+			var key: String = "%s/%s" % [area.map_id, str(raw.get("id", ""))]
+			if save_data.defeated.has(key):
+				continue
+			var enemy: Enemy021 = BoarScript.new() if str(raw.get("kind", "wolf")) == "boar" else EnemyScript.new()
+			enemy.initialize(raw, area, self)
+			actors_root.add_child(enemy)
+			enemy.defeated.connect(_on_enemy_defeated)
+			active_enemies.append(enemy)
+
+func _resource_info(raw: Dictionary) -> Dictionary:
+	var kind: String = str(raw.get("kind", "herb"))
+	if kind in ["ore", "stone", "crystal"]:
+		return {"item_id": "nguyen_thach", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Mạch nguyên thạch", "icon": "res://assets/item_stone.png"}
+	if kind in ["herb", "plant"]:
+		return {"item_id": "linh_thao", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Linh thảo", "icon": "res://assets/item_herb.png"}
+	return {"item_id": "co_lieu", "amount": 1, "label": "Dấu Cổ liệu", "icon": "res://assets/item_gu_material.png"}
+
+func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_data: Dictionary = {}) -> void:
+	var display: Sprite2D = Sprite2D.new()
+	display.texture = area.texture_for_name(name)
+	if display.texture == null:
+		return
+	display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	display.position = area.tile_world(cell)
+	display.scale = Vector2.ONE * scale_factor
+	display.offset = Vector2(0, -display.texture.get_height() * 0.5 + 18)
+	actors_root.add_child(display)
+	if not building_data.is_empty() and str(building_data.get("label", "")) != "" and str(building_data.get("interact", "")) != "":
+		var sign: NameDisplay0212 = NameScript.new()
+		actors_root.add_child(sign)
+		sign.global_position = display.global_position + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.85)
+		sign.configure(building_data, self, true)
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	toast_throttle = maxf(0.0, toast_throttle - delta)
+	transition_cooldown = maxf(0.0, transition_cooldown - delta)
+	stun_timer = maxf(0.0, stun_timer - delta)
+	gu_system.tick(delta, save_data, elapsed)
+	save_data.cultivation.tick(delta)
+	if mobility.active():
+		var flying: Dictionary = mobility.update(delta, save_data.cultivation, area, player.position)
+		if bool(flying.get("ended", false)):
+			player.position = flying.get("landing", player.position)
+			_notice("Cổ di chuyển đã kết thúc (%s) — hạ xuống nơi an toàn" % str(flying.get("reason", "")))
+	scout_tracker.tick(delta, self)
+	if not is_instance_valid(player):
+		return
+	for dropped in active_pickups:
+		if is_instance_valid(dropped):
+			dropped.show_near_player(dropped.position.distance_to(player.position) <= 100.0)
+	player.move_input = _read_move_input()
+	player.running = Input.is_key_pressed(KEY_SHIFT)
+	if dialog_open or stun_timer > 0.0:
+		player.move_input = Vector2.ZERO
+	if Input.is_key_pressed(KEY_T) and not dialog_open:
+		save_data.cultivation.nurturing = true
+	elif not dialog_open and hud.mode != "mobile":
+		save_data.cultivation.nurturing = false
+	camera.position = player.position
+	area.update_visible_chunks(player.position, get_viewport_rect().size, camera.zoom, delta)
+	_check_area_exit()
+	# Always repaint the light-weight overlay so no ghost ring survives expiry.
+	$WorldFx.queue_redraw()
+
+func _read_move_input() -> Vector2:
+	var desired: Vector2 = Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		desired.x -= 1
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		desired.x += 1
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		desired.y -= 1
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		desired.y += 1
+	if hud != null and hud.touch_mode and hud.joystick.vector.length() > 0.08:
+		desired = hud.joystick.vector
+	return desired.limit_length(1.0)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.keycode:
+		KEY_J: perform_action("punch")
+		KEY_L: perform_action("kick")
+		KEY_E: perform_action("interact")
+		KEY_R: perform_action("absorb")
+		KEY_K: hud.show_inventory()
+		KEY_C: hud.show_aperture()
+		KEY_O: hud.show_settings()
+		KEY_P: save_now()
+		KEY_F8: start_mobility_qa() # Does not modify stored progression
+		KEY_B: try_breakthrough()
+		KEY_ESCAPE: hud.close_modal()
+	if event.keycode >= KEY_0 and event.keycode <= KEY_9:
+		use_gu(event.keycode - KEY_0)
+
+func _check_area_exit() -> void:
+	if transition_cooldown > 0.0:
+		return
+	var cell: Vector2i = area.world_tile(player.position)
+	var target_edge: String = ""
+	if cell.x <= 1:
+		target_edge = "west"
+	elif cell.x >= area.map_width - 2:
+		target_edge = "east"
+	elif cell.y <= 1:
+		target_edge = "north"
+	elif cell.y >= area.map_height - 2:
+		target_edge = "south"
+	var door: Dictionary = area.exit_for(target_edge)
+	if target_edge != "" and not door.is_empty():
+		_record_position()
+		_open_area(str(door["to"]), "from_%s" % str(door["entry"]))
+
+func _record_position() -> void:
+	save_data.area_positions[area.map_id] = {"x": player.position.x, "y": player.position.y}
+
+func save_now(show_notice: bool = true) -> void:
+	if qa_mobility_session:
+		if show_notice:
+			_notice("QA: không lưu tiến độ. Khởi động lại để trở về save thật.")
+		return
+	_record_position()
+	save_data.defense_state = gu_system.export_defense_state()
+	save_data.mobility_state = mobility.serialize()
+	save_data.cooldowns_remaining.clear()
+	for gu_id in save_data.inventory.cooldown_until.keys():
+		var time_left: float = maxf(0.0, float(save_data.inventory.cooldown_until[gu_id]) - elapsed)
+		if time_left > 0.0:
+			save_data.cooldowns_remaining[gu_id] = time_left
+	if save_data.save_game():
+		if show_notice and hud != null:
+			hud.show_message("Đã lưu vào máy")
+	elif hud != null:
+		hud.show_message("Không thể lưu trò chơi")
+
+func is_dialog_open() -> bool:
+	return dialog_open
+
+func perform_action(action_id: String) -> void:
+	if dialog_open and action_id != "absorb":
+		return
+	match action_id:
+		"punch", "kick":
+			if save_data.cultivation.absorbing:
+				_notice("Đang hấp thu nguyên thạch")
+				return
+			player.action(action_id)
+			var power: float = 11.0 if action_id == "kick" else 7.0
+			if gu_system.has_buff("strength"):
+				power *= 1.75
+			var fx: AttackFx021 = AttackScript.new()
+			actors_root.add_child(fx)
+			fx.configure(player.position + player.facing * 32.0, player.facing, action_id)
+			for enemy in active_enemies:
+				if not is_instance_valid(enemy) or enemy.state == "dead":
+					continue
+				var separation: Vector2 = enemy.position - player.position
+				if separation.length() < (108.0 if action_id == "kick" else 79.0) and separation.normalized().dot(player.facing) > 0.30:
+					enemy.take_hit(power)
+		"interact": _interact()
+		"absorb":
+			if mobility.active():
+				_notice("Không thể hấp thu nguyên thạch khi đang bay")
+				return
+			if save_data.cultivation.start_absorption(save_data.inventory):
+				_notice("Đang hấp thu nguyên thạch — không thể tấn công/di chuyển")
+			else:
+				_notice("Cần Không Khiếu, nguyên thạch và chân nguyên chưa đầy")
+
+func _interact() -> void:
+	for pickup in active_pickups:
+		if is_instance_valid(pickup) and player.position.distance_to(pickup.position) < 85.0:
+			save_data.inventory.add(pickup.item_id, pickup.amount)
+			save_data.collected["%s/%s" % [area.map_id, pickup.pickup_id]] = true
+			save_data.pending_loot.erase("%s/%s" % [area.map_id, pickup.pickup_id])
+			if scout_tracker.active():
+				scout_tracker.refresh(self)
+			_notice("Nhận %d %s" % [pickup.amount, pickup.label_name])
+			active_pickups.erase(pickup)
+			pickup.queue_free()
+			save_now(false)
+			return
+	var closest: Npc021
+	var nearest: float = 104.0
+	for npc in active_npcs:
+		if not is_instance_valid(npc):
+			continue
+		var dist: float = player.position.distance_to(npc.position)
+		if dist < nearest:
+			closest = npc
+			nearest = dist
+	if closest != null:
+		closest.turn_to_player()
+		_talk_to(closest.npc_info)
+		return
+	for building in area.buildings:
+		var place: Vector2 = area.tile_world(Vector2i(int(building.get("x", 0)), int(building.get("y", 0))))
+		if place.distance_to(player.position) < 130.0:
+			var kind: String = str(building.get("interact", ""))
+			if kind == "inn":
+				hud.show_dialog(str(building.get("label", "Quán trọ")), ["Đèn lồng vẫn sáng, có thể thuê một gian phòng để nghỉ."], [{"id": "rest", "label": "Nghỉ trọ (2 nguyên thạch)"}])
+			elif kind == "shop":
+				hud.show_dialog(str(building.get("label", "Tiệm Cổ")), ["Quầy có thức ăn và nguyên liệu nuôi Cổ."], [{"id": "buy_herb", "label": "Mua 1 linh thảo (2 nguyên thạch)"}])
+			else:
+				_notice("%s — chức năng nội thất sẽ chuyển ở bản sau" % str(building.get("label", "Công trình")))
+			return
+	_notice("Không có NPC hay vật phẩm ở gần")
+
+func _talk_to(info: Dictionary) -> void:
+	var name: String = str(info.get("name", "Tộc nhân"))
+	var special: String = str(info.get("special", ""))
+	var options: Array = []
+	var lines: Array = []
+	match special:
+		"awakening":
+			if not save_data.cultivation.awakened:
+				lines = ["Học đường đang chuẩn bị đại điển Khai Khiếu.", "Tư chất quyết định mức nguyên hải ban đầu. Hãy quyết định khi đã sẵn sàng."]
+				options = [{"id": "awaken", "label": "Tham gia Khai Khiếu"}, {"id": "close", "label": "Để sau"}]
+			else:
+				lines = ["Tu luyện phải ôn dưỡng vách Không Khiếu, không thể chỉ săn thú để tăng cảnh giới."]
+				options = [{"id": "aperture", "label": "Xem Không Khiếu"}]
+		"inn":
+			lines = ["Khách quan muốn nghỉ hay muốn hỏi chuyện trong trại?"]
+			options = [{"id": "rest", "label": "Nghỉ (2 nguyên thạch)"}, {"id": "rumor", "label": "Hỏi tin"}]
+		"shop":
+			lines = ["Linh thảo tươi, Cổ liệu thô. Nguyên thạch trao tay, hàng trao tay.", "Các Cổ di chuyển chỉ phù hợp ngoài trại, nơi đủ khoảng trống."]
+			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_gu_material", "label": "Mua Cổ liệu (3 nguyên thạch)"}, {"id": "buy_hoa_tien", "label": "Hỏa Tiễn Cổ (8 nguyên thạch)"}]
+			if save_data.cultivation.rank >= 2:
+				options.append({"id": "buy_kiem_don", "label": "Kiếm Độn Cổ · 18 nguyên thạch"})
+				options.append({"id": "buy_canh_duc", "label": "Cánh Dực Cổ · 24 nguyên thạch"})
+		_:
+			lines = ["%s nhìn quanh rồi chào khẽ." % name, "Gần đây rừng Thanh Mao có tiếng thú hú. Đừng đi sâu nếu chưa đủ sức."]
+			options = [{"id": "rumor", "label": "Nghe tin"}, {"id": "close", "label": "Rời đi"}]
+	hud.show_dialog(name, lines, options, info)
+
+func apply_dialog_choice(action: String) -> void:
+	match action:
+		"awaken":
+			# Idempotent transaction. A repeated UI click or old save must not
+			# reset the essence ocean or duplicate the one-time unlock.
+			if save_data.cultivation.awakened:
+				_notice("Ngươi đã Khai Khiếu, không thể lặp lại nghi thức.")
+				return
+			save_data.cultivation.awaken()
+			save_data.cultivation.aptitude = 44.0
+			save_data.cultivation.rank = 1
+			save_data.cultivation.stage = 0
+			save_data.inventory.obtain_gu("nguyet_quang")
+			save_data.inventory.obtain_gu("trinh_sat")
+			save_data.inventory.obtain_gu("ngoc_bi")
+			save_data.inventory.obtain_gu("cuong_luc")
+			save_data.inventory.equip("nguyet_quang", 1, gu_system.database)
+			save_data.inventory.equip("trinh_sat", 2, gu_system.database)
+			save_data.quest_progress["khai_khieu"] = true
+			_notice("Đại điển hoàn tất! Bính đẳng · 44%% nguyên hải · Nhất chuyển sơ giai")
+			hud.show_aperture()
+		"aperture": hud.show_aperture()
+		"rest":
+			if save_data.inventory.spend("nguyen_thach", 2):
+				save_data.hp = save_data.max_hp
+				save_data.cultivation.essence = save_data.cultivation.max_essence()
+				_notice("Nghỉ ngơi hoàn tất")
+			else:
+				_notice("Không đủ nguyên thạch")
+		"buy_herb":
+			if save_data.inventory.spend("nguyen_thach", 2):
+				save_data.inventory.add("linh_thao", 1)
+				_notice("Đã mua linh thảo")
+			else:
+				_notice("Không đủ nguyên thạch")
+		"buy_gu_material":
+			if save_data.inventory.spend("nguyen_thach", 3):
+				save_data.inventory.add("co_lieu", 1)
+				_notice("Đã mua Cổ liệu")
+			else:
+				_notice("Không đủ nguyên thạch")
+		"buy_hoa_tien":
+			if not save_data.cultivation.awakened:
+				_notice("Phải Khai Khiếu để luyện hóa Hỏa Tiễn Cổ")
+			elif save_data.inventory.owned_gu.has("hoa_tien"):
+				_notice("Đã sở hữu Hỏa Tiễn Cổ")
+			elif save_data.inventory.spend("nguyen_thach", 8):
+				save_data.inventory.obtain_gu("hoa_tien")
+				save_data.inventory.equip("hoa_tien", 6, gu_system.database)
+				_notice("Hỏa Tiễn Cổ đã gán phím 6 · ngắm chuột để bắn")
+			else:
+				_notice("Cần 8 nguyên thạch")
+		"buy_kiem_don", "buy_canh_duc":
+			var id: String = "kiem_don" if action == "buy_kiem_don" else "canh_duc"
+			var price: int = 18 if id == "kiem_don" else 24
+			if save_data.cultivation.rank < 2:
+				_notice("Phải đạt Nhị chuyển mới có thể luyện hóa Cổ di chuyển này")
+			elif save_data.inventory.owned_gu.has(id):
+				_notice("Đã sở hữu Cổ này")
+			elif save_data.inventory.spend("nguyen_thach", price):
+				save_data.inventory.obtain_gu(id)
+				save_data.inventory.equip(id, 4 if id == "kiem_don" else 5, gu_system.database)
+				_notice("Nhận %s — đã gán vào ô %d" % [str(gu_system.database[id].get("name", id)), 4 if id == "kiem_don" else 5])
+			else:
+				_notice("Không đủ nguyên thạch")
+		"rumor": _notice("Đầu mối: Suối Thanh Trúc và những phiến đá cổ có thể chứa tài nguyên.")
+	save_now(false)
+
+func use_gu(slot: int) -> void:
+	if dialog_open:
+		return
+	var gu_id: String = save_data.inventory.loadout[slot] if slot >= 0 and slot <= 9 else ""
+	var spec: Dictionary = gu_system.database.get(gu_id, {})
+	var preview_effect: String = str(spec.get("effect_key", ""))
+	if preview_effect in ["sword_flight", "wing_flight"]:
+		if not area.allows_aerial():
+			_notice("Trong Sơn Trại và nội thất không cho phép bay")
+			return
+		if mobility.active():
+			if mobility.gu_id() == gu_id:
+				var stopped: Dictionary = mobility.end("manual", area, player.position)
+				player.position = stopped.get("landing", player.position)
+				_notice("Đã chủ động thu hồi " + str(spec.get("name", "Cổ di chuyển")))
+				save_now(false)
+			else:
+				_notice("Hai Cổ bay không thể bật cùng lúc. Hãy tắt Cổ đang dùng trước.")
+			return
+		if save_data.cultivation.absorbing:
+			_notice("Không thể bay trong lúc đang hấp thu nguyên thạch")
+			return
+	var result: Dictionary = gu_system.activate(slot, save_data, elapsed)
+	if result.is_empty():
+		_notice(gu_system.last_error)
+		return
+	match str(result.get("effect", "")):
+		"moon_projectile":
+			_fire_moon()
+			player.action("cast")
+		"fire_projectile":
+			_fire_flame()
+			player.action("cast")
+		"mark_and_detect":
+			scout_tracker.begin(self, gu_system.scout_timer)
+			var count: int = scout_tracker.visible_markers(self).size()
+			_notice("Trinh Sát: %d dấu hiệu hợp lệ trong khu vực (không xuyên vách)" % count)
+		"speed_buff": _notice("Ảnh Bộ: chạy nhanh hơn 2,6 giây, không xuyên vật cản")
+		"sword_flight", "wing_flight":
+			var effect: String = str(result.get("effect", ""))
+			var data: Dictionary = gu_system.database.get(str(result.get("id", "")), {})
+			if mobility.launch(effect, data, area, player.position):
+				_notice("Kiếm Độn: tốc độ bùng nổ" if effect == "sword_flight" else "Cánh Dực: bay linh hoạt, hao chân nguyên duy trì")
+		"defense_buff": _notice("Ngọc Bì: hộ thể 35 HP, duy trì 0,75 chân nguyên/giây")
+		"defense_off": _notice("Ngọc Bì đã tắt; bắt đầu hồi chiêu")
+		"strength_buff": _notice("Cường Lực: quyền cước được cường hóa")
+		"heal": _notice("Thảo Mộc Cổ hồi 22 sinh lực")
+	save_now(false)
+
+func start_mobility_qa() -> void:
+	# Testing session: changes only RAM, never writes the player's real save.
+	if qa_mobility_session:
+		_notice("Đang ở QA — thoát game rồi bấm F5 để về save thật")
+		return
+	hud.close_modal()
+	if mobility.active():
+		mobility.end("qa_reset", area, player.position)
+	qa_mobility_session = true
+	if not save_data.cultivation.awakened:
+		save_data.cultivation.awaken()
+	save_data.cultivation.rank = 2
+	save_data.cultivation.stage = 0
+	save_data.cultivation.essence = save_data.cultivation.max_essence()
+	save_data.inventory.add("nguyen_thach", 80)
+	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang"]:
+		save_data.inventory.obtain_gu(id)
+	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang"]:
+		save_data.inventory.cooldown_until.erase(id)
+	for pair in [["hoa_tien", 1], ["kiem_don", 4], ["canh_duc", 5], ["nguyet_quang", 2]]:
+		save_data.inventory.equip(str(pair[0]), int(pair[1]), gu_system.database)
+	_open_area("ngoai_trai", "start", true)
+	_notice("QA KHÔNG LƯU · 1 Hỏa Tiễn · 4 Kiếm Độn · 5 Cánh Dực · thử bay qua suối")
+
+func get_skill_direction() -> Vector2:
+	# Mouse position is a world-space point already transformed through Camera2D.
+	# Forced-mobile mode deliberately uses the facing direction until right-stick aiming is added.
+	if hud != null and hud.touch_mode:
+		return DirectionResolver0212.normalize_or(player.facing)
+	return SkillAiming0212.from_target(player.global_position, get_global_mouse_position(), player.facing)
+
+func _fire_moon() -> void:
+	var flight: Vector2 = get_skill_direction()
+	player.face_aim(flight)
+	var moon: MoonProjectile021 = ProjectileScript.new()
+	actors_root.add_child(moon)
+	moon.configure(self, player.position + flight * 8.0, flight, 21.0)
+
+func _fire_flame() -> void:
+	var aim: Vector2 = get_skill_direction()
+	player.face_aim(aim)
+	var fire: FireProjectile0231 = FireProjectileScript.new()
+	actors_root.add_child(fire)
+	fire.configure(self, player.position + aim * 8.0, aim, 17.0)
+
+func toggle_nurturing() -> void:
+	if not save_data.cultivation.awakened:
+		_notice("Cần Khai Khiếu trước")
+		return
+	save_data.cultivation.nurturing = not save_data.cultivation.nurturing
+	_notice("Bắt đầu ôn dưỡng" if save_data.cultivation.nurturing else "Dừng ôn dưỡng")
+
+func try_breakthrough() -> void:
+	if save_data.cultivation.breakthrough(save_data.inventory):
+		_notice("Đột phá thành công: %s" % save_data.cultivation.label())
+		if save_data.cultivation.rank >= 2 and not save_data.inventory.owned_gu.has("anh_bo"):
+			save_data.inventory.obtain_gu("anh_bo")
+			save_data.inventory.equip("anh_bo", 3, gu_system.database)
+		save_now(false)
+	else:
+		_notice("Chưa đủ tiến độ / chân nguyên / nguyên thạch để đột phá")
+
+func damage_player(amount: int, attack_reach: String = "ground") -> void:
+	if not AttackTargetingScript.can_hit(mobility.is_airborne(), attack_reach):
+		return
+	var outcome: Dictionary = gu_system.absorb_damage(float(amount), save_data, elapsed)
+	var blocked: float = float(outcome.get("absorbed", 0.0))
+	var taken: int = maxi(0, roundi(float(outcome.get("hp_damage", amount))))
+	if blocked > 0.0:
+		_notice("Ngọc Bì chịu %.0f sát thương · còn %.0f HP" % [blocked, gu_system.shield_hp])
+	if taken > 0:
+		# Absorbing stone is interrupted only if damage reaches the body.
+		if save_data.cultivation.absorbing:
+			save_data.cultivation.absorbing = false
+			save_data.cultivation.absorb_timer = 0.0
+			_notice("Bị đánh gián đoạn hấp thu!")
+		save_data.hp = maxi(0, save_data.hp - taken)
+		player.hit()
+		show_damage_feedback(player.position, float(taken), false)
+	if save_data.hp == 0:
+		save_data.hp = save_data.max_hp
+		player.position = area.spawn_point()
+		_notice("Thất bại — được đưa về trạm an toàn")
+		save_now(false)
+
+func apply_stun(seconds: float) -> void:
+	stun_timer = maxf(stun_timer, seconds)
+
+func get_active_boss() -> Enemy021:
+	for enemy in active_enemies:
+		if is_instance_valid(enemy) and enemy.is_boss() and enemy.state != "dead" and player.position.distance_to(enemy.position) < 650.0:
+			return enemy
+	return null
+
+func show_damage_feedback(target: Vector2, power: float, boss: bool = false) -> void:
+	var impact: DamageFeedback022 = DamageFeedbackScript.new()
+	actors_root.add_child(impact)
+	impact.configure(target, power, boss)
+
+func _on_enemy_defeated(enemy_id: String, at: Vector2) -> void:
+	save_data.defeated["%s/%s" % [area.map_id, enemy_id]] = true
+	# Record loot in the save before displaying actors. Never duplicate on reload.
+	var boar_kill: bool = enemy_id.contains("_boar_")
+	var materials: Array[String] = ["da_thu", "thit_rung"]
+	if boar_kill:
+		materials = ["thit_lon_rung", "da_lon_rung", "nanh_lon_rung"]
+	_spawn_persistent_loot(enemy_id, "nguyen_thach", 12 if enemy_id.begins_with("boss") else 1, "Nguyên thạch", at)
+	for index in range(materials.size()):
+		var material_id: String = materials[index]
+		var where: Vector2 = at + Vector2((index - 1) * 26, 10 + index * 3)
+		var amount: int = 2 if enemy_id.begins_with("boss") else 1
+		_spawn_persistent_loot(enemy_id, material_id, amount, str(material_id).replace("_", " "), where)
+	if scout_tracker.active():
+		scout_tracker.refresh(self)
+	_notice("Lợn rừng bị hạ — có thể nhặt thịt, da và nanh" if boar_kill else ("Đã hạ Bách Thú Vương!" if enemy_id.begins_with("boss") else "Dã lang đánh bại"))
+	save_now(false)
+
+func _spawn_persistent_loot(enemy_id: String, item_id: String, amount: int, label: String, where: Vector2) -> void:
+	var id: String = "loot_%s_%s" % [enemy_id, item_id]
+	var key: String = "%s/%s" % [area.map_id, id]
+	if save_data.collected.has(key) or save_data.pending_loot.has(key):
+		return
+	var payload: Dictionary = {"id": id, "item_id": item_id, "amount": amount, "label": label, "x": where.x, "y": where.y}
+	save_data.pending_loot[key] = payload
+	var loot: Pickup021 = PickupScript.new()
+	actors_root.add_child(loot)
+	loot.configure(payload, where)
+	active_pickups.append(loot)
+
+func _notice(message: String) -> void:
+	if toast_throttle <= 0.0 and hud != null:
+		hud.show_message(message)
+		toast_throttle = 0.40
+

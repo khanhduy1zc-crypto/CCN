@@ -1,0 +1,83 @@
+{
+  "directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "human_frame": [
+    64,
+    96
+  ],
+  "beast_frame": [
+    128,
+    96
+  ],
+  "frames_each": 6,
+  "states_human": [
+    "idle",
+    "walk",
+    "run",
+    "punch",
+    "kick",
+    "cast",
+    "hit",
+    "death",
+    "ride_idle",
+    "ride_move"
+  ],
+  "states_beast": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "charge",
+    "hit",
+    "death"
+  ],
+  "source": "new native-pixel authored PIL shapes; no pasted concept textures",
+  "sha256": {
+    "wolf_crazy_idle_8dir.png": "d557fb88e6f8b2f28bf5d49f060607030538827c5c77a5d8f134788fb1204a4d",
+    "hero_hit_8dir.png": "fc6618b2dd72d393e75a9e72e0f089fead1e94685942a6d02ac469e78fb5d916",
+    "wolf_crazy_death_8dir.png": "6179caff6f0367815cba22b8160cd6567b4d577e651d947aa01695c596bd1d66",
+    "wolf_king_walk_8dir.png": "e07b25e669d0067b44c5b79e4080e7a96c4dc1831edd601e6376e3757b38be85",
+    "boar_run_8dir.png": "d8411c73b769ee1125b16abca8f5581ae31a371c26605968168de240cb1bf615",
+    "wolf_crazy_charge_8dir.png": "505fbcc9590b956f62121eab35658aa1104b30e63cf95ade6b61aaa69bf30041",
+    "wolf_crazy_hit_8dir.png": "acc5f9abd8674854705d2b68ac87e09dbbbb6b076435c39e101332de7c4e62e7",
+    "wolf_run_8dir.png": "fc7ed5b64161f05b900f10b6fe0c111bfb2cbb18a71454483cac0dbd207ba1e6",
+    "wolf_charge_8dir.png": "9b08005f9bf35f3794af8f663cec5fd09f4a8c389eb582a945f5117b241ab562",
+    "boar_walk_8dir.png": "d8411c73b769ee1125b16abca8f5581ae31a371c26605968168de240cb1bf615",
+    "hero_ride_idle_8dir.png": "bc771a8bd0b7a6cf79b888d8289e2d862f30e4940ec18edd1519c6ae5ea2bffa",
+    "wolf_king_idle_8dir.png": "1df9f93c7ddd3a994c8fea39894df9debef039b7e90156b0642ab9cdd18b8ef1",
+    "wolf_crazy_run_8dir.png": "f04c5a88daf297789536a7e50231e69a41b699390ec7b5c36c1081fb58d1d77d",
+    "hero_cast_8dir.png": "45e572f58f30a695678284fbb801a3f02b29b9c78ebd4fd71694f5c7729b2eb8",
+    "boar_idle_8dir.png": "1e9815a9556a58bad4bf3d14c8113c8dab4f4120404928c2b5350f2186cf2390",
+    "hero_idle_8dir.png": "bc771a8bd0b7a6cf79b888d8289e2d862f30e4940ec18edd1519c6ae5ea2bffa",
+    "hero_punch_8dir.png": "052537db262645439b89850fd0cf9c53ad5bf4b15855c6d0a1a5c6a6b202bcd1",
+    "wolf_attack_8dir.png": "bcc630dfb1196bc65b3f1e72b7e9e3f267357252dfabb09ade3938edca9965bd",
+    "boar_death_8dir.png": "ad50ca4d53349fa89a1e6ea6cb1b7ee3c1dfc7d21727ff4ac74f21b6d36e5fa9",
+    "boar_hit_8dir.png": "f1c6656386256563fd592477c09e0df8134b9defceff6f4c700c488f086e7577",
+    "wolf_death_8dir.png": "883a8f23b72392edcff4f8b437f61098dd2716971903d58f32d5c46cee2d6625",
+    "wolf_king_hit_8dir.png": "90d44698fd092d6a9c593515b11e7d519640627d6322c2cfc6f4fd3b0e2e1ae2",
+    "wolf_king_run_8dir.png": "e07b25e669d0067b44c5b79e4080e7a96c4dc1831edd601e6376e3757b38be85",
+    "hero_run_8dir.png": "08b255e86325b1955bbe38a6f13ca03d324b33bdd06f0fc73eef45df4c6ff156",
+    "wolf_hit_8dir.png": "0a794d9eca477694a35bd5a3c2b9ccfb4411715e7defea00eea89814ecb467a8",
+    "wolf_king_charge_8dir.png": "1edb37b80eb0770ff4ef46c48f1bdf3b28233727501d510957a8da21be7cc1d2",
+    "hero_ride_move_8dir.png": "959e35bb3f78cd1eeb18ca8d620647540b195d03e23f76c00c6fe24661c18a9a",
+    "wolf_idle_8dir.png": "e05d6e968819c5f817b539c10308eff05dfa947ce9259fcdebeefaa2a65b177e",
+    "wolf_crazy_attack_8dir.png": "77e904beebf491209978b646ee6ee2c1c8d4e4885832b51a5efa4997043ed2bf",
+    "wolf_king_attack_8dir.png": "47c2b4b2d1890960e7fb6ba91d3828087ecfa9e9b76891382ddd9395ac19483c",
+    "hero_walk_8dir.png": "01145b6a3a592c1d9927a170830928796ceafde437dc3e5612612afac310f2d6",
+    "boar_attack_8dir.png": "7a38a9ac22c5d0d4837a2f6fbbea399a4665c2401bdfd53e1a9c17353a66d961",
+    "wolf_king_death_8dir.png": "16cafa2fb4ce2178f58cccc10aee0bc4f7326c1e1ca9d4596b49de18f5947ed2",
+    "hero_death_8dir.png": "4b5a367e58696f7ff396ae9e5021399f6994ae5077c1a88e5c845dddff8b2f40",
+    "wolf_walk_8dir.png": "fc7ed5b64161f05b900f10b6fe0c111bfb2cbb18a71454483cac0dbd207ba1e6",
+    "hero_kick_8dir.png": "130b94906913372a604b907a8e3fca971c21d6d29c304f32b27914f082ed139d",
+    "wolf_crazy_walk_8dir.png": "f04c5a88daf297789536a7e50231e69a41b699390ec7b5c36c1081fb58d1d77d",
+    "boar_charge_8dir.png": "1eebcf393cc16b7fcff8d6d33e25c8d608dee1d5a7bcabb7b6c2cc174231f367"
+  }
+}

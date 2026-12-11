@@ -1,0 +1,93 @@
+{
+  "version": "v0.22.2",
+  "models": [
+    {
+      "id": "01_Phuong_Nguyen",
+      "name": "Phương Nguyên",
+      "type": "Nhân vật chính",
+      "sheet": "res://assets/approved_models/sheets/01_Phuong_Nguyen_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/01_Phuong_Nguyen_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "02_NPC_Dan_Thuong_Nam",
+      "name": "NPC dân thường nam",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/02_NPC_Dan_Thuong_Nam_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/02_NPC_Dan_Thuong_Nam_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "03_NPC_Dan_Thuong_Nu",
+      "name": "NPC dân thường nữ",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/03_NPC_Dan_Thuong_Nu_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/03_NPC_Dan_Thuong_Nu_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "04_NPC_Tho_Moc",
+      "name": "NPC thợ mộc",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/04_NPC_Tho_Moc_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/04_NPC_Tho_Moc_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "05_NPC_Tieu_Nhi",
+      "name": "NPC tiểu nhị",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/05_NPC_Tieu_Nhi_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/05_NPC_Tieu_Nhi_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "06_NPC_Tiem_Co_Trung",
+      "name": "NPC tiệm Cổ Trùng",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/06_NPC_Tiem_Co_Trung_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/06_NPC_Tiem_Co_Trung_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "07_NPC_Ho_Ve",
+      "name": "NPC hộ vệ gia tộc",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/07_NPC_Ho_Ve_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/07_NPC_Ho_Ve_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "08_NPC_Co_Su",
+      "name": "Cổ sư",
+      "type": "NPC",
+      "sheet": "res://assets/approved_models/sheets/08_NPC_Co_Su_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/08_NPC_Co_Su_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "09_Da_Lang",
+      "name": "Dã lang",
+      "type": "Quái thường",
+      "sheet": "res://assets/approved_models/sheets/09_Da_Lang_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/09_Da_Lang_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "10_Cuong_Lang",
+      "name": "Cuồng lang",
+      "type": "Quái tinh anh",
+      "sheet": "res://assets/approved_models/sheets/10_Cuong_Lang_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/10_Cuong_Lang_portrait.png",
+      "status": "approved_concept_not_animation"
+    },
+    {
+      "id": "11_Thu_Vuong",
+      "name": "Thú vương",
+      "type": "Quái đầu đàn",
+      "sheet": "res://assets/approved_models/sheets/11_Thu_Vuong_model_sheet.png",
+      "portrait": "res://assets/approved_models/portraits/11_Thu_Vuong_portrait.png",
+      "status": "approved_concept_not_animation"
+    }
+  ]
+}

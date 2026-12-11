@@ -1,0 +1,263 @@
+{
+  "release": "v0.25 RC1",
+  "art_status": "environment-reference conversion, not approved final pixel art",
+  "source_images": [
+    "image(4).png",
+    "image(5).png"
+  ],
+  "object_variants": {
+    "old_tree": {
+      "size": [
+        169,
+        191
+      ],
+      "source_grid": [
+        0,
+        0
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "pine_tree": {
+      "size": [
+        178,
+        195
+      ],
+      "source_grid": [
+        0,
+        1
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "bamboo_grove": {
+      "size": [
+        170,
+        184
+      ],
+      "source_grid": [
+        0,
+        2
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "small_tree": {
+      "size": [
+        129,
+        150
+      ],
+      "source_grid": [
+        0,
+        3
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "moss_boulder": {
+      "size": [
+        128,
+        104
+      ],
+      "source_grid": [
+        1,
+        0
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "fallen_log": {
+      "size": [
+        124,
+        95
+      ],
+      "source_grid": [
+        1,
+        1
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "forest_bush": {
+      "size": [
+        131,
+        102
+      ],
+      "source_grid": [
+        1,
+        2
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "cliff_wall": {
+      "size": [
+        207,
+        168
+      ],
+      "source_grid": [
+        1,
+        3
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "farmhouse": {
+      "size": [
+        211,
+        212
+      ],
+      "source_grid": [
+        2,
+        0
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "ancestral_hall": {
+      "size": [
+        227,
+        231
+      ],
+      "source_grid": [
+        2,
+        1
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "two_story_inn": {
+      "size": [
+        245,
+        252
+      ],
+      "source_grid": [
+        2,
+        2
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "herbal_shop": {
+      "size": [
+        179,
+        198
+      ],
+      "source_grid": [
+        2,
+        3
+      ],
+      "pixel_created": "reference_conversion"
+    },
+    "farmhouse_shaded": {
+      "size": [
+        211,
+        212
+      ],
+      "source_variant_of": "farmhouse"
+    },
+    "farmhouse_sunlit": {
+      "size": [
+        211,
+        212
+      ],
+      "source_variant_of": "farmhouse"
+    },
+    "ancestral_hall_dark": {
+      "size": [
+        227,
+        231
+      ],
+      "source_variant_of": "ancestral_hall"
+    },
+    "two_story_teahouse": {
+      "size": [
+        245,
+        252
+      ],
+      "source_variant_of": "two_story_inn"
+    },
+    "herbal_shop_smith": {
+      "size": [
+        179,
+        198
+      ],
+      "source_variant_of": "herbal_shop"
+    },
+    "small_tree_shadow": {
+      "size": [
+        129,
+        150
+      ],
+      "source_variant_of": "small_tree"
+    },
+    "pine_tree_moss": {
+      "size": [
+        178,
+        195
+      ],
+      "source_variant_of": "pine_tree"
+    }
+  },
+  "maps": {
+    "co_nguyet_trai": {
+      "size": [
+        76,
+        70
+      ],
+      "chunks": 42,
+      "counts": {
+        "grass": 3765,
+        "dirt": 275,
+        "road": 1280,
+        "water": 0,
+        "forest": 0,
+        "mountain": 0
+      }
+    },
+    "duoi_chan_nui": {
+      "size": [
+        80,
+        70
+      ],
+      "chunks": 42,
+      "counts": {
+        "grass": 3725,
+        "dirt": 273,
+        "road": 736,
+        "water": 0,
+        "forest": 866,
+        "mountain": 0
+      }
+    },
+    "ngoai_trai": {
+      "size": [
+        84,
+        68
+      ],
+      "chunks": 42,
+      "counts": {
+        "grass": 4553,
+        "dirt": 525,
+        "road": 85,
+        "water": 292,
+        "forest": 257,
+        "mountain": 0
+      }
+    },
+    "nui_thanh_mao": {
+      "size": [
+        88,
+        78
+      ],
+      "chunks": 56,
+      "counts": {
+        "grass": 821,
+        "dirt": 460,
+        "road": 144,
+        "water": 0,
+        "forest": 323,
+        "mountain": 5116
+      }
+    }
+  },
+  "chunk_resolution": "half engine pixels, nearest-neighbor x2",
+  "tile_dimension_engine": [
+    84,
+    48
+  ],
+  "tile_dimension_baked": [
+    42,
+    24
+  ],
+  "no_gameplay_map_json_modified": true
+}

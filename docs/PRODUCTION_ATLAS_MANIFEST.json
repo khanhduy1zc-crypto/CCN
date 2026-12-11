@@ -1,0 +1,87 @@
+{
+  "directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "states": {
+    "idle": {
+      "file": "assets/production/hero_idle_8dir.png",
+      "sha256": "56ed61b3bfb10c210de94f20a4050d6f7b753da3915b489865b6f2cb9e03eac7",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "walk": {
+      "file": "assets/production/hero_walk_8dir.png",
+      "sha256": "68191c3726e2837c90bafb46678e3aa509d43c0c5fbe050e4d59daf9b22c0d9f",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "run": {
+      "file": "assets/production/hero_run_8dir.png",
+      "sha256": "e2d27e67411e92ced63bf02a01648a5a02eda07de14eee52b510a48437a5f8a1",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "punch": {
+      "file": "assets/production/hero_punch_8dir.png",
+      "sha256": "b61c1f3b92fc1f0bc928003121f59c7b3a7c2d5c8ca3697e2e75715178eb7cdf",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "kick": {
+      "file": "assets/production/hero_kick_8dir.png",
+      "sha256": "8817de54a835eb2897bc637a71fb31555d61b08c397478381b2547e1d71a50e3",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "cast": {
+      "file": "assets/production/hero_cast_8dir.png",
+      "sha256": "b3d2e8dadf981a4af112e83c01bf2fdf0c9eb2fd3a00e439f0c56557e9120e44",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "hit": {
+      "file": "assets/production/hero_hit_8dir.png",
+      "sha256": "4cc8929e7464c233f7091752cd572c75e05916377ba69cbcfa7c3a249c33163a",
+      "size": [
+        384,
+        768
+      ]
+    },
+    "death": {
+      "file": "assets/production/hero_death_8dir.png",
+      "sha256": "4589bba2ff192e3399ca3e47c38258d1185e6bc44dc0532c08ea3bcb75c99970",
+      "size": [
+        384,
+        768
+      ]
+    }
+  },
+  "source": "hand-authored original pixels in make_v0224_player.py; no concept image pixel reuse",
+  "frame_px": [
+    64,
+    96
+  ],
+  "feet_anchor": [
+    32,
+    90
+  ]
+}

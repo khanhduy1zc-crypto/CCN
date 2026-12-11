@@ -1,0 +1,47 @@
+{
+  "version": "0.25-RC2",
+  "preserves_environment": "assets/environment_v025 and 4 map JSON from RC1",
+  "original_atlas_direction_order": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "technical_sprite_repair": {
+    "hero": [
+      "idle",
+      "walk",
+      "run",
+      "fly_idle",
+      "fly_move"
+    ],
+    "npc_roles": [
+      "elder",
+      "villager",
+      "female",
+      "smith",
+      "waiter",
+      "guard",
+      "merchant",
+      "cultivator"
+    ],
+    "npc_states": [
+      "idle",
+      "walk"
+    ],
+    "wings": [
+      "idle",
+      "move",
+      "activate",
+      "end"
+    ]
+  },
+  "npc_ne_art_status": "Three-quarter NE has pixel-overpaint from side view, not a newly approved full pose",
+  "godot_runtime_tested": false,
+  "reference_images_used_as_world_sprites": false,
+  "collision_schema_changed": false
+}

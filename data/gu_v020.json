@@ -1,0 +1,132 @@
+[
+  {
+    "id": "nguyet_quang",
+    "name": "Nguyệt Quang Cổ",
+    "rank": 1,
+    "kind": "attack",
+    "mp": 6,
+    "cooldown": 1.4,
+    "description": "Bắn Nguyệt Nhận theo hướng ngắm, 21 sát thương.",
+    "colors": [
+      "#62d7e2",
+      "#dffcff"
+    ]
+  },
+  {
+    "id": "cuong_luc",
+    "name": "Cường Lực Cổ",
+    "rank": 1,
+    "kind": "buff",
+    "mp": 8,
+    "cooldown": 9,
+    "description": "Tăng sức mạnh quyền cước trong 16 giây.",
+    "colors": [
+      "#ce8a52",
+      "#fce0ad"
+    ]
+  },
+  {
+    "id": "trinh_sat",
+    "name": "Trinh Sát Cổ",
+    "rank": 1,
+    "kind": "scout",
+    "mp": 4,
+    "cooldown": 8,
+    "description": "Đánh dấu quái, tài nguyên và nguy hiểm.",
+    "colors": [
+      "#64c994",
+      "#bff9ba"
+    ]
+  },
+  {
+    "id": "ngoc_bi",
+    "name": "Ngọc Bì Cổ",
+    "rank": 1,
+    "kind": "defense",
+    "mp": 9,
+    "cooldown": 10,
+    "description": "Giảm 60% sát thương nhận trong 12 giây.",
+    "colors": [
+      "#90cabe",
+      "#eafff3"
+    ]
+  },
+  {
+    "id": "thao_moc",
+    "name": "Thảo Mộc Cổ",
+    "rank": 1,
+    "kind": "healing",
+    "mp": 8,
+    "cooldown": 8,
+    "description": "Hồi 22 sinh lực trong thời gian ngắn.",
+    "colors": [
+      "#7cb868",
+      "#e6f59e"
+    ]
+  },
+  {
+    "id": "anh_bo",
+    "name": "Ảnh Bộ Cổ",
+    "rank": 2,
+    "kind": "movement",
+    "mp": 10,
+    "cooldown": 5,
+    "description": "Lướt theo hướng hiện tại.",
+    "colors": [
+      "#8295db",
+      "#e6daff"
+    ]
+  },
+  {
+    "id": "song_nguyet",
+    "name": "Song Nguyệt Cổ",
+    "rank": 2,
+    "kind": "attack",
+    "mp": 13,
+    "cooldown": 6,
+    "description": "Phóng hai Nguyệt Nhận lệch góc.",
+    "colors": [
+      "#5db9ce",
+      "#d9faff"
+    ]
+  },
+  {
+    "id": "hoi_nguyen",
+    "name": "Hồi Nguyên Cổ",
+    "rank": 1,
+    "kind": "consumable",
+    "mp": 0,
+    "cooldown": 2,
+    "description": "Dùng một lần, hồi 24 chân nguyên.",
+    "colors": [
+      "#c2ad74",
+      "#fff1b4"
+    ]
+  },
+  {
+    "id": "doc_cham",
+    "name": "Độc Châm Cổ",
+    "rank": 2,
+    "kind": "attack",
+    "mp": 11,
+    "cooldown": 7,
+    "description": "Kim độc xuyên thẳng gây 35 sát thương.",
+    "colors": [
+      "#b781cc",
+      "#f8d1ff"
+    ]
+  },
+  {
+    "id": "tuu_trung",
+    "name": "Tửu Trùng",
+    "rank": 1,
+    "kind": "passive",
+    "mp": 0,
+    "cooldown": 0,
+    "description": "Cổ hỗ trợ tinh luyện chân nguyên, tự động có tác dụng khi sở hữu.",
+    "colors": [
+      "#c9a75f",
+      "#fcdf9b"
+    ]
+  }
+]

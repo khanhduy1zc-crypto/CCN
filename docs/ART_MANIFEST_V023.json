@@ -1,0 +1,60 @@
+{
+  "directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "people": [
+    "villager",
+    "female",
+    "elder",
+    "smith",
+    "waiter",
+    "merchant",
+    "guard",
+    "cultivator"
+  ],
+  "animals": [
+    "wolf",
+    "wolf_crazy",
+    "wolf_king",
+    "boar"
+  ],
+  "states_people": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "cast",
+    "hit",
+    "death"
+  ],
+  "states_beast": [
+    "idle",
+    "walk",
+    "run",
+    "attack",
+    "charge",
+    "hit",
+    "death"
+  ],
+  "frame_people": [
+    64,
+    96
+  ],
+  "frame_beast": [
+    96,
+    72
+  ],
+  "frame_mobility": [
+    64,
+    96
+  ],
+  "frames_per_direction": 6,
+  "source": "native authored logical pixel art; transparent RGBA; no concept/portrait pixels"
+}

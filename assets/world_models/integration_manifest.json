@@ -1,0 +1,99 @@
+{
+  "source": "11 user-approved model sheets (small sprite-pose grids, not portraits)",
+  "frame_dimensions": [
+    64,
+    96
+  ],
+  "frames_per_direction": 6,
+  "world_directions": [
+    "S",
+    "SE",
+    "E",
+    "NE",
+    "N",
+    "NW",
+    "W",
+    "SW"
+  ],
+  "row_map": [
+    0,
+    7,
+    6,
+    5,
+    4,
+    3,
+    2,
+    1
+  ],
+  "player_world_sprite": "approved_pose_cutouts_with_technical_inbetweens",
+  "npc_world_sprites": "approved_pose_cutouts_with_partial_frame_coverage",
+  "enemy_world_sprites": "legacy_unmodified_pending_approved_sprite_production",
+  "sprite_sets": {
+    "hero": {
+      "idle": "assets/world_models/hero_idle_8dir.png",
+      "walk": "assets/world_models/hero_walk_8dir.png",
+      "run": "assets/world_models/hero_run_8dir.png",
+      "punch": "assets/world_models/hero_punch_8dir.png",
+      "kick": "assets/world_models/hero_kick_8dir.png",
+      "cast": "assets/world_models/hero_cast_8dir.png",
+      "hit": "assets/world_models/hero_hit_8dir.png",
+      "death": "assets/world_models/hero_death_8dir.png"
+    },
+    "villager": {
+      "idle": "assets/world_models/villager_idle_8dir.png",
+      "walk": "assets/world_models/villager_walk_8dir.png",
+      "run": "assets/world_models/villager_run_8dir.png",
+      "hit": "assets/world_models/villager_idle_8dir.png",
+      "death": "assets/world_models/villager_idle_8dir.png"
+    },
+    "female": {
+      "idle": "assets/world_models/female_idle_8dir.png",
+      "walk": "assets/world_models/female_walk_8dir.png",
+      "run": "assets/world_models/female_run_8dir.png",
+      "hit": "assets/world_models/female_idle_8dir.png",
+      "death": "assets/world_models/female_idle_8dir.png"
+    },
+    "smith": {
+      "idle": "assets/world_models/smith_idle_8dir.png",
+      "walk": "assets/world_models/smith_walk_8dir.png",
+      "run": "assets/world_models/smith_run_8dir.png",
+      "hit": "assets/world_models/smith_idle_8dir.png",
+      "death": "assets/world_models/smith_idle_8dir.png"
+    },
+    "waiter": {
+      "idle": "assets/world_models/waiter_idle_8dir.png",
+      "walk": "assets/world_models/waiter_walk_8dir.png",
+      "run": "assets/world_models/waiter_run_8dir.png",
+      "hit": "assets/world_models/waiter_idle_8dir.png",
+      "death": "assets/world_models/waiter_idle_8dir.png"
+    },
+    "merchant": {
+      "idle": "assets/world_models/merchant_idle_8dir.png",
+      "walk": "assets/world_models/merchant_walk_8dir.png",
+      "run": "assets/world_models/merchant_run_8dir.png",
+      "hit": "assets/world_models/merchant_idle_8dir.png",
+      "death": "assets/world_models/merchant_idle_8dir.png"
+    },
+    "guard": {
+      "idle": "assets/world_models/guard_idle_8dir.png",
+      "walk": "assets/world_models/guard_walk_8dir.png",
+      "run": "assets/world_models/guard_run_8dir.png",
+      "hit": "assets/world_models/guard_idle_8dir.png",
+      "death": "assets/world_models/guard_idle_8dir.png"
+    },
+    "cultivator": {
+      "idle": "assets/world_models/cultivator_idle_8dir.png",
+      "walk": "assets/world_models/cultivator_walk_8dir.png",
+      "run": "assets/world_models/cultivator_run_8dir.png",
+      "hit": "assets/world_models/cultivator_idle_8dir.png",
+      "death": "assets/world_models/cultivator_idle_8dir.png"
+    },
+    "elder": {
+      "idle": "assets/world_models/elder_idle_8dir.png",
+      "walk": "assets/world_models/elder_walk_8dir.png",
+      "run": "assets/world_models/elder_run_8dir.png",
+      "hit": "assets/world_models/elder_idle_8dir.png",
+      "death": "assets/world_models/elder_idle_8dir.png"
+    }
+  }
+}

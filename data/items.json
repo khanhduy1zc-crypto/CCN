@@ -1,0 +1,92 @@
+[
+  {
+    "id": "nguyen_thach",
+    "name": "Nguyên thạch",
+    "category": "cultivation",
+    "rarity": "common",
+    "stack": 9999,
+    "description": "Tinh thể chứa chân nguyên, dùng để hồi phục và tu luyện.",
+    "icon": "res://assets/item_stone.png"
+  },
+  {
+    "id": "linh_thao",
+    "name": "Linh thảo Thanh Mao",
+    "category": "herb",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Thảo dược mọc ven suối. Nguyên liệu trị liệu.",
+    "icon": "res://assets/item_herb.png"
+  },
+  {
+    "id": "co_lieu",
+    "name": "Cổ liệu thô",
+    "category": "gu_material",
+    "rarity": "uncommon",
+    "stack": 99,
+    "description": "Nguyên liệu dành cho luyện Cổ ở giai đoạn đầu.",
+    "icon": "res://assets/item_gu_material.png"
+  },
+  {
+    "id": "nanh_soi",
+    "name": "Nanh dã lang",
+    "category": "creature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Nguyên liệu trao đổi hoặc luyện chế về sau.",
+    "icon": "res://assets/item_fang.png"
+  },
+  {
+    "id": "go_rung",
+    "name": "Gỗ rừng",
+    "category": "nature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Tài nguyên chế tạo đạo cụ và công trình về sau.",
+    "icon": "res://assets/item_wood.png"
+  },
+  {
+    "id": "da_thu",
+    "name": "Da thú",
+    "category": "creature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Da dã lang thu được từ săn bắn; có thể bán hoặc dùng khi mở chế tạo.",
+    "icon": "res://assets/world_pickups/hide.png"
+  },
+  {
+    "id": "thit_rung",
+    "name": "Thịt rừng",
+    "category": "creature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Thịt dã lang; nguyên liệu sinh tồn, chế biến trong bản mở rộng.",
+    "icon": "res://assets/world_pickups/meat.png"
+  },
+  {
+    "id": "thit_lon_rung",
+    "name": "Thịt lợn rừng",
+    "category": "creature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Thịt lợn rừng, dự kiến dùng nuôi Bạch Thỉ Cổ trong bản tương lai; hiện có thể thu thập và giữ trong túi.",
+    "icon": "res://assets/world_pickups/boar_meat.png"
+  },
+  {
+    "id": "da_lon_rung",
+    "name": "Da lợn rừng",
+    "category": "creature",
+    "rarity": "common",
+    "stack": 99,
+    "description": "Da dày lấy từ lợn rừng, chuẩn bị cho giao dịch và luyện Cổ về sau.",
+    "icon": "res://assets/world_pickups/boar_hide.png"
+  },
+  {
+    "id": "nanh_lon_rung",
+    "name": "Nanh lợn rừng",
+    "category": "creature",
+    "rarity": "uncommon",
+    "stack": 99,
+    "description": "Nanh lợn rừng, vật liệu có giá trị, sẽ có công thức luyện Cổ trong bản sau.",
+    "icon": "res://assets/world_pickups/boar_tusk.png"
+  }
+]

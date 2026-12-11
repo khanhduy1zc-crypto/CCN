@@ -1,0 +1,1082 @@
+{
+  "id": "duoi_chan_nui",
+  "name": "Dưới Chân Núi · Chợ Nhỏ",
+  "biome": "market",
+  "width": 80,
+  "height": 70,
+  "tileSize": [
+    84,
+    48
+  ],
+  "tiles": {
+    "legend": {
+      "G": "grass_0",
+      "g": "grass_1",
+      "F": "forest_0",
+      "f": "forest_1",
+      "D": "dirt_0",
+      "d": "dirt_1",
+      "R": "road_0",
+      "r": "road_2",
+      "M": "mountain_0",
+      "m": "mountain_1",
+      "X": "mountain_1",
+      "W": "water_0",
+      "w": "water_1"
+    },
+    "rows": [
+      "FFFFFFFFFFFFFFFFFFggFgFGGgdFGggGggRRRRRRRRRFGFggFgFgdgFggGGGggGFgGFGgGGGFgGgdgFg",
+      "FFFFFFFFFFFFFFFFFFGFGGgggFgGgdgFGgRRRRRRRRRggGGFgggFGGGFGFggdFGgFdggFgggGFGGGgFg",
+      "FFFFFFFFFFFFFFFFFFgGgGGggggGgFFFggRRRRRRRRRFgGFGggddGGggFgggddddGdGdGgggGggdFgdd",
+      "FFFFFFFFFFFFFFFFFFggFgFdFgGgGFGGFgRRRRRRRRRggggggFFFggFGgGdFdgdGFdFdFGFdGFGgGGFG",
+      "FFFFFFFFFFFFFFFFFFGgFGdFgFFgGggFGgRRRRRRRRRgFgGgGgdGgggggFGgggggFddGgdgGFGdGGGgg",
+      "FFFFFFFFFFFFFFFFFFGFFgGgFGGGGgdFgGGRRRRRRRRgGgggGgGggFGGgFgGGGggFgGggGFFggggGFgF",
+      "FFFFFFFFFFFFFFFFFFgGgGGggdGGGgGGgGFRRRRRRRRggggGFGggFggFgGFgdGGggFGFddFgFgGggggF",
+      "FFFFFFFFFFFFFFFFFFdGFggFggGgggggGggRRRRRRRRggFgGgGggggdGggFgGgggGgFFgGgFGgFGdgGd",
+      "FFFFFFFFFFFFFFFFFFdgGFFGFggGFggGdggRRRRRRRRFGgggGGggGgGgddgggGgdGdGGdggGgFdgGggg",
+      "FFFFFFFFFFFFFFFFFFFGGGgggggggFgGFFdRRRRRRRgGggggFggFggFFFdGdGgGgGgGggFgggGGggggG",
+      "FFFFFFFFFFFFFFFFFFGGgdFgGgFFggFggGGGRRDRRgGGdGFgFddGgFGFGggGGGdFggggGFgggFdGgddg",
+      "FFFFFFFFFFFFFFFFFFggFGdGGggGdgdGggFgRRRRRFgGggGgdggdgFGdGggggGFGGGgGgggGgggggFdF",
+      "FFFFFFFFFFFFFFFFFFFFgFdFgggggFGgdgGGRDRRRgGFgFgggFFGGggdGGgGGFGdgFggFFgGFdFdFGgF",
+      "FFFFFFFFFFFFFFFFFFFGFFGgGgFgGdgFgGFGRRDRRGgGGgFGGgGdggGGgGGGGgGdGGgdgGFgGggFgdgF",
+      "FFFFFFFFFFFFFFFFFFgdGdGgFddGFgFgGFGgRRRRRGgdgdGgGGGggggFGGGdGgFGGFGggFgggFdFgGFg",
+      "FFFFFFFFFFFFFFFFFFgGgFdggGgGgGFFgGGGRRDRRdGGGgFFgGGggFdFGgdgdgGGFGgFFggggggGgggg",
+      "FFFFFFFFFFFFFFFFFFFGGggGdgFFGFggGGgdRRRRRFGGgdgggFgFggGgdgFgGgdgGGgGgGGFGFGddgGg",
+      "FFFFFFFFFFFFFFFFFFFGggggFdFGgdgGggGFRRDRRgFGGFgFGGggFgGgFgGGGgGggGdgFFgGFgGGgGgg",
+      "FFFFFFFFFFFFFFFFFFGgGGgGgGgGFFFgGFGgRRRRRdGgGgGgFggGgggGGgFgGgFGFgggGdGgGgggGGdg",
+      "FFFFFFFFFFFFFFFFFFgGFgFFFgddGFgGdgggRDRDRgdFdgGGgggggFFFFGggGGGFGggGFGgggGdgGgFG",
+      "FFFFFFFFFFFFFFFFFFGGGgGGGFgFFGGgFgFFDRRRDGgGgFdggGgggGdgdggGggdFGGggFggGgGgGdGFG",
+      "FFFFFFFFFFFFFFFFFFgGgggFGgFGFdGFgFFgDDDRRFdGgFdgdFFdGFggdGggGgggdGgFGGgggGGdggGg",
+      "FFFFFFFFFFFFFFFFFFgFFGggFgFGFGGGFgddRDRRDgdgGggGggGGgGFdGGgGGFddggGFGFgFggggggGF",
+      "FFFFFFFFFFFFFFFFFFGggFgggFFFdGFgGggFRRDRRgGGGFddgGFgggdddgGFgGgFgdGgFFGgggggGFGG",
+      "FFFFFFFFFFFFFFFFFFgggGdFGFFgggFggFdGDDRDRggGddFgFdFGFggGgGFGGdggGFddggFgdgggFgGg",
+      "FFFFFFFFFFFFFFFFFFgggdgGFFFggGggFGGFRRRRRgFgggFggGFggFgddgggGFFgdFggGdggggggGggF",
+      "FFFFFFFFFFFFFFFFFFgFGgGgGggGgggGGGFFRRDRDGggGFgdgdGGDRDRDFgFGGFgFFggFGggdgggFgGg",
+      "FFFFFFFFFFFFFFFFFFgFggFgFGgggGgFgGGGRRRRRgggGgggggGGRRRRRgGggFGggggggdgGGGgFgGFG",
+      "FFFFFFFFFFFFFFFFFFGgggGGgdggGdGggGGGRRRRRFgGgGdggFgdDRRRDgggggGggggdggGgGGGGdgFg",
+      "FFFFFFFFFFFFFFFFFFdggggdGGgFgdFgGGGGRDRDRgGdGgGGdggGRRRRDgggggGGGgggFggGGgggGggg",
+      "GggdgFgFFggFgGggggGGGGgFgGFgFFFdFgGgRRRRRgGgGgggggggDDRRRGGggFGgFGgFGgggFGgRRRRR",
+      "gGGgdgGgFgdgFGGGdFggGFgFgFGgGFggggggRRRRRgggGgGGFFGgRRRRRGgdFGGdggFGgggGRRRRRRRR",
+      "FFggGGgdggGgdFFgFFFFgGggggGGdgGGFGFdRRRDRFgdGGgFFFgdRRRDRGdggGgGFdFgGggFRRRRRRRR",
+      "RRRRRRRRRRRRDRRRRRRRDRRDRRDRDRRRRDRRRRRRRRRRRRRRDRRRRDRRRRRDDRDRRRRRDRRRRRRRRRRR",
+      "RRDRRRRDRRRRRRRRRDRRRDRDRRRDRRRRRRRRRRRRDRRDRRRDRRRDRRRRRRRRDRDRDDRRRRRRRRRRRRRR",
+      "RDDRRDRRRRRDRDRDRRRRRRRDRRRDRRRDRRDRRDRRRDRRRRRDRRDRRRRRDRRRDDRDDRRRRRRRRRRRRRRR",
+      "RRDRRRRRRRRDRRRRRRRDRRRRRRDDRRRRDRRRRDRRRRRRDRDRRRRRRRRDRDRRRRRRDRDDRRRRRRRRRRRR",
+      "RRDRRRDRDDRRRRRDRRRRRRRDRRDRRDRRRRDRRDRRRRRRDRRRRDRDRRRRDRRRRRDRRRRRDRDRRRRRRRRR",
+      "GGdFFggggggdgGggggGgFGFgdgFgFGddGdGFDDDRRgGFgdGFgGdFRRDRRGgFgGFGgFFggGggGggRRRRR",
+      "GFFGGgFGGFFggggGgFGgFggFggGgddgggGdgDRRRRGGgFgFFFFGgRRRRRGGgFgdggGGGddGGgggGggGd",
+      "FgFFFgggFgGgggGgFgGggGdggGgdgggGgFGFDRRRRdFFGFFFGFgFRRDRDdGGGGFFFdggGdGgggdFggdg",
+      "gggdGFdgggGGdFdGgFGFggggggFgggGGFFgdRDRRRgGGdFGGgGGGRRRRRgFgFdGggggggGFggGFggggG",
+      "FGGgGdgFgGGgGgFggggggFFggGGgggggGggdRRRRRdgdgGggggGFRRRRRgggdGgGdGdgFdGFgGFFGGgg",
+      "gdgGFGGGgGdGgdgGdGFFGFgGgggGgGGggGgFRRDRRggFGggGgGgFRDRRDFFggggGggFGgFgFggdgFggd",
+      "gGGdgGFdGggdGgFFFGGgggFFgFGgGggdGFdGDDRRRdgGGgddGFGgDDRRRgGGGggGgggggdggGggGFgGg",
+      "gFgGgdFgggGGdGgGFFFgdGgGGGggGgGGggFgRRRRRgGGgFGgFgggRDRRDFFGdggGFggFgGgGFFGGgggg",
+      "FgGdgFFGdGgggGgGGFGdgGggFgdggFgGggFgDDRRRGgggGggGFgFDRRDDggggGFGFgFFFggGFgdgGgGG",
+      "ggFGggGGFdggGGFdGFgggGggggGggFgGgGFgRRRRRgGFGgGGgGGgDDRDRFgFFdGGFFgdFGFgGgFGGGgg",
+      "gGGgGGGdFgggGggGggggFgFgdGGdFggGgGFdRRRRDgGgdFFdFGgdRRRRRGggFgGggddGFFgGGGgggFGg",
+      "dgGdgGgdgggdGGGGgggdgGFggGGFggGggGGgDDDRRFGGggddGGdgRRRRRGGgGGgGdgGFgggFGGFdGgdg",
+      "gggGggGgdFFdddgFGgFgFgFGdGFgggGFggdGDRRRRggFFgdGggggDRRRRggFFGFFgGFGgGdggFFFGFGd",
+      "gFgGFFdgGGGgFFFgGgGdggggFggGFgggggGFRRRDRgGgFGGFgFFgRRRRRFFgGggGggGFGgGFgFGggGgg",
+      "FFFgggFGddGdgGdgGGgGGGGgdgdggggFGggdRRRRRgFgGFFGGgggRRRRRGggGgGGGgFGFGgFGdggdgdG",
+      "GggggFggGgggggGggGgddGgGGgggGGGgFgGgRRRDRgddggFgGGgggggggGgggggGggFgggGFgggGdgFG",
+      "ggGgdGggFGgggGgggGgFGGGGFgGGFddFdFggDRRDDggggGFdddgggFFgGFFgGggGGGggggGgGgGgGgFg",
+      "GGGgFFGgGgGgGFgGdFGFFggFGGgFgGdgFgGgRRRRRFGggggFggGgdggFFgggggggGgGFgFgFgFGgFgFg",
+      "GGgFgFggggdGGggFgGdFggggdGgGGGGGFgggRDRRRgggFgddgggGgGggggFgggGGgdgGFdddGGgggggF",
+      "gggFgggFggdgFgdFGggggGGGFGgGgGggGdgFRRRRRdgFgGGdggFFgFGggFggGGFgFggGdGgFGdGGggGF",
+      "ggFggdgggddgFgGGFGgGgggGFgGgGgGgFGggRRRRRggdgdGggGggdggFFggGGGgGGgdggFFgFgdggFgF",
+      "gggggGgGFgdggdFdGgddFdggFgFggggdggggDRRRRFGggdGFGggggGgdgggGGFggGGgGgdgFGgggdggg",
+      "gggdgFggdgGggGFggGgFdggGFGdgdgdGdFdGDRRRRggGgGgggFGggFgdGgGgGGdGGFgGGGFFFddGggGG",
+      "GGGFgGgggGdgGgggGgggGGgggGggGGFGddgGRDDRRgdFGFFGggdggdgGggggggggggFGGGdgggFdGggG",
+      "GggGgggGggFgggggGGdGgGFgFgGggFFFggFGRRRRRgggdgGFggFdgFgGGGgdGGgggGgFGFFggdgdFFgG",
+      "gdgFggdGGFgGgddFgGgdgFdgGGGgFgggGgggRDRDRggggGGGgGgGFgFggFdGggGFFgGGgdgggGGgdggF",
+      "GGFdGggggdFggggGgggGdGdGGGdggggggFGGRRRRRdGggdgggggGgFdFGgdggdFgFggGFFggFgggggGG",
+      "ggggGGGGgGFgGdgFggggdgFgggGFgggdggdGDDDRRgFdggggFGggFgFgGgggdggggGGgFGFGgFgFddGg",
+      "GdgFdggdgGgdggGFGdFFgGdGGgggGGFdFgggDRRDRggFFGGGddggFGgGgggGgFGggGggFggFFGdFdggg",
+      "GGgGGFdggGggFgggGggggggGgggGgGgdggFgRDRRRggGgggggGGgGgggggggGFgFFGGGFGgggggGFFdg",
+      "GdgGdggFggggGgdFGFgGGggdgdFFFgGgGdgGRRRRRdGFgGGGggdgGgGGGgGdGFFgFgGFFFggggGggdFg",
+      "gdgFgggGgdgFgGgggdggFgGFggFFdGGdFggdRRRRDggFFFdgggGgFdggggdgGdFFdgFFFgggGFGgFFFd"
+    ]
+  },
+  "objects": {
+    "buildings": [
+      {
+        "id": "market_inn",
+        "x": 30,
+        "y": 39,
+        "kind": "inn_0",
+        "label": "Quán ven rừng",
+        "interact": "inn",
+        "rad": 1.9
+      },
+      {
+        "id": "market_shop",
+        "x": 51,
+        "y": 39,
+        "kind": "gu_shop_1",
+        "label": "Hàng Cổ liệu",
+        "interact": "shop",
+        "rad": 1.9
+      },
+      {
+        "id": "market_23_20",
+        "x": 23,
+        "y": 20,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_23_51",
+        "x": 23,
+        "y": 51,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_23_61",
+        "x": 23,
+        "y": 61,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_31_20",
+        "x": 31,
+        "y": 20,
+        "kind": "teahouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_31_51",
+        "x": 31,
+        "y": 51,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_31_61",
+        "x": 31,
+        "y": 61,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_47_20",
+        "x": 47,
+        "y": 20,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_47_61",
+        "x": 47,
+        "y": 61,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_55_20",
+        "x": 55,
+        "y": 20,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_55_61",
+        "x": 55,
+        "y": 61,
+        "kind": "teahouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_63_20",
+        "x": 63,
+        "y": 20,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_63_51",
+        "x": 63,
+        "y": 51,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "market_63_61",
+        "x": 63,
+        "y": 61,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      }
+    ],
+    "npcs": [
+      {
+        "id": "peddler",
+        "name": "Thương nhân Vương",
+        "x": 51,
+        "y": 42,
+        "role": "merchant",
+        "special": "shop",
+        "stationary": true
+      },
+      {
+        "id": "watchman",
+        "name": "Phu canh dưới núi",
+        "x": 38,
+        "y": 34,
+        "role": "guard",
+        "special": "guard",
+        "stationary": true
+      },
+      {
+        "id": "marketnpc0",
+        "name": "Khách bộ hành",
+        "x": 24,
+        "y": 25,
+        "role": "guard"
+      },
+      {
+        "id": "marketnpc1",
+        "name": "Tiều phu",
+        "x": 33,
+        "y": 25,
+        "role": "guard"
+      },
+      {
+        "id": "marketnpc2",
+        "name": "Người bán thuốc",
+        "x": 42,
+        "y": 25,
+        "role": "cultivator"
+      },
+      {
+        "id": "marketnpc3",
+        "name": "Dân chợ",
+        "x": 51,
+        "y": 25,
+        "role": "merchant"
+      },
+      {
+        "id": "marketnpc4",
+        "name": "Khách bộ hành",
+        "x": 60,
+        "y": 25,
+        "role": "guard"
+      },
+      {
+        "id": "marketnpc5",
+        "name": "Tiều phu",
+        "x": 24,
+        "y": 36,
+        "role": "cultivator"
+      },
+      {
+        "id": "marketnpc6",
+        "name": "Người bán thuốc",
+        "x": 33,
+        "y": 36,
+        "role": "cultivator"
+      },
+      {
+        "id": "marketnpc7",
+        "name": "Dân chợ",
+        "x": 42,
+        "y": 36,
+        "role": "merchant"
+      },
+      {
+        "id": "marketnpc8",
+        "name": "Khách bộ hành",
+        "x": 51,
+        "y": 36,
+        "role": "guard"
+      },
+      {
+        "id": "marketnpc9",
+        "name": "Tiều phu",
+        "x": 60,
+        "y": 36,
+        "role": "cultivator"
+      },
+      {
+        "id": "marketnpc10",
+        "name": "Người bán thuốc",
+        "x": 24,
+        "y": 47,
+        "role": "merchant"
+      },
+      {
+        "id": "marketnpc11",
+        "name": "Dân chợ",
+        "x": 33,
+        "y": 47,
+        "role": "merchant"
+      }
+    ],
+    "decorations": [
+      {
+        "x": 70,
+        "y": 52,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 5,
+        "y": 28,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 19,
+        "y": 31,
+        "kind": "pine_0"
+      },
+      {
+        "x": 73,
+        "y": 18,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 5,
+        "y": 22,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 28,
+        "y": 17,
+        "kind": "pine_0"
+      },
+      {
+        "x": 25,
+        "y": 13,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 14,
+        "y": 54,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 74,
+        "y": 44,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 62,
+        "y": 13,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 33,
+        "y": 14,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 28,
+        "y": 47,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 22,
+        "y": 56,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 29,
+        "y": 13,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 8,
+        "y": 45,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 45,
+        "y": 41,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 16,
+        "y": 14,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 28,
+        "y": 56,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 74,
+        "y": 55,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 22,
+        "y": 8,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 47,
+        "y": 39,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 11,
+        "y": 41,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 41,
+        "y": 51,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 23,
+        "y": 31,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 16,
+        "y": 19,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 52,
+        "y": 8,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 59,
+        "y": 15,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 64,
+        "y": 25,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 66,
+        "y": 15,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 70,
+        "y": 30,
+        "kind": "pine_0"
+      },
+      {
+        "x": 28,
+        "y": 17,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 42,
+        "y": 56,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 24,
+        "y": 57,
+        "kind": "pine_0"
+      },
+      {
+        "x": 30,
+        "y": 6,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 32,
+        "y": 28,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 70,
+        "y": 28,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 31,
+        "y": 6,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 26,
+        "y": 26,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 71,
+        "y": 23,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 71,
+        "y": 63,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 56,
+        "y": 12,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 48,
+        "y": 43,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 61,
+        "y": 14,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 10,
+        "y": 7,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 35,
+        "y": 47,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 15,
+        "y": 26,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 11,
+        "y": 19,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 8,
+        "y": 61,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 45,
+        "y": 15,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 68,
+        "y": 49,
+        "kind": "pine_0"
+      },
+      {
+        "x": 61,
+        "y": 31,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 20,
+        "y": 46,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 50,
+        "y": 44,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 73,
+        "y": 51,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 13,
+        "y": 40,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 48,
+        "y": 9,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 72,
+        "y": 7,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 7,
+        "y": 20,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 7,
+        "y": 7,
+        "kind": "pine_0"
+      },
+      {
+        "x": 31,
+        "y": 57,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 60,
+        "y": 46,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 63,
+        "y": 27,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 31,
+        "y": 13,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 51,
+        "y": 10,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 16,
+        "y": 21,
+        "kind": "pine_0"
+      },
+      {
+        "x": 43,
+        "y": 27,
+        "kind": "pine_0"
+      },
+      {
+        "x": 7,
+        "y": 41,
+        "kind": "pine_0"
+      },
+      {
+        "x": 10,
+        "y": 57,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 63,
+        "y": 47,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 64,
+        "y": 46,
+        "kind": "pine_0"
+      },
+      {
+        "x": 22,
+        "y": 41,
+        "kind": "pine_0"
+      },
+      {
+        "x": 14,
+        "y": 16,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 69,
+        "y": 24,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 41,
+        "y": 61,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 31,
+        "y": 9,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 27,
+        "y": 13,
+        "kind": "pine_0"
+      },
+      {
+        "x": 12,
+        "y": 62,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 34,
+        "y": 14,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 22,
+        "y": 16,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 18,
+        "y": 50,
+        "kind": "pine_0"
+      },
+      {
+        "x": 26,
+        "y": 40,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 42,
+        "y": 29,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 60,
+        "y": 11,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 15,
+        "y": 54,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 19,
+        "y": 47,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 28,
+        "y": 44,
+        "kind": "pine_0"
+      },
+      {
+        "x": 19,
+        "y": 41,
+        "kind": "pine_0"
+      },
+      {
+        "x": 6,
+        "y": 47,
+        "kind": "pine_0"
+      },
+      {
+        "x": 48,
+        "y": 44,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 43,
+        "y": 58,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 31,
+        "y": 14,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 5,
+        "y": 14,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 15,
+        "y": 16,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 10,
+        "y": 45,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 8,
+        "y": 25,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 57,
+        "y": 38,
+        "kind": "pine_0"
+      },
+      {
+        "x": 52,
+        "y": 10,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 66,
+        "y": 47,
+        "kind": "pine_0"
+      }
+    ],
+    "resources": [
+      {
+        "id": "duoi_chan_nui_resource_0",
+        "x": 15,
+        "y": 61,
+        "kind": "herb",
+        "rare": true
+      },
+      {
+        "id": "duoi_chan_nui_resource_1",
+        "x": 61,
+        "y": 41,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_2",
+        "x": 68,
+        "y": 55,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_3",
+        "x": 17,
+        "y": 46,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_4",
+        "x": 43,
+        "y": 55,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_5",
+        "x": 53,
+        "y": 17,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_6",
+        "x": 61,
+        "y": 42,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_7",
+        "x": 58,
+        "y": 16,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_8",
+        "x": 66,
+        "y": 51,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_9",
+        "x": 60,
+        "y": 36,
+        "kind": "herb",
+        "rare": true
+      },
+      {
+        "id": "duoi_chan_nui_resource_10",
+        "x": 7,
+        "y": 46,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_11",
+        "x": 49,
+        "y": 55,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_12",
+        "x": 46,
+        "y": 50,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_13",
+        "x": 33,
+        "y": 58,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_14",
+        "x": 7,
+        "y": 13,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_15",
+        "x": 8,
+        "y": 59,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_16",
+        "x": 55,
+        "y": 49,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_17",
+        "x": 9,
+        "y": 52,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_18",
+        "x": 74,
+        "y": 22,
+        "kind": "herb",
+        "rare": true
+      },
+      {
+        "id": "duoi_chan_nui_resource_19",
+        "x": 50,
+        "y": 24,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_20",
+        "x": 59,
+        "y": 48,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_21",
+        "x": 38,
+        "y": 8,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_22",
+        "x": 8,
+        "y": 14,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "duoi_chan_nui_resource_23",
+        "x": 16,
+        "y": 11,
+        "kind": "herb",
+        "rare": false
+      }
+    ],
+    "traversal_obstacles": [
+      {
+        "id": "low_rock_0",
+        "x": 43,
+        "y": 8,
+        "kind": "low_rock",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "low_rock_1",
+        "x": 44,
+        "y": 8,
+        "kind": "low_bush",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "low_rock_2",
+        "x": 43,
+        "y": 9,
+        "kind": "low_rock",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "low_rock_3",
+        "x": 45,
+        "y": 9,
+        "kind": "low_bush",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "low_rock_4",
+        "x": 48,
+        "y": 3,
+        "kind": "low_rock",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "low_rock_5",
+        "x": 30,
+        "y": 13,
+        "kind": "low_bush",
+        "traversal_flag": "low"
+      }
+    ]
+  },
+  "enemySpawns": [],
+  "spawns": {
+    "start": [
+      38,
+      6
+    ],
+    "from_north": [
+      39,
+      5
+    ],
+    "from_east": [
+      75,
+      34
+    ]
+  },
+  "exits": {
+    "north": {
+      "to": "co_nguyet_trai",
+      "entry": "south"
+    },
+    "east": {
+      "to": "ngoai_trai",
+      "entry": "south"
+    }
+  },
+  "traversal": {
+    "allow_aerial": true,
+    "terrain_flags": {
+      "X": "solid",
+      "W": "shallow_water",
+      "w": "shallow_water"
+    }
+  }
+}

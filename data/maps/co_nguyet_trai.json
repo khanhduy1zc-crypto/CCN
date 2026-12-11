@@ -1,0 +1,880 @@
+{
+  "id": "co_nguyet_trai",
+  "name": "Cổ Nguyệt Sơn Trại",
+  "biome": "safe",
+  "width": 76,
+  "height": 70,
+  "tileSize": [
+    84,
+    48
+  ],
+  "tiles": {
+    "legend": {
+      "G": "grass_0",
+      "g": "grass_1",
+      "F": "forest_0",
+      "f": "forest_1",
+      "D": "dirt_0",
+      "d": "dirt_1",
+      "R": "road_0",
+      "r": "road_2",
+      "M": "mountain_0",
+      "m": "mountain_1",
+      "X": "mountain_1",
+      "W": "water_0",
+      "w": "water_1"
+    },
+    "rows": [
+      "GGDGGgGGDGGgGgGDGGGGDggDGgGGggGGGGGGRRRRRGGgGgGgDgGGgGDDGggDgGDGGGgDGgGGGGDG",
+      "GDGGgGGGgGgDGgGDgGGGDGGggGgggGGGGGgGRRRRRGgDGggGDGGGGGDgGgGgGggggDgGgGGGGGGG",
+      "GGggGggDDGggDGGDDDDggGDDgGDGDgDgGGGGRRRrRggDDGgGgGGGDDGgggGGGgGDDDGGgDgGgDGD",
+      "GGGGGGGGGGGGGGGGGGGgGDggGgGGGgDggGggRRRRRGGGDgGGDgGGGGgDgGGDGgGgGgggGGGGgGgG",
+      "GgGgGGGGGGgGGgGDGGggGggGGgGGGgGgDGggRrRRRDGGgggGgDGGGDGgGGGGDGGGGGGGGDGGgDGG",
+      "DDGGgGGDDDgGGGGGGGGDDGGggGGggGGgGGGgRRRRRDDGGGgGGDGGggGgGgGGGDGgggGGGGDDDGGG",
+      "GGGgGgGGgGGGGDDGGGgGGDgDggGGgGGgDGgDRRRrRGDGgGgDgGGgGDgGGGGgGgGggGGGgDgGDgGG",
+      "GGGggDGGGgggGGggDGGDDGGGDDgGGGGGgDGGRRrRRGGGGGgggGDgGgGgGGGGGGGGggGGDGDgGggg",
+      "DGGgDGGGGGGGDgGGgGDGGgDGDDgDGGGGgGGGRrrrRGGgGgGGDGgDGggGgGGGGgGGGGDDgDGDGGGG",
+      "GGGgGGDGDDGgGgGgggGGGggGGGGggDgGGGggrRRRRgGGGGgGGGgGGGGGgGgDgGgGgGgGGGGDGGDg",
+      "gGDgDGGGDGgGGGGgGgGgDGgGgDGGgDGgDgDGRRRRRgGgGGgGGGGGgGGgGgggGgGgGgggGggDGDgG",
+      "GGgGDDGGGggGGGDgDDgGgGGDGgDDGGgDGGggRrrrRGGDGgGGggGgGDDGDGGGGGGGggGGGGGGGDGG",
+      "GGGGGDDGGGGDDgGgGGgGDGGGGgGgggGgGGDgRrrrRGGggGGGGGgGGGGGGGGGGGggGgGGGDGGGGGG",
+      "DGDDgGggGgggGggGggGgGGGggGDgDGgDGgGGRRrRRGGgGgGGGGGGGGgGGDGGDDGgGGGgGgGDGGgg",
+      "GgGGGGGGgGGGGggGGGgGGDgGgGgGGGGDDGGgRrRrrGGGgGGGGGGDgDgGDGGGGDGDgGggGgGgGDgG",
+      "GggDGGDGGgDGGgDGgGGGGggDGGGGGggDgGGgRrrrRDgDGGgggGGDGGgGGgGGggGGgDDDDgGGgDDG",
+      "GGGGDgGgGgGGggGgGggGGGGgDgGDGGGDgGGGrRRRRggDGggggGGgGgDDGDgDDDDgGGGGDDGgGGGG",
+      "DGggGGGDGGGGGGGGDGDGGDGGgGDGgGGggggDRRrRRDgDGGgGGGGGDGGGDGgGgGGGGGGGGDDGgGGG",
+      "GGGGDggGGGgDDGGDGGGgGggGGGGDgGGGDGgDrRrRrGDGDGGGggDGGGgGGGGGGGGDGgGDGGgGDGGg",
+      "GGGGGGGgggGGGDGGGgGGGgggDGDGgDDGGGGGRRrRRGGGGDGgGgGDGGgGGDgGGGDGGgGgDGGGGGgg",
+      "GDDGGGGgggGggGgGGGGgggGDggGgGgGGgGGGRRRRRGGgDgDDGDGGgDGggGGgGGDGGGgGGGDggGDg",
+      "GGGGGDGgGGgggGgGGgDGgGGGDDGgGggGGGggrRRRRGGGGDGGgGGgGgGGGgDGGGGgGggGGgDGGDGD",
+      "gGGGgGGgGGgDDGGgGGDGggGggDggGgGgGGGDRRRRRGDgDGDgGDGgggGGGgGgGGgGgGGGGGggGGGD",
+      "GGGgGDGDGGGGGggDDGGGggGgGGGGGGGgGDGgRRRRRggGGgGGGRRRRrDgGgGggDDGDGGDDGDggGgg",
+      "gGgGgGgggGDGGgGDGGGGgGgrRrRrrRRRRrRRRRRRrRRrRRRRRRrRrRDgDgggGDggDDGGGDGDgGGD",
+      "DgggDDgggGggGGGgGgGgGGgRRRRRRRRRRrRRRRRRRRRRRRRRRRRRRRGgDgGDDgGGGGGGGgggGGGD",
+      "gGggGGGgGggGGGDGggGDgGgRRRrrRRRrRRRRRRRrrrRRrrRRrRRrrRGDDgGGDGgGGgGgGGDGggGG",
+      "GGgDDgDGggggGggGDgGGggDRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRDGGGDgGGDGgGDGGGGgGGDG",
+      "gGGGDGGggGGDgGGDgGgggGDRrRRRRrrRRRRRrRrRRRrRRRRRRRRRrRgGGDGgGgDGGDDGGGgGGGGD",
+      "GgDgGDGGggDGDDgDgGgGgGRRRRRGGGDDgggGRRRrRGgGgDGGgRRRrRggGGGGGgGgGgDGGGggGGGG",
+      "GGGGDGgDgGGGGGDGGGGGGgRRRRrGgDDgDGgGRrRrRGGgGGGGGRrRRRGDGGGGgGggDGgGggGgDgGg",
+      "DgGGGGGGgggDGGGGgGGGGGRRrrRGDGGGgggGrRRRRgDGGgDgGRRrRRgDGGGGGDgDGGGgGDgGgGgG",
+      "GgGgGGGGGGGDggGGGGgGGGRRRRRgGgDgDGgGRRrRRGgDDGgDGRrRRRgGGDGgggGgGgGGGggGgggG",
+      "GgGGDGggggGGGGggGgGGGgRRrrrGGgGggGGGrRRrRGGGDGGGGRRRrRGgGGDDGGDGgGGGggGGDDGG",
+      "GGDGGggGGDDGGgggGGGgGGRRRRrGGDGGGDDgRRRRRggDgGGDGRrRRRGDGGGGgGgGgGGDgGgRRRRR",
+      "GGGggggDGDGgGgDgGGGgDDRRRRRGGGGDGgGGrRRRRggDgDGgGRRRRrGGGGGDGggDgGGgRRRRRRRR",
+      "gGGgGgGGGGGgGDgGgGGGggRRRRRGDDgGggGGRRrrRGgGGgGDGrRRRRGGgGGgDgGgGGGgRRRRRRRR",
+      "GgGGGDggDgGGGGGGDgGgDgRRRRRGDGgGGGGgRrRRRGDgGGDGgrRRRRGDGGGGGGDggGgGRRRRRRRR",
+      "GggDGDgGDGGGGGGDGgGGGGRRRRRDGGggGGGGRrRRRGGgGgGgGrRRrrgDGGgGgGgGggGgRRRRRRRR",
+      "ggGGDGDGGgGGgGGGGGDGGgRRRRRDGGgGGGgRRRRRRRGGGDgGGRRRrRGGGGGGGGGGGgGGRRRRRRRR",
+      "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRrRRrRRRRRRRRRRRRRrRRRRRRrRrRrrrRRRRrrRRRRRRRRR",
+      "RRRRRRRRrRRRRrRRrRRRRRRRRRRRRrRRRrRRRRRRRRrrRRRRrRRRRRrrRRRRRRRrRRRRRRRRRRRR",
+      "RRRRRrRrRRrRRrRRRRRRRRrRRRrRRrRRRRrRRRRRRRrRRrRRRRRRRRRRRRRRRRrRRRRRrRRRRRRR",
+      "RRRRRRRRRrrRRrRRRrRRRRRRRrRrrRRRRRRRRRRRRRrrRRRRRRrrRrRRRRrRRRRRRrRrRRRRRRRR",
+      "RRRRrRrRRRRRRRRRRRRrrRRrRrRRRRRRRrRRRRRRRRRRRRrRRrRRRRRRRRRrrRRRRRRrRRRRrRRR",
+      "gGggGDGGgGGGGGGgGgGGGgRRRRRGgggDGGGRRRRRRRGDGDGgGrRrrrGggggGGGGGGGGgGGGGDggG",
+      "GGGGDGGGGgGGgGDGGGgDGgRRRRRgDGGgGgDGRRRRrDGGGGGGGRRrrRGGGDggGgGgGGgDggggGGDg",
+      "GgDGGGgGGDGGGgGGGGgGGGRRRRrgGgGGGGGGRRRRrGGGGGGgGRRrRRGgGgggGDgGGDGDGGDGDggG",
+      "GgGDgDDGGDGgGGGGgDGgGGrRrRRGGgGGGGGDRRRRRgGGGGDDGRrrRRGgDDggDDGDGGgDDgGDDGGG",
+      "GGGGgDGGgGgGGgGGDGggGgRRRRRgGDgDggggRRRRRGGGgggGGRRRrRGDggGDgGgGGDGGDGDGGGGG",
+      "GGgGgGGGGggGGDGGgGGgGGRRRRrgGGDDDDGgRRRRRGGGGgGGgRRRRrgGGGGGgDGGGDDDgGGGGGgg",
+      "GGGGDGGGGGGDGGDGGGGGgGrRRRRGGGgGGGgGrrRRRDDGGDGGDRRRRrGGgGGDGDGDgGGGGgGGGgGD",
+      "gGgggGGGGgggGGGGgGGDGGRrRrRDDggggGGGRRRrRggDGDDDgrRrRRGGDGGGDggGgGGgggGgGggG",
+      "ggGGGGGGGggGGGgGGGGDGgRRRrRGGGGGgGgGRrRRRDGGGGDgDRRRRrGGGGDGGgGgGGGGgGGgGDgg",
+      "GDGGgDDDgGGggGGGGGGGgGrRRRRgDgDGDGggRRrRrGGGGGGDGRRRRRDgggGDGGGGGGGGDGDGDDGG",
+      "GggGGgGgGggGGGGGgGGDgGRRRRrDGgGDGDgGRRrRRGGDGGDGGRrRRRGGGGGDGGDgGGDgGGGgGgGg",
+      "DDDDgGGgggDGDDgGGGGGGRRRRRRRRRRRrrRRRRRRRRRRRRRRrrRRRRGGgGGGgGGDGGGGDGgggGgg",
+      "GGGGGGDGDggGGDGGDGGGGRRRRRRRRRRrRRRRRRRRRRRRRrRrRRRRRRGgDGGGGgGGGGGGGDgGGDgG",
+      "gGgGGGGGDGGDGGGGggDgGRRRRRRRRRRRrRRRRrRRRRRrrRRrrrRRRRGGGDgGgGDDgGgGGGGGGgGg",
+      "GgGGGGGGDGgGGGgGGDGGGRRRRRRrRRRRRrrRRRRRRrRRRrRRRrRrRRgGGGGDGGGGGGgGgGGggGGG",
+      "GDgDGgGGgGgGGGGDgGGDDRRRRRRrrRrRRRRRRRRRrRRRRrRRRrrRRRgGDDgDGGGGggGgGgGGGGGG",
+      "GDGgGDggDDGgGGgggDGDGGrRrRRGgggDDGGGRRRrRDDGGGGGGGGgGGgGGGDGGDggDGgDGGgDDGGG",
+      "GGGGGggGGDGgGDGDgDGGgGGGGGgDGgggGGGDRRRRRRRGGGGGGGGgGGGGGgGGGGGGGgDgGDGGDGgG",
+      "GGGgDgDGGGGgDGDGDgGgGgGGGgGDggDDGDGGRRRRRRRggGgGGgDGgDGgDGDGGGGGGGGDDgGGGGGG",
+      "gGgGggggggGGGDgDGGDDDGGGGGDGGDgggGgGRRRRRRRGGGgGGDGGgGgGgggGDggDGgDGgDgDGGGG",
+      "gGgGGDDGGDDGgGGGGGDGGGGgGGgGGGGGDDRRRRRRRRRGGgGGgGGGgGGggDGgGGgDgGGGGggGGGGD",
+      "gGgGGgGGDGGDGGGGgggGGDGGGggDGGGGGGRRRRRRRRRggDggGgGgGgGGGggDGGGGGGGgGggGDgGD",
+      "GGggGgGDgGGgGGGDGggDGGGGgDGDGDGGDgRRRRRRRRRDDGgGDDggGGGGgGGgGgDGGGgGgGGGGGGG",
+      "GGgDGDDgggGDDgDGGgGgGDGgggGGgGgGgDRRRRRRRRRgGGGGGDggGDgGGGggGGGGgGggGGGGGgDG",
+      "gGGGgGGGggGGGDGgDGggDgDDGGGgGgDGgGRRRRRRRRRGGGgDGggGggDDGGGgGGGggGGGGDGGGgGG"
+    ]
+  },
+  "objects": {
+    "buildings": [
+      {
+        "id": "inn",
+        "x": 25,
+        "y": 46,
+        "kind": "inn_0",
+        "label": "Quán trọ Trúc Thanh",
+        "interact": "inn",
+        "rad": 2.0
+      },
+      {
+        "id": "shop",
+        "x": 51,
+        "y": 47,
+        "kind": "gu_shop_1",
+        "label": "Tiệm Cổ Trùng",
+        "interact": "shop",
+        "rad": 2.0
+      },
+      {
+        "id": "academy",
+        "x": 35,
+        "y": 25,
+        "kind": "academy_1",
+        "label": "Học đường",
+        "interact": "academy",
+        "rad": 2.4
+      },
+      {
+        "id": "shrine",
+        "x": 52,
+        "y": 25,
+        "kind": "shrine_1",
+        "label": "Từ đường",
+        "interact": "shrine",
+        "rad": 2.4
+      },
+      {
+        "id": "craft",
+        "x": 24,
+        "y": 58,
+        "kind": "smith_0",
+        "label": "Xưởng luyện Cổ",
+        "interact": "craft",
+        "rad": 1.8
+      },
+      {
+        "id": "tea",
+        "x": 51,
+        "y": 58,
+        "kind": "teahouse_0",
+        "label": "Trà lâu",
+        "interact": "tea",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_10",
+        "x": 9,
+        "y": 10,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_18",
+        "x": 9,
+        "y": 18,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_26",
+        "x": 9,
+        "y": 26,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_34",
+        "x": 9,
+        "y": 34,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_50",
+        "x": 9,
+        "y": 50,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_9_58",
+        "x": 9,
+        "y": 58,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_10",
+        "x": 16,
+        "y": 10,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_18",
+        "x": 16,
+        "y": 18,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_26",
+        "x": 16,
+        "y": 26,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_34",
+        "x": 16,
+        "y": 34,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_50",
+        "x": 16,
+        "y": 50,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_16_58",
+        "x": 16,
+        "y": 58,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_23_10",
+        "x": 23,
+        "y": 10,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_23_18",
+        "x": 23,
+        "y": 18,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_23_26",
+        "x": 23,
+        "y": 26,
+        "kind": "cottage_2",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_23_34",
+        "x": 23,
+        "y": 34,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_30_18",
+        "x": 30,
+        "y": 18,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_30_34",
+        "x": 30,
+        "y": 34,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_10",
+        "x": 44,
+        "y": 10,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_18",
+        "x": 44,
+        "y": 18,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_26",
+        "x": 44,
+        "y": 26,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_34",
+        "x": 44,
+        "y": 34,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_50",
+        "x": 44,
+        "y": 50,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_44_58",
+        "x": 44,
+        "y": 58,
+        "kind": "cottage_2",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_51_18",
+        "x": 51,
+        "y": 18,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_51_34",
+        "x": 51,
+        "y": 34,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_58_10",
+        "x": 58,
+        "y": 10,
+        "kind": "courtyard_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_58_18",
+        "x": 58,
+        "y": 18,
+        "kind": "cottage_2",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_58_26",
+        "x": 58,
+        "y": 26,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_58_34",
+        "x": 58,
+        "y": 34,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_58_50",
+        "x": 58,
+        "y": 50,
+        "kind": "cottage_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_10",
+        "x": 65,
+        "y": 10,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_18",
+        "x": 65,
+        "y": 18,
+        "kind": "timber_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_26",
+        "x": 65,
+        "y": 26,
+        "kind": "cottage_2",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_34",
+        "x": 65,
+        "y": 34,
+        "kind": "cottage_2",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_50",
+        "x": 65,
+        "y": 50,
+        "kind": "cottage_1",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      },
+      {
+        "id": "home_65_58",
+        "x": 65,
+        "y": 58,
+        "kind": "warehouse_0",
+        "label": "",
+        "interact": "",
+        "rad": 1.8
+      }
+    ],
+    "npcs": [
+      {
+        "id": "elder",
+        "name": "Gia lão học đường",
+        "x": 35,
+        "y": 29,
+        "role": "elder",
+        "special": "awakening",
+        "stationary": true
+      },
+      {
+        "id": "waiter",
+        "name": "Tiểu nhị A Phúc",
+        "x": 25,
+        "y": 49,
+        "role": "waiter",
+        "special": "inn",
+        "stationary": true
+      },
+      {
+        "id": "merchant",
+        "name": "Cổ thương Giang Nha",
+        "x": 51,
+        "y": 50,
+        "role": "merchant",
+        "special": "shop",
+        "stationary": true
+      },
+      {
+        "id": "herbalist",
+        "name": "Dược sư Lâm",
+        "x": 50,
+        "y": 61,
+        "role": "cultivator",
+        "special": "herbalist",
+        "stationary": true
+      },
+      {
+        "id": "guard",
+        "name": "Cổ sư giữ cổng",
+        "x": 68,
+        "y": 38,
+        "role": "guard",
+        "special": "guard",
+        "stationary": true
+      },
+      {
+        "id": "villager0",
+        "name": "A Hổ",
+        "x": 13.07,
+        "y": 15.79,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager1",
+        "name": "Tiểu Bích",
+        "x": 21.82,
+        "y": 15.23,
+        "role": "merchant"
+      },
+      {
+        "id": "villager2",
+        "name": "Cổ Nguyệt Dung",
+        "x": 38.47,
+        "y": 41.45,
+        "role": "student"
+      },
+      {
+        "id": "villager3",
+        "name": "Trần thợ mộc",
+        "x": 36.33,
+        "y": 16.18,
+        "role": "merchant"
+      },
+      {
+        "id": "villager4",
+        "name": "A Vân",
+        "x": 45.51,
+        "y": 15.11,
+        "role": "student"
+      },
+      {
+        "id": "villager5",
+        "name": "Lâm bà",
+        "x": 40.15,
+        "y": 41.05,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager6",
+        "name": "Tộc nhân",
+        "x": 60.25,
+        "y": 15.11,
+        "role": "merchant"
+      },
+      {
+        "id": "villager7",
+        "name": "Thư sinh",
+        "x": 12.42,
+        "y": 28.4,
+        "role": "guard"
+      },
+      {
+        "id": "villager8",
+        "name": "Dược đồng",
+        "x": 40.34,
+        "y": 43.18,
+        "role": "guard"
+      },
+      {
+        "id": "villager9",
+        "name": "Đệ tử học đường",
+        "x": 29.88,
+        "y": 28.0,
+        "role": "guard"
+      },
+      {
+        "id": "villager10",
+        "name": "Thợ gốm",
+        "x": 37.3,
+        "y": 28.36,
+        "role": "merchant"
+      },
+      {
+        "id": "villager11",
+        "name": "Bà bán trà",
+        "x": 39.43,
+        "y": 42.22,
+        "role": "guard"
+      },
+      {
+        "id": "villager12",
+        "name": "Thợ rèn",
+        "x": 40.12,
+        "y": 42.04,
+        "role": "waiter"
+      },
+      {
+        "id": "villager13",
+        "name": "Đồng tử",
+        "x": 61.98,
+        "y": 27.38,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager14",
+        "name": "Người đưa thư",
+        "x": 12.79,
+        "y": 39.57,
+        "role": "guard"
+      },
+      {
+        "id": "villager15",
+        "name": "Bạch y thiếu niên",
+        "x": 20.55,
+        "y": 40.71,
+        "role": "merchant"
+      },
+      {
+        "id": "villager16",
+        "name": "A Hổ",
+        "x": 29.78,
+        "y": 40.06,
+        "role": "waiter"
+      },
+      {
+        "id": "villager17",
+        "name": "Tiểu Bích",
+        "x": 36.16,
+        "y": 39.08,
+        "role": "guard"
+      },
+      {
+        "id": "villager18",
+        "name": "Cổ Nguyệt Dung",
+        "x": 44.72,
+        "y": 40.88,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager19",
+        "name": "Trần thợ mộc",
+        "x": 53.66,
+        "y": 40.72,
+        "role": "waiter"
+      },
+      {
+        "id": "villager20",
+        "name": "A Vân",
+        "x": 61.85,
+        "y": 40.22,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager21",
+        "name": "Lâm bà",
+        "x": 12.12,
+        "y": 51.63,
+        "role": "guard"
+      },
+      {
+        "id": "villager22",
+        "name": "Tộc nhân",
+        "x": 20.83,
+        "y": 51.55,
+        "role": "waiter"
+      },
+      {
+        "id": "villager23",
+        "name": "Thư sinh",
+        "x": 28.09,
+        "y": 51.45,
+        "role": "student"
+      },
+      {
+        "id": "villager24",
+        "name": "Dược đồng",
+        "x": 36.08,
+        "y": 51.25,
+        "role": "cultivator"
+      },
+      {
+        "id": "villager25",
+        "name": "Đệ tử học đường",
+        "x": 38.48,
+        "y": 42.95,
+        "role": "student"
+      }
+    ],
+    "decorations": [
+      {
+        "x": 56,
+        "y": 46,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 30,
+        "y": 8,
+        "kind": "pine_0"
+      },
+      {
+        "x": 17,
+        "y": 46,
+        "kind": "pine_0"
+      },
+      {
+        "x": 28,
+        "y": 11,
+        "kind": "pine_0"
+      },
+      {
+        "x": 14,
+        "y": 45,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 70,
+        "y": 28,
+        "kind": "pine_0"
+      },
+      {
+        "x": 69,
+        "y": 15,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 30,
+        "y": 8,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 20,
+        "y": 59,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 21,
+        "y": 39,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 64,
+        "y": 6,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 61,
+        "y": 58,
+        "kind": "broadleaf_1"
+      }
+    ],
+    "resources": [
+      {
+        "id": "co_nguyet_trai_resource_0",
+        "x": 64,
+        "y": 63,
+        "kind": "ore",
+        "rare": true
+      },
+      {
+        "id": "co_nguyet_trai_resource_1",
+        "x": 21,
+        "y": 21,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_2",
+        "x": 28,
+        "y": 26,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_3",
+        "x": 48,
+        "y": 46,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_4",
+        "x": 68,
+        "y": 13,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_5",
+        "x": 49,
+        "y": 26,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_6",
+        "x": 61,
+        "y": 31,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_7",
+        "x": 39,
+        "y": 25,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "co_nguyet_trai_resource_8",
+        "x": 69,
+        "y": 54,
+        "kind": "herb",
+        "rare": false
+      }
+    ]
+  },
+  "enemySpawns": [],
+  "spawns": {
+    "start": [
+      38,
+      42
+    ],
+    "from_east": [
+      71,
+      38
+    ],
+    "from_south": [
+      39,
+      65
+    ]
+  },
+  "exits": {
+    "east": {
+      "to": "ngoai_trai",
+      "entry": "west"
+    },
+    "south": {
+      "to": "duoi_chan_nui",
+      "entry": "north"
+    }
+  },
+  "traversal": {
+    "allow_aerial": false,
+    "terrain_flags": {
+      "X": "solid",
+      "W": "shallow_water",
+      "w": "shallow_water"
+    }
+  }
+}
