@@ -7,11 +7,14 @@ const FORAGE_SPEED: float = 51.0
 const CHARGE_SPEED: float = 262.0
 const CHARGE_SECONDS: float = 0.61
 const CHARGE_DAMAGE: int = 13
+const BOSS_STOMP_DAMAGE: int = 10
+const BOSS_STOMP_RADIUS: float = 95.0
 var ai_clock: float = 0.0
 var charge_time: float = 0.0
 var recovery_time: float = 0.0
 var warning_time: float = 0.0
 var attack_gap: float = 0.0
+var stomp_flash: float = 0.0
 var charge_direction: Vector2 = Vector2.DOWN
 var charge_has_hit: bool = false
 var forage_target: Vector2 = Vector2.ZERO
@@ -19,12 +22,22 @@ var concealed: bool = false
 var reveal_timer: float = 0.0
 var alert_distance: float = 220.0
 
+func is_boss() -> bool:
+	return bool(spec.get("is_boar_boss", false)) or super.is_boss()
+
+func display_title() -> String:
+	var custom: String = str(spec.get("name", ""))
+	if custom != "":
+		return custom
+	return "Thiết Bì Trư Vương" if is_boss() else "Lợn rừng"
+
 func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	super.initialize(data, world_area, main)
 	state = "forage"
 	max_hp = float(data.get("hp", 58.0))
 	hp = max_hp
-	awareness = 215.0
+	awareness = 265.0 if is_boss() else 215.0
+	alert_distance = 260.0 if is_boss() else 220.0
 	anchor = position
 	concealed = bool(data.get("concealed", false))
 	revealed = not concealed
@@ -33,10 +46,12 @@ func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 func _ready() -> void:
 	super._ready()
 	sprite.setup_boar()
-	_base_sprite_scale = Vector2.ONE
+	var boar_scale: float = 1.55 if is_boss() else 1.0
+	_base_sprite_scale = Vector2(boar_scale, boar_scale)
 	sprite.scale = _base_sprite_scale
+	sprite.modulate = Color(0.95, 0.70, 0.56) if is_boss() else Color.WHITE
 	sprite.play_state("idle", sprite.facing(facing))
-	hp_label.position = Vector2(-42, -78)
+	hp_label.position = Vector2(-50 if is_boss() else -42, -92 if is_boss() else -78)
 	_refresh_hp()
 	_apply_visibility()
 
@@ -60,6 +75,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var distance: float = position.distance_to(game.player.position)
 	attack_gap = maxf(0.0, attack_gap - delta)
+	if stomp_flash > 0.0:
+		stomp_flash = maxf(0.0, stomp_flash - delta)
+		queue_redraw()
 	if reveal_timer > 0.0:
 		reveal_timer = maxf(0.0, reveal_timer - delta)
 	if concealed and reveal_timer <= 0.0 and distance > 85.0 and state == "forage":
@@ -103,6 +121,7 @@ func _physics_process(delta: float) -> void:
 			charge_time = CHARGE_SECONDS
 			charge_has_hit = false
 			state = "charge"
+			queue_redraw()
 	elif state == "charge":
 		facing = charge_direction
 		move_velocity = charge_direction * CHARGE_SPEED
@@ -123,6 +142,8 @@ func _physics_process(delta: float) -> void:
 			_reset_beast_gait()
 			state = "recover"
 			recovery_time = 1.15
+			if is_boss():
+				_trigger_boss_stomp()
 	elif state == "recover":
 		_reset_beast_gait()
 		sprite.play_state("idle", sprite.facing(facing))
@@ -183,11 +204,29 @@ func _step_towards(destination: Vector2, move_speed: float, delta: float) -> boo
 	_apply_beast_gait("walk" if state == "forage" or state == "return" else "run", actual_speed, move_speed, delta, 0.90)
 	return true
 
+func _trigger_boss_stomp() -> void:
+	stomp_flash = 0.28
+	queue_redraw()
+	if game == null or game.player == null:
+		return
+	if position.distance_to(game.player.position) <= BOSS_STOMP_RADIUS:
+		game.damage_player(BOSS_STOMP_DAMAGE)
+
 func _draw() -> void:
 	if state == "alert" and warning_time > 0.0:
 		var tint: Color = Color(0.96, 0.39, 0.26, 0.76)
 		draw_line(Vector2(0, -23), facing * 56.0 + Vector2(0, -23), tint, 3.0)
 		draw_circle(Vector2(0, -69), 5.0, tint)
+		if is_boss():
+			var progress: float = clampf(1.0 - warning_time / 0.76, 0.0, 1.0)
+			var pulse: float = 0.55 + 0.35 * sin(progress * PI * 3.0)
+			draw_circle(Vector2.ZERO, BOSS_STOMP_RADIUS, Color(0.95, 0.20, 0.16, 0.13 * pulse))
+			draw_arc(Vector2.ZERO, BOSS_STOMP_RADIUS, 0.0, TAU, 36, Color(1.0, 0.28, 0.20, 0.82 * pulse), 2.5)
+			draw_line(Vector2(0, -23), facing * 135.0 + Vector2(0, -23), Color(1.0, 0.32, 0.20, 0.86), 3.5)
+	elif stomp_flash > 0.0:
+		var alpha: float = clampf(stomp_flash / 0.28, 0.0, 1.0)
+		draw_circle(Vector2.ZERO, BOSS_STOMP_RADIUS, Color(0.98, 0.34, 0.20, 0.24 * alpha))
+		draw_arc(Vector2.ZERO, BOSS_STOMP_RADIUS, 0.0, TAU, 36, Color(1.0, 0.45, 0.22, 0.90 * alpha), 3.0)
 
 func take_hit(amount: float) -> void:
 	revealed = true
@@ -196,8 +235,9 @@ func take_hit(amount: float) -> void:
 	if state != "dead":
 		state = "alert"
 		warning_time = 0.55
+		queue_redraw()
 	_apply_visibility()
 
 func _refresh_hp() -> void:
 	if hp_label != null:
-		hp_label.text = "Lợn rừng  %d/%d" % [int(hp), int(max_hp)]
+		hp_label.text = "%s  %d/%d" % [display_title(), int(hp), int(max_hp)]

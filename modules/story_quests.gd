@@ -1,0 +1,302 @@
+extends RefCounted
+class_name StoryQuests025
+
+# Cổ Chân Nhân Stage 3 story progression, map boss specs, and authentic NPC/building dialogs.
+
+static func _quest_progress(save_data) -> Dictionary:
+	if save_data == null:
+		return {}
+	if save_data is Dictionary:
+		var qp: Variant = save_data.get("quest_progress", {})
+		return qp if qp is Dictionary else {}
+	if save_data.quest_progress is Dictionary:
+		return save_data.quest_progress
+	return {}
+
+static func _cultivation_rank(save_data) -> int:
+	if save_data == null:
+		return 0
+	if save_data is Dictionary:
+		var cult: Variant = save_data.get("cultivation", {})
+		if cult is Dictionary:
+			return int(cult.get("rank", 0))
+		return 0
+	if save_data.cultivation != null:
+		return int(save_data.cultivation.rank)
+	return 0
+
+static func current_objective(save_data) -> Dictionary:
+	var qp: Dictionary = _quest_progress(save_data)
+	var rank: int = _cultivation_rank(save_data)
+	if not bool(qp.get("khai_khieu", false)):
+		return {
+			"chapter": "Chương 1 · Trọng Sinh Cổ Nguyệt",
+			"goal": "Tới Học đường gặp Gia lão làm lễ Khai Khiếu",
+			"completed": false
+		}
+	if not bool(qp.get("boss_ngoai_trai", false)):
+		return {
+			"chapter": "Chương 2 · Ngoại Trại Dã Trư",
+			"goal": "Ra Ngoại Trại (Đông) hạ Thiết Bì Trư Vương",
+			"completed": false
+		}
+	if not bool(qp.get("boss_duoi_chan_nui", false)):
+		return {
+			"chapter": "Chương 3 · Thương Đội Chân Núi",
+			"goal": "Tới Chợ Dưới Chân Núi (Nam) diệt Cuồng Lang Vương",
+			"completed": false
+		}
+	if rank < 2:
+		return {
+			"chapter": "Chương 4 · Đột Phá Nhị Chuyển",
+			"goal": "Ôn dưỡng (T) & đột phá (B) lên Nhị Chuyển",
+			"completed": false
+		}
+	if not bool(qp.get("boss_nui_thanh_mao", false)):
+		return {
+			"chapter": "Chương 5 · Đỉnh Thanh Mao",
+			"goal": "Lên Núi Thanh Mao (Bắc) hạ Bách Thú Vương",
+			"completed": false
+		}
+	return {
+		"chapter": "Hoàn Thành Thanh Mao Sơn",
+		"goal": "Đã bình định Thanh Mao Sơn · Tự do tu luyện Cổ Đạo",
+		"completed": true
+	}
+
+static func boss_spec_for_map(map_id: String) -> Dictionary:
+	match map_id:
+		"ngoai_trai":
+			return {
+				"id": "boss_thiet_bi_tru_vuong",
+				"name": "Thiết Bì Trư Vương",
+				"kind": "boar",
+				"is_boar_boss": true,
+				"x": 26,
+				"y": 18,
+				"hp": 145,
+				"rank": 1,
+				"concealed": false
+			}
+		"duoi_chan_nui":
+			return {
+				"id": "boss_cuong_lang_vuong",
+				"name": "Cuồng Lang Vương",
+				"kind": "crazy_wolf",
+				"mini_boss": true,
+				"x": 66,
+				"y": 26,
+				"hp": 165,
+				"rank": 2
+			}
+	return {}
+
+static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_boss_enemy: bool) -> Dictionary:
+	var qp: Dictionary = {}
+	if save_data != null:
+		if save_data is Dictionary:
+			if not save_data.has("quest_progress") or not (save_data["quest_progress"] is Dictionary):
+				save_data["quest_progress"] = {}
+			qp = save_data["quest_progress"]
+		elif save_data.quest_progress is Dictionary:
+			qp = save_data.quest_progress
+	if map_id == "ngoai_trai" and enemy_id == "boss_thiet_bi_tru_vuong":
+		qp["boss_ngoai_trai"] = true
+		return {
+			"milestone": "Đã hạ Thiết Bì Trư Vương! Tiến về Chợ Dưới Chân Núi (Nam) diệt Cuồng Lang Vương.",
+			"reward_stones": 8,
+			"grant_gu": ""
+		}
+	if map_id == "duoi_chan_nui" and enemy_id == "boss_cuong_lang_vuong":
+		qp["boss_duoi_chan_nui"] = true
+		return {
+			"milestone": "Đã diệt Cuồng Lang Vương! Hãy ôn dưỡng đột phá Nhị Chuyển rồi lên Núi Thanh Mao.",
+			"reward_stones": 10,
+			"grant_gu": "thao_moc"
+		}
+	if map_id == "nui_thanh_mao" and (enemy_id == "boss_bach_thu_vuong" or is_boss_enemy):
+		qp["boss_nui_thanh_mao"] = true
+		return {
+			"milestone": "Chúc mừng! Đã bình định Bách Thú Vương trên Thanh Mao Sơn — hoàn tất chương đầu Cổ Chân Nhân!",
+			"reward_stones": 15,
+			"grant_gu": ""
+		}
+	return {}
+
+static func _chapter_guide_line(save_data) -> String:
+	var obj: Dictionary = current_objective(save_data)
+	return "Hướng đi hiện tại (%s): %s." % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
+
+static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictionary:
+	var npc_name: String = str(info.get("name", "Tộc nhân"))
+	var guide: String = _chapter_guide_line(save_data)
+	match special:
+		"herbalist":
+			return {
+				"lines": [
+					"Thanh Mao Sơn linh khí dày đặc, quanh Cổ Nguyệt Sơn Trại mọc không ít linh thảo giải độc và trị thương.",
+					"Xuân Thu Thiền tuy ngủ yên trong Không Khiếu, nhưng Cổ sư đi săn vẫn cần Thảo Mộc Cổ giữ mạng.",
+					guide
+				],
+				"options": [
+					{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"},
+					{"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"guard":
+			return {
+				"lines": [
+					"Cổ Nguyệt Sơn Trại dựa lưng vào Thanh Mao Sơn, ngoài cổng là rừng sâu đầy dã thú và lang đàn rình rập.",
+					"Nghe nói lang triều sắp động, Thiết Bì Trư Vương ở Ngoại Trại và Cuồng Lang Vương dưới chân núi đều hung hãn khác thường.",
+					guide
+				],
+				"options": [
+					{"id": "rumor", "label": "Hỏi tình hình tuần sơn"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"hunter":
+			return {
+				"lines": [
+					"Ta theo dấu ở Ngoại Trại đã mấy hôm: con Thiết Bì Trư Vương da dày như sắt, húc đổ cả thân trúc!",
+					"Khi thấy vòng đỏ dưới chân nó rực lên thì phải né sang bên ngay, đừng đứng trực diện đón cú húc và cú giậm đất.",
+					guide
+				],
+				"options": [
+					{"id": "rumor", "label": "Hỏi mẹo đối phó Trư Vương"},
+					{"id": "buy_herb", "label": "Mua linh thảo dự phòng (2 nguyên thạch)"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"cave":
+			return {
+				"lines": [
+					"Xưa kia Hoa Tửu Hành Giả từng đại chiến cường giả Cổ Nguyệt ngay trên đỉnh Thanh Mao Sơn rồi lưu lại bí mật trong sơn động.",
+					"Nay hang sâu phía bắc bị Bách Thú Vương chiếm giữ; tiếng gầm của nó chấn động cả chân nguyên, chưa đạt Nhị Chuyển chớ liều lĩnh.",
+					guide
+				],
+				"options": [
+					{"id": "rumor", "label": "Nghe chuyện Thanh Mao Sơn"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+	return {
+		"lines": [
+			"%s khẽ chắp tay hành lễ theo quy củ Cổ Nguyệt Sơn Trại." % npc_name,
+			"Từ ngày Bách Thú Vương xuất hiện trên Thanh Mao Sơn, Cổ sư trẻ ai nấy đều chăm chỉ luyện Nguyệt Quang Cổ.",
+			guide
+		],
+		"options": [
+			{"id": "rumor", "label": "Nghe tin trong trại"},
+			{"id": "close", "label": "Rời đi"}
+		]
+	}
+
+static func building_dialog(interact_kind: String, building_data: Dictionary, save_data) -> Dictionary:
+	var title: String = str(building_data.get("label", "Công trình"))
+	var building_id: String = str(building_data.get("id", ""))
+	var kind: String = "deep_cave" if building_id == "deep_cave" else interact_kind
+	var qp: Dictionary = _quest_progress(save_data)
+	var rank: int = _cultivation_rank(save_data)
+	var guide: String = _chapter_guide_line(save_data)
+	match kind:
+		"academy":
+			if not bool(qp.get("khai_khieu", false)):
+				return {
+					"title": title,
+					"lines": [
+						"Học đường Cổ Nguyệt — nơi các thiếu niên năm mười lăm tuổi bước vào đại điển Khai Khiếu.",
+						"Hãy tìm Gia lão học đường để thức tỉnh Không Khiếu, nhận Nguyệt Quang Cổ và bước đầu khống chế Xuân Thu Thiền.",
+						guide
+					],
+					"options": [
+						{"id": "awaken", "label": "Thực hiện lễ Khai Khiếu"},
+						{"id": "close", "label": "Rời đi"}
+					]
+				}
+			return {
+				"title": title,
+				"lines": [
+					"Học đường vang vọng lời giảng của Gia lão: dùng nguyên thạch hấp thu (G), ôn dưỡng vách Không Khiếu (T) và đột phá (B).",
+					"Đệ tử Cổ Nguyệt hiện đạt %d chuyển — muốn tiến lên Thanh Mao Sơn bình định Bách Thú Vương phải đủ Nhị Chuyển." % maxi(1, rank),
+					guide
+				],
+				"options": [
+					{"id": "aperture", "label": "Xem Không Khiếu"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"shrine":
+			return {
+				"title": title,
+				"lines": [
+					"Từ đường Cổ Nguyệt thờ nhất đại tổ sư — người đặt nền móng Nguyệt Quang Cổ truyền thừa tại Thanh Mao Sơn.",
+					"Tĩnh tọa trước bài vị tổ tiên giúp bình ổn tâm thần, tiêu hao 1 nguyên thạch có thể hồi đầy chân nguyên trong Không Khiếu."
+				],
+				"options": [
+					{"id": "shrine_meditate", "label": "Minh tưởng hồi đầy chân nguyên (1 nguyên thạch)"},
+					{"id": "rumor", "label": "Chiêm ngưỡng gia huấn"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"craft":
+			return {
+				"title": title,
+				"lines": [
+					"Xưởng luyện Cổ của Cổ Nguyệt Sơn Trại nồng mùi dược thảo và nguyên thạch nghiền mịn.",
+					"Luyện Cổ tuy hung hiểm, nhưng có thể tinh luyện 2 Cổ liệu + 1 Linh thảo thành 4 Nguyên thạch tinh khiết phục vụ tu hành."
+				],
+				"options": [
+					{"id": "refine_stones", "label": "Luyện 2 Cổ liệu + 1 Linh thảo -> 4 Nguyên thạch"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"tea":
+			return {
+				"title": title,
+				"lines": [
+					"Hương trà xanh Thanh Mao quyện cùng lời đồn về Ngũ chuyển ma đầu Hoa Tửu Hành Giả năm xưa.",
+					"Tương truyền Hoa Tửu Hành Giả từng lưu lại Tửu Trùng kỳ dị trong sơn động bí mật — kẻ hữu duyên mới luyện hóa được."
+				],
+				"options": [
+					{"id": "rumor", "label": "Nghe truyền thuyết Tửu Trùng"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"watch":
+			return {
+				"title": title,
+				"lines": [
+					"Trạm gác Ngoại Trại dựng bằng trúc già Thanh Mao, nơi thợ săn và Cổ sư tuần sơn băng bó vết thương.",
+					"Ngoài trạm là lãnh địa của Thiết Bì Trư Vương — nhớ giữ thể lực trước khi khiêu chiến.",
+					guide
+				],
+				"options": [
+					{"id": "outpost_heal", "label": "Băng bó nghỉ tạm (+30 sinh lực)"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"deep_cave", "cave":
+			return {
+				"title": title,
+				"lines": [
+					"Cửa hang sâu trên đỉnh Thanh Mao Sơn nồng nặc huyết khí và tiếng gầm rung chuyển cả vách đá!",
+					"Bách Thú Vương thống lĩnh bầy Cuồng Lang ẩn náu bên trong — hãy chú ý vòng đỏ cảnh báo trước cú vồ và sóng gầm của nó.",
+					guide
+				],
+				"options": [
+					{"id": "rumor", "label": "Quan sát dấu chân Bách Thú Vương"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+	return {
+		"title": title,
+		"lines": [
+			"%s — một công trình yên tĩnh giữa Cổ Nguyệt Sơn Trại." % title,
+			guide
+		],
+		"options": [
+			{"id": "close", "label": "Rời đi"}
+		]
+	}

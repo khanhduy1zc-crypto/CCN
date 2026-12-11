@@ -16,6 +16,7 @@ const NameScript: GDScript = preload("res://actors/name_display.gd")
 const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
 const IndicatorOverlayScript: GDScript = preload("res://world/indicator_overlay.gd")
 const GuSkillFxScript: GDScript = preload("res://world/gu_skill_fx.gd")
+const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
 
 var save_data: SaveData021 = SaveData021.new()
 var gu_system: GuSystem021 = GuSystem021.new()
@@ -204,6 +205,16 @@ func _build_objects() -> void:
 			actors_root.add_child(enemy)
 			enemy.defeated.connect(_on_enemy_defeated)
 			active_enemies.append(enemy)
+		if area.map_id in ["ngoai_trai", "duoi_chan_nui"]:
+			var map_boss: Dictionary = StoryQuestsScript.boss_spec_for_map(area.map_id)
+			if not map_boss.is_empty():
+				var boss_key: String = "%s/%s" % [area.map_id, str(map_boss.get("id", ""))]
+				if not save_data.defeated.has(boss_key):
+					var boss_enemy: Enemy021 = BoarScript.new() if str(map_boss.get("kind", "")) == "boar" else EnemyScript.new()
+					boss_enemy.initialize(map_boss, area, self)
+					actors_root.add_child(boss_enemy)
+					boss_enemy.defeated.connect(_on_enemy_defeated)
+					active_enemies.append(boss_enemy)
 
 func _resource_info(raw: Dictionary) -> Dictionary:
 	var kind: String = str(raw.get("kind", "herb"))
@@ -526,6 +537,9 @@ func _interact() -> void:
 				hud.show_dialog(str(building.get("label", "Quán trọ")), ["Đèn lồng vẫn sáng, có thể thuê một gian phòng để nghỉ."], [{"id": "rest", "label": "Nghỉ trọ (2 nguyên thạch)"}])
 			elif kind == "shop":
 				hud.show_dialog(str(building.get("label", "Tiệm Cổ")), ["Quầy có thức ăn và nguyên liệu nuôi Cổ."], [{"id": "buy_herb", "label": "Mua 1 linh thảo (2 nguyên thạch)"}])
+			elif kind in ["academy", "shrine", "craft", "tea", "watch", "cave", "deep_cave"]:
+				var b_dialog: Dictionary = StoryQuestsScript.building_dialog(kind, building, save_data)
+				hud.show_dialog(str(building.get("label", "Công trình")), b_dialog.get("lines", []), b_dialog.get("options", []))
 			else:
 				_notice("%s — chức năng nội thất sẽ chuyển ở bản sau" % str(building.get("label", "Công trình")))
 			return
@@ -553,9 +567,10 @@ func _talk_to(info: Dictionary) -> void:
 			if save_data.cultivation.rank >= 2:
 				options.append({"id": "buy_kiem_don", "label": "Kiếm Độn Cổ · 18 nguyên thạch"})
 				options.append({"id": "buy_canh_duc", "label": "Cánh Dực Cổ · 24 nguyên thạch"})
-		"herbalist":
-			lines = ["Thảo Mộc Cổ giúp ổn định khí huyết, hồi sinh lực khi săn thú ngoài trại.", "Cần linh thảo hay muốn luyện hóa Thảo Mộc Cổ?"]
-			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"}, {"id": "close", "label": "Rời đi"}]
+		"herbalist", "guard", "hunter", "cave":
+			var dialog_data: Dictionary = StoryQuestsScript.npc_dialog(special, info, save_data)
+			lines = dialog_data.get("lines", [])
+			options = dialog_data.get("options", [])
 		_:
 			lines = ["%s nhìn quanh rồi chào khẽ." % name, "Gần đây rừng Thanh Mao có tiếng thú hú. Đừng đi sâu nếu chưa đủ sức."]
 			options = [{"id": "rumor", "label": "Nghe tin"}, {"id": "close", "label": "Rời đi"}]
@@ -638,6 +653,30 @@ func apply_dialog_choice(action: String) -> void:
 			else:
 				_notice("Không đủ nguyên thạch")
 		"rumor": _notice("Đầu mối: Suối Thanh Trúc và những phiến đá cổ có thể chứa tài nguyên.")
+		"refine_stones":
+			if save_data.inventory.count("co_lieu") >= 2 and save_data.inventory.count("linh_thao") >= 1:
+				save_data.inventory.spend("co_lieu", 2)
+				save_data.inventory.spend("linh_thao", 1)
+				save_data.inventory.add("nguyen_thach", 4)
+				_notice("Luyện thạch thành công: +4 nguyên thạch")
+			else:
+				_notice("Cần 2 Cổ liệu và 1 linh thảo để luyện nguyên thạch")
+		"shrine_meditate":
+			if save_data.inventory.spend("nguyen_thach", 1):
+				save_data.cultivation.essence = save_data.cultivation.max_essence()
+				if actors_root != null and is_instance_valid(player):
+					GuSkillFxScript.spawn(actors_root, player.position, "heal_bloom")
+				_notice("Tĩnh tâm Từ đường: chân nguyên hồi đầy")
+			else:
+				_notice("Cần 1 nguyên thạch")
+		"outpost_rest", "outpost_heal":
+			var healed: int = mini(save_data.max_hp - save_data.hp, 30)
+			save_data.hp = mini(save_data.max_hp, save_data.hp + 30)
+			if actors_root != null and is_instance_valid(player):
+				GuSkillFxScript.spawn(actors_root, player.position, "heal_bloom")
+				if healed > 0:
+					_show_heal_feedback(player.position, healed)
+			_notice("Nghỉ tại trạm: hồi %d sinh lực" % healed if healed > 0 else "Sinh lực đã đầy")
 	save_now(false)
 
 func use_gu(slot: int) -> void:
@@ -837,7 +876,26 @@ func _on_enemy_defeated(enemy_id: String, at: Vector2) -> void:
 		_spawn_persistent_loot(enemy_id, material_id, amount, str(material_id).replace("_", " "), where)
 	if scout_tracker.active():
 		scout_tracker.refresh(self)
-	_notice("Lợn rừng bị hạ — có thể nhặt thịt, da và nanh" if boar_kill else ("Đã hạ Bách Thú Vương!" if enemy_id.begins_with("boss") else "Dã lang đánh bại"))
+	var quest_outcome: Dictionary = StoryQuestsScript.on_enemy_defeated(save_data, area.map_id, enemy_id, enemy_id.begins_with("boss_"))
+	var reward_stones: int = int(quest_outcome.get("reward_stones", 0))
+	if reward_stones > 0:
+		save_data.inventory.add("nguyen_thach", reward_stones)
+	var grant_gu: String = str(quest_outcome.get("grant_gu", ""))
+	if grant_gu != "":
+		save_data.inventory.obtain_gu(grant_gu)
+		if not save_data.inventory.loadout.has(grant_gu):
+			for slot_idx in range(1, 10):
+				if save_data.inventory.loadout[slot_idx] == "":
+					save_data.inventory.equip(grant_gu, slot_idx, gu_system.database)
+					break
+	var milestone: String = str(quest_outcome.get("milestone", ""))
+	if milestone != "":
+		if actors_root != null:
+			GuSkillFxScript.spawn(actors_root, at, "heal_bloom")
+		if hud != null:
+			hud.show_message(milestone)
+	else:
+		_notice("Lợn rừng bị hạ — có thể nhặt thịt, da và nanh" if boar_kill else ("Đã hạ Bách Thú Vương!" if enemy_id.begins_with("boss") else "Dã lang đánh bại"))
 	save_now(false)
 
 func _spawn_persistent_loot(enemy_id: String, item_id: String, amount: int, label: String, where: Vector2) -> void:

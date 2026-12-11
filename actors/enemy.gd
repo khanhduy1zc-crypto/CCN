@@ -60,11 +60,13 @@ func _ready() -> void:
 	sprite = DirectionSprite021.new()
 	add_child(sprite)
 	var animal_kind: String = str(spec.get("kind", "wolf"))
-	sprite.setup_wolf_variant("wolf_king" if is_boss() else ("wolf_crazy" if animal_kind in ["crazy_wolf", "frenzied_wolf"] else "wolf"))
+	var variant: String = "wolf_king" if animal_kind == "boss" else ("wolf_crazy" if animal_kind in ["crazy_wolf", "frenzied_wolf"] else "wolf")
+	sprite.setup_wolf_variant(variant)
 	if is_boss():
-		_base_sprite_scale = Vector2(1.65, 1.65)
+		var boss_scale: float = 1.45 if is_mini_boss() else 1.65
+		_base_sprite_scale = Vector2(boss_scale, boss_scale)
 		sprite.scale = _base_sprite_scale
-		sprite.modulate = Color(0.84, 0.77, 0.95)
+		sprite.modulate = Color(0.94, 0.56, 0.80) if is_mini_boss() else Color(0.84, 0.77, 0.95)
 	hp_label = Label.new()
 	hp_label.position = Vector2(-34, -90 if is_boss() else -68)
 	hp_label.add_theme_font_size_override("font_size", 12)
@@ -74,11 +76,33 @@ func _ready() -> void:
 func reveal_from_scout(_seconds: float) -> void:
 	revealed = true
 
+func is_mini_boss() -> bool:
+	return bool(spec.get("mini_boss", false)) and str(spec.get("kind", "wolf")) != "boss"
+
 func is_boss() -> bool:
-	return str(spec.get("kind", "wolf")) == "boss"
+	return str(spec.get("kind", "wolf")) == "boss" or bool(spec.get("mini_boss", false))
 
 func is_elite() -> bool:
 	return str(spec.get("kind", "wolf")) in ["crazy_wolf", "frenzied_wolf"]
+
+func display_title() -> String:
+	var custom: String = str(spec.get("name", ""))
+	if custom != "":
+		return custom
+	return "Bách Thú Vương" if is_boss() else ("Cuồng lang" if is_elite() else "Dã lang")
+
+func _is_outside_arena(margin: float = 3.0) -> bool:
+	if not spec.has("arena") or area == null:
+		return false
+	var arena_val: Variant = spec.get("arena")
+	if not (arena_val is Array) or arena_val.size() < 4:
+		return false
+	var tile_pos: Vector2 = area.world_tile_f(position)
+	var min_x: float = float(arena_val[0]) - margin
+	var min_y: float = float(arena_val[1]) - margin
+	var max_x: float = float(arena_val[2]) + margin
+	var max_y: float = float(arena_val[3]) + margin
+	return tile_pos.x < min_x or tile_pos.x > max_x or tile_pos.y < min_y or tile_pos.y > max_y
 
 func _slide_move(target_vel: Vector2, accel: float, delta: float) -> float:
 	move_velocity = move_velocity.move_toward(target_vel, accel * delta)
@@ -140,14 +164,16 @@ func _physics_process(delta: float) -> void:
 		facing = DirectionResolver0212.normalize_or(game.player.position - position, facing)
 		telegraph -= delta
 		modulate = Color(1.0, 0.45, 0.38) if int(telegraph * 12.0) % 2 == 0 else Color.WHITE
+		queue_redraw()
 		if telegraph <= 0.0:
 			modulate = Color.WHITE
 			_perform_attack(distance)
 			state = "chase"
+			queue_redraw()
 		return
-	if state == "patrol" and distance < awareness:
+	if state == "patrol" and distance < awareness and not _is_outside_arena(3.0):
 		state = "chase"
-	if state == "chase" and (distance > awareness * 2.2 or game.save_data.hp <= 0):
+	if state == "chase" and (distance > awareness * 2.2 or game.save_data.hp <= 0 or _is_outside_arena(3.0)):
 		state = "return"
 	if state == "return" and position.distance_to(anchor) < 20.0:
 		state = "patrol"
@@ -157,6 +183,7 @@ func _physics_process(delta: float) -> void:
 		state = "windup"
 		telegraph = 0.42 if is_boss() else 0.24
 		sprite.play_state("attack", sprite.facing(facing))
+		queue_redraw()
 		return
 	var target: Vector2 = game.player.position if state == "chase" else anchor
 	if state == "patrol":
@@ -224,12 +251,29 @@ func take_hit(damage: float) -> void:
 	if hp <= 0.0:
 		state = "dead"
 		_reset_beast_gait()
+		queue_redraw()
 		sprite.play_state("death", sprite.facing(facing))
 		defeated.emit(str(spec.get("id", "unknown")), position)
 		var tween: Tween = create_tween()
 		tween.tween_property(self, "modulate:a", 0.0, 0.75)
 		tween.tween_callback(queue_free)
 
+func _draw() -> void:
+	if state == "windup" and telegraph > 0.0:
+		var total_telegraph: float = 0.42 if is_boss() else 0.24
+		var progress: float = clampf(1.0 - telegraph / total_telegraph, 0.0, 1.0)
+		var pulse: float = 0.55 + 0.35 * sin(progress * PI * 3.0)
+		if is_boss():
+			draw_circle(Vector2.ZERO, 86.0, Color(0.95, 0.16, 0.14, 0.14 * pulse))
+			draw_arc(Vector2.ZERO, 86.0, 0.0, TAU, 36, Color(1.0, 0.24, 0.18, 0.80 * pulse), 2.5)
+			draw_arc(Vector2.ZERO, 24.0 + 62.0 * progress, 0.0, TAU, 32, Color(1.0, 0.52, 0.28, 0.85), 2.0)
+			draw_arc(Vector2.ZERO, 155.0, 0.0, TAU, 40, Color(0.95, 0.20, 0.22, 0.44 * pulse), 1.8)
+			draw_line(Vector2(0, -14), facing * 96.0 + Vector2(0, -14), Color(1.0, 0.32, 0.20, 0.85), 3.0)
+		else:
+			draw_circle(Vector2.ZERO, 40.0, Color(0.95, 0.20, 0.16, 0.14 * pulse))
+			draw_arc(Vector2.ZERO, 40.0, 0.0, TAU, 24, Color(1.0, 0.28, 0.20, 0.78 * pulse), 2.0)
+			draw_line(Vector2(0, -12), facing * 42.0 + Vector2(0, -12), Color(1.0, 0.35, 0.22, 0.80), 2.5)
+
 func _refresh_hp() -> void:
 	if hp_label != null:
-		hp_label.text = "%s %d/%d" % ["Bách Thú Vương" if is_boss() else ("Cuồng lang" if is_elite() else "Dã lang"), int(hp), int(max_hp)]
+		hp_label.text = "%s %d/%d" % [display_title(), int(hp), int(max_hp)]

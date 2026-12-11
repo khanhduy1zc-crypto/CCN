@@ -1,6 +1,8 @@
 extends Control
 class_name TouchHud021
 
+const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
+
 var game
 var joystick: Joystick021
 var mobile_controls: Array[Control] = []
@@ -9,6 +11,7 @@ var skill_buttons: Array[Button] = []
 var header_left: Label
 var header_right: Label
 var boss_label: Label
+var quest_label: Label
 var banner: Label
 var toast: Label
 var toast_timer: float = 0.0
@@ -145,6 +148,10 @@ func _make_ui() -> void:
 	essence_bar = _meter(Color("58c6ab"))
 	shield_label = _label("", 13)
 	add_child(shield_label)
+	quest_label = _label("", 13)
+	quest_label.add_theme_color_override("font_color", Color(0.76, 0.94, 0.82))
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(quest_label)
 	boss_bar = _meter(Color("d9a76a"))
 	boss_bar.visible = false
 	minimap = MiniMapController0212.new()
@@ -213,6 +220,9 @@ func _layout_all() -> void:
 	essence_bar.size = Vector2(header_panel.size.x - 28.0, 10)
 	shield_label.position = header_panel.position + Vector2(14, 121)
 	shield_label.size = Vector2(header_panel.size.x - 28, 20)
+	if quest_label != null:
+		quest_label.position = Vector2(header_panel.position.x + 4.0, header_panel.position.y + header_panel.size.y + 4.0)
+		quest_label.size = Vector2(maxf(340.0, header_panel.size.x + 80.0), 40.0)
 	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 14)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
 	zone_panel.position = Vector2(w - 232, 160)
@@ -281,8 +291,11 @@ func _process(delta: float) -> void:
 	shield_label.text = "NGỌC BÌ  %.0f/%.0f HP  ·  %.1fs" % [game.gu_system.shield_hp, game.gu_system.shield_max_hp, game.gu_system.shield_time] if game.gu_system.shield_active else ("NGỌC BÌ · HỒI %.1fs" % game.gu_system.shield_cooldown if game.gu_system.shield_cooldown > 0 else "")
 	if game.mobility.active():
 		shield_label.text += "   ✦ %s · %.2f nguyên/giây · BẤM LẠI ĐỂ TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
+	if quest_label != null:
+		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
+		quest_label.text = "%s · %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
 	var boss: Enemy021 = game.get_active_boss()
-	boss_label.text = "BÁCH THÚ VƯƠNG  %d / %d HP" % [int(boss.hp), int(boss.max_hp)] if boss != null else ""
+	boss_label.text = "%s  %d / %d HP" % [boss.display_title().to_upper(), int(boss.hp), int(boss.max_hp)] if boss != null else ""
 	boss_bar.visible = boss != null
 	boss_portrait.visible = boss != null
 	if boss != null:
