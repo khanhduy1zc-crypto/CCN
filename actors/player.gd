@@ -21,8 +21,12 @@ var mouse_aim_enabled: bool = true
 
 const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)
 const IMPACT_BOUNCE_DURATION: float = 0.12
+const FootstepDustScript: GDScript = preload("res://world/footstep_dust.gd")
 var _dir_name: String = "S"
 var _impact_bounce: float = 0.0
+var move_velocity: Vector2 = Vector2.ZERO
+var _stride_clock: float = 0.0
+var _last_step_frame: int = -1
 
 func _build_shadow() -> Polygon2D:
 	var poly := Polygon2D.new()
@@ -66,12 +70,6 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = Color(1, 0.5, 0.45) if int(hurt_timer * 20.0) % 2 == 0 else Color.WHITE
 	else:
 		sprite.modulate = Color.WHITE
-	if _impact_bounce > 0.0:
-		_impact_bounce = maxf(0.0, _impact_bounce - delta)
-		var bounce_t: float = _impact_bounce / IMPACT_BOUNCE_DURATION
-		sprite.scale = ACTOR_SCALE * Vector2.ONE.lerp(Vector2(1.06, 0.94), bounce_t * bounce_t)
-	elif sprite.scale != ACTOR_SCALE:
-		sprite.scale = ACTOR_SCALE
 	var cult: Cultivation021 = game.save_data.cultivation
 	if cult.absorbing or game.is_dialog_open():
 		move_input = Vector2.ZERO
@@ -94,16 +92,23 @@ func _physics_process(delta: float) -> void:
 	var collision_mode: String = travel_mode if game.mobility.is_airborne() else "ground"
 	if travel_mode != "ground":
 		speed = game.mobility.speed()
+	var target_vel: Vector2 = input_dir * speed
+	var accel_rate: float = (850.0 if input_dir.length_squared() > 0.015 else 650.0) if travel_mode != "ground" else (1150.0 if input_dir.length_squared() > 0.015 else 1350.0)
+	move_velocity = move_velocity.move_toward(target_vel, accel_rate * delta)
 	var before_move: Vector2 = position
-	var displacement: Vector2 = input_dir * speed * delta
+	var displacement: Vector2 = move_velocity * delta
 	var candidate_x: Vector2 = position + Vector2(displacement.x, 0.0)
 	if area.can_traverse_segment(position, candidate_x, collision_mode):
 		position.x = candidate_x.x
+	else:
+		move_velocity.x = 0.0
 	var candidate_y: Vector2 = position + Vector2(0.0, displacement.y)
 	if area.can_traverse_segment(position, candidate_y, collision_mode):
 		position.y = candidate_y.y
+	else:
+		move_velocity.y = 0.0
 	var actual_speed: float = position.distance_to(before_move) / maxf(delta, 0.0001)
-	var actually_moved: bool = input_dir.length_squared() > 0.015 and actual_speed > 8.0
+	var actually_moved: bool = (input_dir.length_squared() > 0.015 or move_velocity.length_squared() > 64.0) and actual_speed > 8.0
 	var move_action: String = "walk" if actually_moved else "idle"
 	if move_action == "walk" and running:
 		move_action = "run"
@@ -115,21 +120,41 @@ func _physics_process(delta: float) -> void:
 		move_action = active_action
 	elif hurt_timer > 0.0:
 		move_action = "hit"
-	# Tune animation cadence against *actual movement speed*, never position bob.
-	# State FPS is 11 (walk), 15 (run); 105/156 are reference movement speeds.
-	if move_action in ["walk", "run"]:
+	# Tune animation cadence against *actual movement speed* and add subtle stride gait.
+	var stride_bob_y: float = 0.0
+	var desired_scale: Vector2 = ACTOR_SCALE
+	if move_action in ["walk", "run"] and actually_moved:
 		var ref_speed: float = 156.0 if move_action == "run" else 105.0
 		var backpedal: float = 0.9 if move_facing.dot(facing) < -0.35 else 1.0
 		sprite.speed_scale = clampf((actual_speed / ref_speed) * backpedal, 0.65, 1.5)
+		_stride_clock += delta * (12.0 if move_action == "run" else 8.5)
+		var bob_wave: float = absf(sin(_stride_clock))
+		stride_bob_y = -bob_wave * (2.2 if move_action == "run" else 1.2)
+		var stride_sq: float = (0.035 if move_action == "run" else 0.020) * (bob_wave - 0.5) * 2.0
+		desired_scale = ACTOR_SCALE * Vector2(1.0 - stride_sq, 1.0 + stride_sq)
 	else:
 		sprite.speed_scale = 1.0
+		_stride_clock = 0.0
+	if _impact_bounce > 0.0:
+		_impact_bounce = maxf(0.0, _impact_bounce - delta)
+		var bounce_t: float = _impact_bounce / IMPACT_BOUNCE_DURATION
+		sprite.scale = ACTOR_SCALE * Vector2.ONE.lerp(Vector2(1.06, 0.94), bounce_t * bounce_t)
+	elif sprite.scale != desired_scale:
+		sprite.scale = desired_scale
 	# Render-only anchor: feet and collision remain fixed. Flight altitude is
 	# applied to body AND wing/sword rig on the exact same frame.
 	sprite.offset = Vector2(0, -42) if travel_mode == "sword" else Vector2(0, -46)
 	_dir_name = DirectionResolver0212.resolve_stable(facing, _dir_name)
 	sprite.play_state(move_action, _dir_name)
+	if travel_mode == "ground" and move_action in ["walk", "run"] and actually_moved:
+		if sprite.frame != _last_step_frame and (sprite.frame == 1 or sprite.frame == 4):
+			_last_step_frame = sprite.frame
+			var step_dir: Vector2 = move_velocity.normalized() if move_velocity.length_squared() > 1.0 else move_facing
+			FootstepDustScript.spawn(get_parent(), position + Vector2(0, -1), step_dir, Color(0.80, 0.76, 0.66, 0.40 if move_action == "run" else 0.30), 1.05 if move_action == "run" else 0.85)
+	else:
+		_last_step_frame = -1
 	var altitude: float = game.mobility.altitude if travel_mode != "ground" else 0.0
-	sprite.position.y = -altitude
+	sprite.position.y = -altitude + stride_bob_y
 	if shadow != null:
 		var alt_ratio: float = clampf(altitude / 72.0, 0.0, 0.45)
 		shadow.scale = Vector2.ONE * (1.0 - alt_ratio)
@@ -137,9 +162,11 @@ func _physics_process(delta: float) -> void:
 	if mobility_visual != null:
 		# Keep wings/sword aligned with the ascending character, not on the floor.
 		mobility_visual.position.y = sprite.position.y
-		mobility_visual.animate(travel_mode, _dir_name, actually_moved, delta)
+		mobility_visual.scale = sprite.scale
+		mobility_visual.animate(travel_mode, _dir_name, actually_moved, delta, facing)
 		if wing_front != null:
 			wing_front.position.y = sprite.position.y
+			wing_front.scale = sprite.scale
 
 func update_mouse_aim(mouse_world: Vector2) -> void:
 	var delta_pos: Vector2 = mouse_world - global_position

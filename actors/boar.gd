@@ -33,7 +33,8 @@ func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 func _ready() -> void:
 	super._ready()
 	sprite.setup_boar()
-	sprite.scale = Vector2.ONE
+	_base_sprite_scale = Vector2.ONE
+	sprite.scale = _base_sprite_scale
 	sprite.play_state("idle", sprite.facing(facing))
 	hp_label.position = Vector2(-42, -78)
 	_refresh_hp()
@@ -42,6 +43,8 @@ func _ready() -> void:
 func _apply_visibility() -> void:
 	if sprite != null:
 		sprite.modulate.a = 1.0 if revealed else 0.18
+	if shadow != null:
+		shadow.modulate.a = 1.0 if revealed else 0.18
 	if hp_label != null:
 		hp_label.visible = revealed
 
@@ -66,6 +69,7 @@ func _physics_process(delta: float) -> void:
 	_apply_visibility()
 	if flinch_timer > 0.0:
 		flinch_timer = maxf(0.0, flinch_timer - delta)
+		_reset_beast_gait()
 		sprite.play_state("hit", sprite.facing(facing))
 		return
 	if state == "forage" or state == "rest":
@@ -74,6 +78,8 @@ func _physics_process(delta: float) -> void:
 			warning_time = 0.76
 			revealed = true
 		elif state == "rest":
+			_reset_beast_gait()
+			sprite.play_state("idle", sprite.facing(facing))
 			ai_clock -= delta
 			if ai_clock <= 0.0:
 				state = "forage"
@@ -87,6 +93,7 @@ func _physics_process(delta: float) -> void:
 				state = "rest"
 				ai_clock = 1.6
 	if state == "alert":
+		_reset_beast_gait()
 		facing = DirectionResolver0212.normalize_or(game.player.position - position, facing)
 		sprite.play_state("idle", sprite.facing(facing))
 		warning_time -= delta
@@ -98,12 +105,13 @@ func _physics_process(delta: float) -> void:
 			state = "charge"
 	elif state == "charge":
 		facing = charge_direction
-		sprite.play_state("charge", sprite.facing(facing))
+		move_velocity = charge_direction * CHARGE_SPEED
+		_apply_beast_gait("charge", CHARGE_SPEED, CHARGE_SPEED, delta, 1.15)
 		var travel: float = CHARGE_SPEED * delta
 		var pieces: int = maxi(1, ceili(travel / 10.0))
 		for n in range(pieces):
 			var next_position: Vector2 = position + charge_direction * travel / float(pieces)
-			if not area.is_walkable_world(next_position):
+			if not area.is_walkable_world(next_position) or not area.can_traverse_segment(position, next_position, "ground"):
 				charge_time = 0.0
 				break
 			position = next_position
@@ -112,9 +120,11 @@ func _physics_process(delta: float) -> void:
 				charge_has_hit = true
 		charge_time -= delta
 		if charge_time <= 0.0:
+			_reset_beast_gait()
 			state = "recover"
 			recovery_time = 1.15
 	elif state == "recover":
+		_reset_beast_gait()
 		sprite.play_state("idle", sprite.facing(facing))
 		recovery_time -= delta
 		if recovery_time <= 0.0:
@@ -165,11 +175,12 @@ func _step_towards(destination: Vector2, move_speed: float, delta: float) -> boo
 	if direction.length_squared() <= 3.0:
 		return true
 	facing = DirectionResolver0212.normalize_or(direction, facing)
-	var future: Vector2 = position + facing * move_speed * delta
-	if not area.is_walkable_world(future):
+	var actual_speed: float = _slide_move(facing * move_speed, 280.0, delta)
+	if actual_speed <= 4.0:
+		_reset_beast_gait()
+		sprite.play_state("idle", sprite.facing(facing))
 		return false
-	position = future
-	sprite.play_state("walk" if state == "forage" or state == "return" else "run", sprite.facing(facing))
+	_apply_beast_gait("walk" if state == "forage" or state == "return" else "run", actual_speed, move_speed, delta, 0.90)
 	return true
 
 func _draw() -> void:

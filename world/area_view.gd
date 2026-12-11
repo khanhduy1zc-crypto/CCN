@@ -66,9 +66,13 @@ func tile_world(cell: Vector2i) -> Vector2:
 	return Vector2(float(cell.x - cell.y) * TILE_HALF_WIDTH, float(cell.x + cell.y) * TILE_HALF_HEIGHT)
 
 func world_tile(where: Vector2) -> Vector2i:
+	var cell_f: Vector2 = world_tile_f(where)
+	return Vector2i(roundi(cell_f.x), roundi(cell_f.y))
+
+func world_tile_f(where: Vector2) -> Vector2:
 	var cx: float = where.x / (2.0 * TILE_HALF_WIDTH) + where.y / (2.0 * TILE_HALF_HEIGHT)
 	var cy: float = where.y / (2.0 * TILE_HALF_HEIGHT) - where.x / (2.0 * TILE_HALF_WIDTH)
-	return Vector2i(roundi(cx), roundi(cy))
+	return Vector2(cx, cy)
 
 func tile_char(cell: Vector2i) -> String:
 	if cell.x < 0 or cell.y < 0 or cell.x >= map_width or cell.y >= map_height:
@@ -162,6 +166,24 @@ func tile_traversal_flag(cell: Vector2i) -> String:
 	var terrain_flags: Dictionary = traversal_settings.get("terrain_flags", {})
 	return str(terrain_flags.get(character, "solid" if character == "X" else ("shallow_water" if character in ["W", "w"] else "ground")))
 
+const BODY_SAMPLE_OFFSETS: Array[Vector2] = [
+	Vector2.ZERO,
+	Vector2(10.0, 0.0),
+	Vector2(-10.0, 0.0),
+	Vector2(0.0, 6.0),
+	Vector2(0.0, -6.0)
+]
+
+func _is_building_footprint_blocked(cell_f: Vector2) -> bool:
+	for item in buildings:
+		var rad: float = float(item.get("rad", 1.8))
+		var half: float = 1.85 if rad >= 2.2 else (1.70 if rad >= 2.0 else 1.55)
+		var bx: float = float(item.get("x", 0))
+		var by: float = float(item.get("y", 0))
+		if absf(cell_f.x - bx) < half and absf(cell_f.y - by) < half:
+			return true
+	return false
+
 func is_walkable_tile(cell: Vector2i, traversal_mode: String = "ground") -> bool:
 	# Three explicit collision categories: full wall; ordinary ground; low obstacle.
 	# No mode can cross a map border, a house, a tall tree or sealed mountain X.
@@ -171,11 +193,8 @@ func is_walkable_tile(cell: Vector2i, traversal_mode: String = "ground") -> bool
 	var airborne: bool = traversal_mode in ["sword", "wings"] and allows_aerial()
 	if flag in ["shallow_water", "low_gap", "low_rock"] and not airborne:
 		return false
-	for item in buildings:
-		var rad: float = float(item.get("rad", 1.8))
-		var diff: Vector2 = Vector2(float(cell.x) - float(item.get("x", 0)), float(cell.y) - float(item.get("y", 0)))
-		if diff.length_squared() < rad * rad:
-			return false
+	if _is_building_footprint_blocked(Vector2(float(cell.x), float(cell.y))):
+		return false
 	for item in decorations:
 		var diff: Vector2 = Vector2(float(cell.x) - float(item.get("x", 0)), float(cell.y) - float(item.get("y", 0)))
 		if diff.length_squared() < 0.65:
@@ -188,7 +207,13 @@ func is_walkable_tile(cell: Vector2i, traversal_mode: String = "ground") -> bool
 	return true
 
 func is_walkable_world(where: Vector2, traversal_mode: String = "ground") -> bool:
-	return is_walkable_tile(world_tile(where), traversal_mode)
+	for offset in BODY_SAMPLE_OFFSETS:
+		var pt: Vector2 = where + offset
+		if not is_walkable_tile(world_tile(pt), traversal_mode):
+			return false
+		if _is_building_footprint_blocked(world_tile_f(pt)):
+			return false
+	return true
 
 func can_traverse_segment(start: Vector2, finish: Vector2, mode: String) -> bool:
 	# Multiple samples prevent high-speed flight skipping a sealed wall/tile.

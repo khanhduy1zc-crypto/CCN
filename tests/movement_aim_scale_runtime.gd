@@ -84,6 +84,78 @@ func _run_checks() -> void:
 	if game.camera.get_node_or_null("AmbientMotes") == null:
 		errors.append("AmbientMotes CPUParticles2D missing")
 
+	# 7. Verify building side/front wall collision (ground and wings)
+	var building_area: AreaView021 = game.area
+	var temp_area: AreaView021 = null
+	if building_area == null or building_area.map_id != "co_nguyet_trai":
+		temp_area = AreaView021.new()
+		if temp_area.load_map("co_nguyet_trai"):
+			building_area = temp_area
+	if building_area == null:
+		errors.append("Area missing for building collision check")
+	else:
+		var checked_buildings: int = 0
+		for b in building_area.buildings:
+			var bid: String = str(b.get("id", ""))
+			if bid in ["academy", "home_9_10"]:
+				checked_buildings += 1
+				var center: Vector2 = building_area.tile_world(Vector2i(int(b.get("x", 0)), int(b.get("y", 0))))
+				var side_wall: Vector2 = center + (Vector2(140.0, 0.0) if bid == "academy" else Vector2(110.0, 10.0))
+				var front_wall: Vector2 = building_area.tile_world(Vector2i(int(b.get("x", 0)) + 1, int(b.get("y", 0)) + 1))
+				if building_area.is_walkable_world(side_wall, "ground"):
+					errors.append("Building side wall walkable on ground: " + bid)
+				if building_area.is_walkable_world(front_wall, "ground"):
+					errors.append("Building front wall walkable on ground: " + bid)
+				if building_area.is_walkable_world(side_wall, "wings"):
+					errors.append("Building side wall walkable on wings: " + bid)
+		if checked_buildings < 2:
+			errors.append("Expected academy and home_9_10 in starting area buildings")
+	if temp_area != null:
+		temp_area.queue_free()
+
+	# 8. Verify 360-degree wings anchor and scale sync
+	if p != null and p.mobility_visual != null:
+		var prev_mode: String = game.mobility.mode
+		var prev_alt: float = game.mobility.altitude
+		game.mobility.mode = "wings"
+		game.mobility.altitude = 36.0
+		p.mouse_aim_enabled = true
+		for i in range(16):
+			var angle: float = float(i) * TAU / 16.0
+			var dir: Vector2 = Vector2(cos(angle), sin(angle))
+			p.update_mouse_aim(p.global_position + dir * 120.0)
+			await physics_frame
+			if p.mobility_visual.scale != p.sprite.scale:
+				errors.append("Wing back scale out of sync at step %d" % i)
+				break
+			if p.wing_front != null and p.wing_front.scale != p.sprite.scale:
+				errors.append("Wing front scale out of sync at step %d" % i)
+				break
+			if absf(p.mobility_visual.visual.offset.x) > 10.0:
+				errors.append("Wing offset.x snapped too far at step %d: %s" % [i, str(p.mobility_visual.visual.offset.x)])
+				break
+		game.mobility.mode = prev_mode
+		game.mobility.altitude = prev_alt
+		await physics_frame
+
+	# 9. Verify enemies (wolf, boss, boar) have ground contact shadow nodes
+	for active_enemy in game.active_enemies:
+		if active_enemy.get_node_or_null("shadow") == null or active_enemy.shadow == null:
+			errors.append("Active enemy missing shadow node")
+	var wolf_test: Enemy021 = Enemy021.new()
+	wolf_test.initialize({"id": "test_wolf", "kind": "wolf", "x": 38, "y": 42, "hp": 20}, game.area, game)
+	game.actors_root.add_child(wolf_test)
+	var boar_test: Boar0221 = Boar0221.new()
+	boar_test.initialize({"id": "test_boar", "kind": "boar", "x": 38, "y": 42, "hp": 58}, game.area, game)
+	game.actors_root.add_child(boar_test)
+	await process_frame
+	if wolf_test.shadow == null or wolf_test.get_node_or_null("shadow") == null:
+		errors.append("Wolf Enemy021 missing shadow node")
+	if boar_test.shadow == null or boar_test.get_node_or_null("shadow") == null:
+		errors.append("Boar Boar0221 missing shadow node")
+	wolf_test.queue_free()
+	boar_test.queue_free()
+
 	if errors.is_empty():
 		print("PASS movement/aim360/scale/map runtime checks")
 	else:

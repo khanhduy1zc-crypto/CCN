@@ -14,10 +14,10 @@ const SWORD_FOOT_OFFSETS: Dictionary = {
 # Atlas RC2 is cut into two wing halves. Their ROOTS meet at x=64, y~51;
 # offsets align that seam with the character's shoulder blades (not the feet).
 const WING_BACK_OFFSETS: Dictionary = {
-	"S": Vector2(0, -54), "SE": Vector2(-2, -54),
-	"E": Vector2(-15, -53), "NE": Vector2(-2, -54),
-	"N": Vector2(0, -55), "NW": Vector2(2, -54),
-	"W": Vector2(15, -53), "SW": Vector2(2, -54)
+	"S": Vector2(0, -48), "SE": Vector2(-4, -48),
+	"E": Vector2(-6, -48), "NE": Vector2(-4, -49),
+	"N": Vector2(0, -50), "NW": Vector2(4, -49),
+	"W": Vector2(6, -48), "SW": Vector2(4, -48)
 }
 var visual: AnimatedSprite2D
 var front_visual: AnimatedSprite2D
@@ -74,7 +74,7 @@ func _play_if_available(node: AnimatedSprite2D, anim: String) -> void:
 		if node.animation != anim or not node.is_playing():
 			node.play(anim)
 
-func animate(mode: String, face: String, moving: bool, delta: float) -> void:
+func animate(mode: String, face: String, moving: bool, delta: float, facing_vec: Vector2 = Vector2.ZERO) -> void:
 	if visual == null:
 		return
 	if face not in DIRECTIONS:
@@ -99,6 +99,9 @@ func animate(mode: String, face: String, moving: bool, delta: float) -> void:
 	var rig_mode: String = last_mode if mode == "ground" else mode
 	var offsets: Dictionary = SWORD_FOOT_OFFSETS if rig_mode == "sword" else WING_BACK_OFFSETS
 	var pos: Vector2 = offsets.get(face, Vector2.ZERO)
+	if rig_mode == "wings" and facing_vec.length_squared() > 0.01:
+		var dir: Vector2 = facing_vec.normalized()
+		pos = Vector2(-dir.x * 6.0, -48.5 + dir.y * 1.0)
 	visual.offset = pos
 	if front_visual != null:
 		front_visual.visible = rig_mode == "wings"

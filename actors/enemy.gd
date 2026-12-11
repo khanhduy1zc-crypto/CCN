@@ -3,6 +3,8 @@ class_name Enemy021
 
 signal defeated(enemy_id: String, location: Vector2)
 
+const FootstepDustScript: GDScript = preload("res://world/footstep_dust.gd")
+
 var game
 var revealed: bool = true
 var area
@@ -23,7 +25,23 @@ var path: PackedVector2Array = PackedVector2Array()
 var waypoint_idx: int = 0
 var repath_timer: float = 0.0
 var sprite: DirectionSprite021
+var shadow: Polygon2D
 var hp_label: Label
+var move_velocity: Vector2 = Vector2.ZERO
+var _stride_clock: float = 0.0
+var _last_step_frame: int = -1
+var _base_sprite_scale: Vector2 = Vector2.ONE
+
+func _build_shadow(rx: float = 18.0, ry: float = 8.0) -> Polygon2D:
+	var poly := Polygon2D.new()
+	poly.name = "shadow"
+	var pts := PackedVector2Array()
+	for i in range(16):
+		var a: float = float(i) * TAU / 16.0
+		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+	poly.polygon = pts
+	poly.color = Color(0.03, 0.05, 0.04, 0.30)
+	return poly
 
 func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	spec = data.duplicate(true)
@@ -37,12 +55,15 @@ func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	awareness = 270.0 if is_boss() else (235.0 if is_elite() else 200.0)
 
 func _ready() -> void:
+	shadow = _build_shadow(28.0 if is_boss() else 18.0, 12.0 if is_boss() else 8.0)
+	add_child(shadow)
 	sprite = DirectionSprite021.new()
 	add_child(sprite)
 	var animal_kind: String = str(spec.get("kind", "wolf"))
 	sprite.setup_wolf_variant("wolf_king" if is_boss() else ("wolf_crazy" if animal_kind in ["crazy_wolf", "frenzied_wolf"] else "wolf"))
 	if is_boss():
-		sprite.scale = Vector2(1.65, 1.65)
+		_base_sprite_scale = Vector2(1.65, 1.65)
+		sprite.scale = _base_sprite_scale
 		sprite.modulate = Color(0.84, 0.77, 0.95)
 	hp_label = Label.new()
 	hp_label.position = Vector2(-34, -90 if is_boss() else -68)
@@ -59,6 +80,49 @@ func is_boss() -> bool:
 func is_elite() -> bool:
 	return str(spec.get("kind", "wolf")) in ["crazy_wolf", "frenzied_wolf"]
 
+func _slide_move(target_vel: Vector2, accel: float, delta: float) -> float:
+	move_velocity = move_velocity.move_toward(target_vel, accel * delta)
+	var before: Vector2 = position
+	var disp: Vector2 = move_velocity * delta
+	var cand_x: Vector2 = position + Vector2(disp.x, 0.0)
+	if area.can_traverse_segment(position, cand_x, "ground"):
+		position.x = cand_x.x
+	else:
+		move_velocity.x = 0.0
+	var cand_y: Vector2 = position + Vector2(0.0, disp.y)
+	if area.can_traverse_segment(position, cand_y, "ground"):
+		position.y = cand_y.y
+	else:
+		move_velocity.y = 0.0
+	return position.distance_to(before) / maxf(delta, 0.0001)
+
+func _apply_beast_gait(anim_state: String, actual_speed: float, ref_speed: float, delta: float, dust_scale: float = 0.95) -> void:
+	var is_fast: bool = anim_state in ["run", "charge"]
+	var cadence_mul: float = 1.25 if is_fast else 0.85
+	sprite.speed_scale = clampf((actual_speed / maxf(ref_speed, 1.0)) * cadence_mul, 0.65, 1.65)
+	sprite.play_state(anim_state, sprite.facing(facing))
+	_stride_clock += delta * (14.5 if is_fast else 7.5)
+	var bob_wave: float = absf(sin(_stride_clock))
+	sprite.position.y = -bob_wave * (3.2 if is_fast else 1.3)
+	var stride_sq: float = (0.045 if is_fast else 0.020) * (bob_wave - 0.5) * 2.0
+	sprite.scale = _base_sprite_scale * Vector2(1.0 - stride_sq, 1.0 + stride_sq)
+	if is_fast:
+		if sprite.frame != _last_step_frame and (sprite.frame == 1 or sprite.frame == 4):
+			_last_step_frame = sprite.frame
+			var dust_dir: Vector2 = move_velocity.normalized() if move_velocity.length_squared() > 1.0 else facing
+			FootstepDustScript.spawn(get_parent(), position + Vector2(0, -1), dust_dir, Color(0.76, 0.72, 0.62, 0.36), dust_scale)
+	else:
+		_last_step_frame = -1
+
+func _reset_beast_gait() -> void:
+	move_velocity = Vector2.ZERO
+	_stride_clock = 0.0
+	_last_step_frame = -1
+	if sprite != null:
+		sprite.speed_scale = 1.0
+		sprite.position.y = 0.0
+		sprite.scale = _base_sprite_scale
+
 func _physics_process(delta: float) -> void:
 	if game == null or game.player == null or area == null or state == "dead":
 		return
@@ -67,10 +131,12 @@ func _physics_process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
 	if flinch_timer > 0.0:
 		flinch_timer = maxf(0.0, flinch_timer - delta)
+		_reset_beast_gait()
 		sprite.play_state("hit", sprite.facing(facing))
 		return
 	var distance: float = position.distance_to(game.player.position)
 	if state == "windup":
+		_reset_beast_gait()
 		facing = DirectionResolver0212.normalize_or(game.player.position - position, facing)
 		telegraph -= delta
 		modulate = Color(1.0, 0.45, 0.38) if int(telegraph * 12.0) % 2 == 0 else Color.WHITE
@@ -86,6 +152,7 @@ func _physics_process(delta: float) -> void:
 	if state == "return" and position.distance_to(anchor) < 20.0:
 		state = "patrol"
 	if state == "chase" and distance < (66.0 if is_boss() else 36.0) and attack_timer <= 0.0:
+		_reset_beast_gait()
 		facing = DirectionResolver0212.normalize_or(game.player.position - position, facing)
 		state = "windup"
 		telegraph = 0.42 if is_boss() else 0.24
@@ -95,6 +162,7 @@ func _physics_process(delta: float) -> void:
 	if state == "patrol":
 		patrol_phase += delta
 		if patrol_phase < 2.4:
+			_reset_beast_gait()
 			sprite.play_state("idle", sprite.facing(facing))
 			return
 		if patrol_phase > 5.0:
@@ -113,10 +181,14 @@ func _physics_process(delta: float) -> void:
 			return
 	facing = DirectionResolver0212.normalize_or(facing.lerp(DirectionResolver0212.normalize_or(destination - position, facing), minf(1.0, delta * 12.0)), facing)
 	var rage: float = 1.5 if is_boss() and hp < max_hp * 0.3 else 1.0
-	var step: Vector2 = facing * speed * rage * delta
-	if area.is_walkable_world(position + step):
-		position += step
-		sprite.play_state("run" if state == "chase" else "walk", sprite.facing(facing))
+	var target_speed: float = speed * rage
+	var accel: float = 540.0 if state == "chase" else 340.0
+	var actual_speed: float = _slide_move(facing * target_speed, accel, delta)
+	if actual_speed > 6.0:
+		_apply_beast_gait("run" if state == "chase" else "walk", actual_speed, target_speed, delta, 1.35 if is_boss() else 0.95)
+	else:
+		_reset_beast_gait()
+		sprite.play_state("idle", sprite.facing(facing))
 
 func _perform_attack(distance: float) -> void:
 	var enraged: float = 1.5 if is_boss() and hp < max_hp * 0.3 else 1.0
@@ -132,7 +204,7 @@ func _perform_attack(distance: float) -> void:
 	elif choice == 1:
 		var towards: Vector2 = (game.player.position - position).normalized()
 		var landing: Vector2 = position + towards * 145.0
-		if area.is_walkable_world(landing):
+		if area.can_traverse_segment(position, landing, "ground"):
 			position = landing
 		if position.distance_to(game.player.position) < 80.0:
 			game.damage_player(12)
@@ -151,6 +223,7 @@ func take_hit(damage: float) -> void:
 	_refresh_hp()
 	if hp <= 0.0:
 		state = "dead"
+		_reset_beast_gait()
 		sprite.play_state("death", sprite.facing(facing))
 		defeated.emit(str(spec.get("id", "unknown")), position)
 		var tween: Tween = create_tween()
