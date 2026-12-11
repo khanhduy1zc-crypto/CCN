@@ -41,14 +41,14 @@ func _build_atlas(skin: String, states: Array) -> void:
 			frameset.add_animation(anim)
 			var anim_fps: float = 8.0
 			match state:
-				"idle": anim_fps = 4.0
-				"walk": anim_fps = 10.0
-				"run": anim_fps = 14.0
+				"idle": anim_fps = 5.0
+				"walk": anim_fps = 11.0
+				"run": anim_fps = 15.0
 				"fly_idle": anim_fps = 5.0
 				"fly_move": anim_fps = 8.0
 				"ride_idle": anim_fps = 5.0
 				"ride_move": anim_fps = 9.0
-				"punch", "kick": anim_fps = 12.0
+				"punch", "kick": anim_fps = 16.0
 				"cast": anim_fps = 10.0
 				"hit": anim_fps = 9.0
 				"death": anim_fps = 7.0

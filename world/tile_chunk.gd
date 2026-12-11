@@ -26,7 +26,7 @@ func configure(master: Node, origin: Vector2i, dimensions: Vector2i) -> void:
 	# Baked texture is visual-only. Fallback to v0.24.1 tiles if asset missing.
 	var bake_path: String = world_area.terrain_chunk_asset(origin)
 	terrain_bake = load(bake_path) if ResourceLoader.exists(bake_path) else null
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 
 func _draw() -> void:
@@ -35,7 +35,7 @@ func _draw() -> void:
 	if terrain_bake != null:
 		# Same pixel centers and collision data, no individually tiled dark diamond edges.
 		draw_texture_rect(terrain_bake, world_area.terrain_chunk_draw_rect(from_cell, size_cells), false)
-		_draw_water_accents()
+		_draw_environment_details()
 		return
 	for y in range(from_cell.y, from_cell.y + size_cells.y):
 		for x in range(from_cell.x, from_cell.x + size_cells.x):
@@ -52,23 +52,100 @@ func _draw() -> void:
 			])
 			draw_colored_polygon(corners, world_area.terrain_fill_color(cell))
 			draw_texture(tex, center - Vector2(42, 24))
-	_draw_water_accents()
+	_draw_environment_details()
 
-func _draw_water_accents() -> void:
+func _cell_hash(x: int, y: int) -> int:
+	var h: int = absi((x * 73856093) ^ (y * 19349663) ^ ((x + y * 31) * 83492791)) & 0x3fffffff
+	return ((h ^ (h >> 11)) * 1664525 + 1013904223) & 0x3fffffff
+
+func _draw_environment_details() -> void:
 	for y in range(from_cell.y, from_cell.y + size_cells.y):
 		for x in range(from_cell.x, from_cell.x + size_cells.x):
 			var cell: Vector2i = Vector2i(x, y)
 			var kind: String = world_area.terrain_kind(cell)
 			var center: Vector2 = world_area.tile_world(cell)
-			var h: int = absi(x * 73856093 ^ y * 19349663)
-			if kind == "water":
-				var ox: float = float((h % 21) - 10)
-				var oy: float = float(((h >> 4) % 11) - 5)
-				draw_line(center + Vector2(ox - 9.0, oy), center + Vector2(ox + 9.0, oy), Color(0.78, 0.94, 0.99, 0.38), 1.6)
-				draw_line(center + Vector2(-ox - 5.0, oy + 4.0), center + Vector2(-ox + 5.0, oy + 4.0), Color(0.86, 0.97, 1.0, 0.22), 1.2)
-			elif kind in ["grass", "forest"] and (h % 5) == 0:
-				var gx: float = float((h % 31) - 15)
-				var gy: float = float(((h >> 5) % 15) - 7)
-				var tuft_col: Color = Color(0.42, 0.62, 0.36, 0.30) if kind == "grass" else Color(0.28, 0.50, 0.32, 0.30)
-				draw_line(center + Vector2(gx, gy), center + Vector2(gx - 2.5, gy - 5.0), tuft_col, 1.2)
-				draw_line(center + Vector2(gx + 1.5, gy), center + Vector2(gx + 4.0, gy - 4.5), tuft_col, 1.2)
+			var h: int = _cell_hash(x, y)
+			var h2: int = _cell_hash(x + 97, y - 53)
+			match kind:
+				"water":
+					_draw_water_detail(center, h, h2)
+				"grass", "forest":
+					_draw_foliage_detail(center, kind, h, h2)
+				"road":
+					_draw_road_detail(center, h, h2)
+				"mountain":
+					_draw_mountain_detail(center, h, h2)
+
+func _draw_water_detail(center: Vector2, h: int, h2: int) -> void:
+	var ox: float = float((h % 21) - 10)
+	var oy: float = float(((h >> 4) % 11) - 5)
+	# Multi-layered Qing Mao mountain stream ripples: soft jade-cyan swell + crisp current + foam glints.
+	var swell_col: Color = Color(0.42, 0.80, 0.78, 0.28)
+	var ripple_col: Color = Color(0.68, 0.93, 0.92, 0.38)
+	var foam_col: Color = Color(0.93, 0.99, 0.99, 0.44)
+	draw_line(center + Vector2(ox - 11.0, oy - 2.0), center + Vector2(ox + 9.0, oy - 2.0), swell_col, 2.0)
+	draw_line(center + Vector2(ox - 8.0, oy), center + Vector2(ox + 8.0, oy), ripple_col, 1.4)
+	draw_line(center + Vector2(-ox - 6.0, oy + 4.0), center + Vector2(-ox + 5.0, oy + 4.0), Color(0.76, 0.95, 0.96, 0.26), 1.2)
+	if (h2 % 2) == 0:
+		var fx: float = float((h2 % 19) - 9)
+		var fy: float = float(((h2 >> 5) % 9) - 4)
+		draw_rect(Rect2(center + Vector2(fx, fy), Vector2(3.0, 1.0)), foam_col)
+		if (h2 % 4) == 0:
+			draw_rect(Rect2(center + Vector2(fx + 5.0, fy + 2.0), Vector2(2.0, 1.0)), Color(0.90, 0.99, 0.99, 0.32))
+
+func _draw_foliage_detail(center: Vector2, kind: String, h: int, h2: int) -> void:
+	var is_forest: bool = kind == "forest"
+	if (h % 3) != 0:
+		var gx: float = float((h % 29) - 14)
+		var gy: float = float(((h >> 5) % 13) - 6)
+		var blade_a: Color = Color(0.26, 0.50, 0.32, 0.38) if is_forest else Color(0.44, 0.66, 0.36, 0.36)
+		var blade_b: Color = Color(0.35, 0.58, 0.38, 0.30) if is_forest else Color(0.54, 0.74, 0.42, 0.28)
+		draw_line(center + Vector2(gx, gy), center + Vector2(gx - 2.5, gy - 5.0), blade_a, 1.2)
+		draw_line(center + Vector2(gx + 1.5, gy), center + Vector2(gx + 4.0, gy - 4.5), blade_a, 1.2)
+		if (h >> 9) % 2 == 0:
+			draw_line(center + Vector2(gx + 0.5, gy + 0.5), center + Vector2(gx + 1.0, gy - 6.0), blade_b, 1.0)
+	if (is_forest and (h2 % 3) == 0) or (not is_forest and (h2 % 6) == 0):
+		var lx: float = float((h2 % 27) - 13)
+		var ly: float = float(((h2 >> 4) % 13) - 6)
+		var leaf_col: Color = Color(0.32, 0.56, 0.30, 0.44) if is_forest else Color(0.48, 0.68, 0.34, 0.36)
+		draw_line(center + Vector2(lx, ly), center + Vector2(lx + 3.0, ly - 1.2), leaf_col, 1.2)
+		draw_line(center + Vector2(lx + 4.5, ly + 1.5), center + Vector2(lx + 7.0, ly + 0.5), Color(leaf_col.r, leaf_col.g, leaf_col.b, 0.30), 1.0)
+	var flower_mod: int = 17 if is_forest else 11
+	if (h % flower_mod) == 0:
+		var bx: float = float(((h >> 7) % 23) - 11)
+		var by: float = float(((h2 >> 6) % 11) - 5)
+		var petal_col: Color = Color(0.94, 0.85, 0.52, 0.58) if (h2 % 2) == 0 else Color(0.95, 0.94, 0.84, 0.55)
+		draw_rect(Rect2(center + Vector2(bx, by), Vector2(2.0, 2.0)), petal_col)
+		draw_rect(Rect2(center + Vector2(bx + 2.0, by - 1.0), Vector2(2.0, 2.0)), Color(petal_col.r, petal_col.g, petal_col.b, 0.44))
+		draw_rect(Rect2(center + Vector2(bx + 1.0, by + 2.0), Vector2(1.0, 1.0)), Color(0.25, 0.45, 0.27, 0.46))
+
+func _draw_road_detail(center: Vector2, h: int, h2: int) -> void:
+	if (h % 3) == 0:
+		# Place moss tufts near one of the four isometric diamond flagstone borders.
+		var quadrant: int = h & 3
+		var sx: float = -1.0 if (quadrant & 1) == 0 else 1.0
+		var sy: float = -1.0 if (quadrant & 2) == 0 else 1.0
+		var t: float = 0.25 + float((h >> 3) % 5) * 0.12
+		var mx: float = sx * lerpf(4.0, 24.0, t)
+		var my: float = sy * lerpf(15.0, 5.0, t)
+		var moss_dark: Color = Color(0.34, 0.52, 0.32, 0.42)
+		var moss_light: Color = Color(0.46, 0.62, 0.40, 0.32)
+		draw_rect(Rect2(center + Vector2(mx, my), Vector2(2.0, 1.0)), moss_dark)
+		draw_line(center + Vector2(mx + 1.0, my), center + Vector2(mx - 1.0, my - 3.0), moss_light, 1.0)
+		draw_line(center + Vector2(mx + 2.0, my), center + Vector2(mx + 3.5, my - 2.5), moss_dark, 1.0)
+	if (h2 % 4) == 0:
+		var cx: float = float((h2 % 21) - 10)
+		var cy: float = float(((h2 >> 5) % 9) - 4)
+		draw_line(center + Vector2(cx - 3.0, cy + 1.0), center + Vector2(cx + 2.0, cy - 1.0), Color(0.26, 0.28, 0.26, 0.24), 1.0)
+
+func _draw_mountain_detail(center: Vector2, h: int, h2: int) -> void:
+	if (h % 2) == 0:
+		var rx: float = float((h % 21) - 10)
+		var ry: float = float(((h >> 4) % 9) - 4)
+		var span: float = 5.0 + float(h2 % 4)
+		draw_line(center + Vector2(rx - span, ry + 1.5), center + Vector2(rx + span, ry - 2.5), Color(0.76, 0.80, 0.82, 0.26), 1.2)
+		draw_line(center + Vector2(rx - span + 1.0, ry + 3.0), center + Vector2(rx + span - 1.0, ry - 1.0), Color(0.20, 0.23, 0.26, 0.32), 1.2)
+	if (h2 % 5) == 0:
+		var lx: float = float((h2 % 17) - 8)
+		var ly: float = float(((h2 >> 5) % 9) - 4)
+		draw_rect(Rect2(center + Vector2(lx, ly), Vector2(2.0, 1.0)), Color(0.36, 0.50, 0.36, 0.30))

@@ -37,6 +37,9 @@ var melee_combo_step: int = 0
 var melee_combo_timer: float = 0.0
 var melee_cooldown: float = 0.0
 var _foliage_sway_material: ShaderMaterial = null
+var _shake_timer: float = 0.0
+var _shake_intensity: float = 0.0
+const SHAKE_DURATION: float = 0.10
 
 func _ready() -> void:
 	var existing: bool = save_data.load_game()
@@ -64,7 +67,7 @@ func _ready() -> void:
 	if area != null and not area.map_data.is_empty():
 		hud.show_area(str(area.map_data.get("name", "Cổ Nguyệt Sơn Trại")))
 	if not existing:
-		hud.show_message("WASD hoặc cần ảo để đi. Gặp gia lão học đường để Khai Khiếu.")
+		hud.show_message("Sương sớm Thanh Mao Sơn phủ Cổ Nguyệt Sơn Trại. Dùng WASD tới học đường dự lễ Khai Khiếu.")
 
 func _open_area(map_id: String, entry: String = "start", restoring: bool = false) -> void:
 	var scene_path: String = "res://scenes/areas/%s.tscn" % map_id
@@ -119,11 +122,11 @@ func _apply_atmosphere(map_id: String) -> void:
 		add_child(tint_node)
 	match map_id:
 		"co_nguyet_trai":
-			tint_node.color = Color(1.02, 0.99, 0.94, 1.0)
+			tint_node.color = Color(1.04, 1.02, 0.98, 1.0)
 		"ngoai_trai", "duoi_chan_nui":
-			tint_node.color = Color(0.95, 0.99, 0.96, 1.0)
+			tint_node.color = Color(0.98, 1.02, 0.99, 1.0)
 		"nui_thanh_mao":
-			tint_node.color = Color(0.93, 0.97, 1.02, 1.0)
+			tint_node.color = Color(0.97, 1.00, 1.04, 1.0)
 		_:
 			tint_node.color = Color.WHITE
 	var motes: CPUParticles2D = camera.get_node_or_null("AmbientMotes")
@@ -305,7 +308,15 @@ func _process(delta: float) -> void:
 		save_data.cultivation.nurturing = true
 	elif not dialog_open and hud.mode != "mobile":
 		save_data.cultivation.nurturing = false
-	camera.position = player.position
+	var shake_offset: Vector2 = Vector2.ZERO
+	if _shake_timer > 0.0:
+		_shake_timer = maxf(0.0, _shake_timer - delta)
+		if _shake_timer > 0.0:
+			var shake_mag: float = _shake_intensity * (_shake_timer / SHAKE_DURATION)
+			shake_offset = Vector2(randf_range(-shake_mag, shake_mag), randf_range(-shake_mag, shake_mag))
+		else:
+			_shake_intensity = 0.0
+	camera.position = player.position + shake_offset
 	area.update_visible_chunks(player.position, get_viewport_rect().size, camera.zoom, delta)
 	_check_area_exit()
 	# Always repaint the light-weight overlay so no ghost ring survives expiry.
@@ -424,12 +435,17 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 	var fx: AttackFx021 = AttackScript.new()
 	actors_root.add_child(fx)
 	fx.configure(player.position + player.facing * 32.0, player.facing, fx_action)
+	var landed: bool = false
 	for enemy in active_enemies:
 		if not is_instance_valid(enemy) or enemy.state == "dead":
 			continue
 		var separation: Vector2 = enemy.position - player.position
 		if separation.length() < reach and separation.normalized().dot(player.facing) > 0.28:
 			enemy.take_hit(power)
+			landed = true
+	if landed:
+		_shake_intensity = 6.0 if fx_action == "kick" else 3.5
+		_shake_timer = SHAKE_DURATION
 
 func perform_action(action_id: String) -> void:
 	if dialog_open and action_id != "absorb":

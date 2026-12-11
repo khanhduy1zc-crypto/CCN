@@ -38,11 +38,15 @@ func _run_checks() -> void:
 		elif p.sprite.frame != 3:
 			errors.append("Animation frame reset on direction turn (expected 3, got %d)" % p.sprite.frame)
 
-		# 3. Verify shadow and refined actor scale
+		# 3. Verify shadow, refined actor scale, and combat animation speeds
 		if p.shadow == null:
 			errors.append("Player ground shadow missing")
 		if p.ACTOR_SCALE != Vector2(0.90, 0.90):
 			errors.append("Unexpected ACTOR_SCALE")
+		if p.sprite.sprite_frames.get_animation_speed("punch_S") != 16.0:
+			errors.append("Expected punch_S speed 16.0, got %s" % str(p.sprite.sprite_frames.get_animation_speed("punch_S")))
+		if p.sprite.sprite_frames.get_animation_speed("kick_S") != 16.0:
+			errors.append("Expected kick_S speed 16.0, got %s" % str(p.sprite.sprite_frames.get_animation_speed("kick_S")))
 
 	# 4. Verify NPC scale & shadow
 	if game.active_npcs.is_empty():
@@ -59,8 +63,20 @@ func _run_checks() -> void:
 	for _i in range(4):
 		game.melee_cooldown = 0.0
 		combo_seq.append(game.perform_melee_combo())
+		if p != null and absf(p.action_timer - 0.375) > 0.001:
+			errors.append("Unexpected combo action_timer: %s" % str(p.action_timer))
 	if combo_seq != ["punch", "punch_2", "kick", "punch"]:
 		errors.append("Unexpected 3-hit melee combo sequence: " + str(combo_seq))
+	if p != null:
+		for _f in range(10):
+			await physics_frame
+		if p.action_timer >= 0.375 or p.action_timer <= 0.0:
+			errors.append("Combo action_timer did not decay properly: %s" % str(p.action_timer))
+		if p.sprite.scale.distance_to(p.ACTOR_SCALE) > 0.001:
+			errors.append("Sprite scale did not ease back to ACTOR_SCALE: %s" % str(p.sprite.scale))
+		p.action("cast", true)
+		if absf(p.action_timer - 0.55) > 0.001:
+			errors.append("Unexpected cast action_timer: %s" % str(p.action_timer))
 
 	# 6. Verify map atmosphere nodes
 	if game.get_node_or_null("BiomeTint") == null:

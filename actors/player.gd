@@ -20,7 +20,9 @@ var shadow: Polygon2D
 var mouse_aim_enabled: bool = true
 
 const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)
+const IMPACT_BOUNCE_DURATION: float = 0.12
 var _dir_name: String = "S"
+var _impact_bounce: float = 0.0
 
 func _build_shadow() -> Polygon2D:
 	var poly := Polygon2D.new()
@@ -64,6 +66,12 @@ func _physics_process(delta: float) -> void:
 		sprite.modulate = Color(1, 0.5, 0.45) if int(hurt_timer * 20.0) % 2 == 0 else Color.WHITE
 	else:
 		sprite.modulate = Color.WHITE
+	if _impact_bounce > 0.0:
+		_impact_bounce = maxf(0.0, _impact_bounce - delta)
+		var bounce_t: float = _impact_bounce / IMPACT_BOUNCE_DURATION
+		sprite.scale = ACTOR_SCALE * Vector2.ONE.lerp(Vector2(1.06, 0.94), bounce_t * bounce_t)
+	elif sprite.scale != ACTOR_SCALE:
+		sprite.scale = ACTOR_SCALE
 	var cult: Cultivation021 = game.save_data.cultivation
 	if cult.absorbing or game.is_dialog_open():
 		move_input = Vector2.ZERO
@@ -108,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	elif hurt_timer > 0.0:
 		move_action = "hit"
 	# Tune animation cadence against *actual movement speed*, never position bob.
-	# State FPS is 10 (walk), 14 (run); 105/156 are reference movement speeds.
+	# State FPS is 11 (walk), 15 (run); 105/156 are reference movement speeds.
 	if move_action in ["walk", "run"]:
 		var ref_speed: float = 156.0 if move_action == "run" else 105.0
 		var backpedal: float = 0.9 if move_facing.dot(facing) < -0.35 else 1.0
@@ -160,7 +168,9 @@ func action(which: String, force_restart: bool = false) -> void:
 	if not force_restart and action_timer > 0.16:
 		return
 	active_action = which
-	action_timer = 0.34 if which in ["punch", "kick"] else 0.65
+	action_timer = 0.375 if which in ["punch", "kick"] else (0.55 if which == "cast" else 0.65)
+	_impact_bounce = IMPACT_BOUNCE_DURATION
+	sprite.scale = ACTOR_SCALE * Vector2(1.06, 0.94)
 	_dir_name = DirectionResolver0212.resolve_stable(facing, _dir_name)
 	sprite.stop()
 	sprite.play_state(which, _dir_name)
