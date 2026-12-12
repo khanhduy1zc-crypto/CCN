@@ -25,3 +25,10 @@ Before reporting any task as complete, run:
 powershell -ExecutionPolicy Bypass -File tools/verify.ps1
 ```
 If any check fails, read the failure output, fix the issue, and re-run until the gate passes.
+
+## Agent Harness (`harness/`)
+- **Spec & Docs:** [harness/README.md](harness/README.md) & [harness/harness_spec.json](harness/harness_spec.json)
+- **5 Pillars:** `Context & Knowledge`, `Tool & Permissions`, `Orchestration`, `Memory & State`, `Feedback & Evals`.
+- **2 Control Layers:** `Feedforward` (pre-edit context & permission checks via `python harness/harness_runner.py feedforward`) and `Feedback` (post-edit evals via `tools/verify.ps1`).
+- **8-Step Loop:** `Intent -> Context -> Plan -> Tool call -> Observe -> Validate -> Fix/retry -> Ship`.
+

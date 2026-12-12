@@ -1,0 +1,138 @@
+{
+  "name": "CCN-Agent-Harness",
+  "version": "1.0.0",
+  "project": "Co Trung (CCN) - Godot 4.7 3D Open-World",
+  "pillars": {
+    "context_and_knowledge": {
+      "description": "Nguon su that duy nhat ve luat du an, kien truc 3D, du lieu Co trung va cot truyen.",
+      "canonical_docs": [
+        "AGENTS.md",
+        "harness/README.md"
+      ],
+      "architecture_roots": {
+        "active_3d": ["actors3d/", "world3d/", "modules/", "scenes/", "ui/", "data/"],
+        "legacy_2d_ref": ["actors/", "world/"],
+        "qa_and_tools": ["tests/", "tools/"]
+      },
+      "data_sources": [
+        "data/gu_database.json",
+        "data/items.json",
+        "modules/story_quests.gd"
+      ]
+    },
+    "tool_and_permissions": {
+      "description": "Phan quyen doc/ghi, vung cam sua va lenh duoc phep thuc thi.",
+      "writable_roots": [
+        "actors3d/",
+        "world3d/",
+        "modules/",
+        "scenes/",
+        "ui/",
+        "data/",
+        "tests/",
+        "tools/",
+        "docs/",
+        "harness/",
+        "AGENTS.md"
+      ],
+      "forbidden_paths": [
+        "legacy/",
+        "project.godot"
+      ],
+      "git_policy": {
+        "feature_branch_prefix": ["feat/", "fix/", "chore/"],
+        "require_clean_verify_before_ship": true
+      }
+    },
+    "orchestration": {
+      "description": "Dieu phoi da tac nhan theo vai tro doc lap va hop nhat tai bo dieu khien chinh.",
+      "roles": [
+        {
+          "id": "coordinator",
+          "owns": ["Intent", "Plan", "modules/main_3d.gd", "Ship"],
+          "can_edit": true
+        },
+        {
+          "id": "3d_model_sculptor",
+          "owns": ["actors3d/rig_builder_3d.gd", "actors3d/npc_3d.gd"],
+          "can_edit": true
+        },
+        {
+          "id": "3d_world_architect",
+          "owns": ["world3d/", "modules/story_quests.gd"],
+          "can_edit": true
+        },
+        {
+          "id": "ui_cartographer",
+          "owns": ["ui/world_map_overlay.gd", "ui/minimap_controller.gd", "ui/touch_hud.gd"],
+          "can_edit": true
+        },
+        {
+          "id": "qa_verifier",
+          "owns": ["tests/", "tools/verify.ps1"],
+          "can_edit": true
+        }
+      ]
+    },
+    "memory_and_state": {
+      "description": "Luu tru trang thai vong lap hien tai, lich su retry va ket qua evals.",
+      "current_run_file": "harness/state/current_run.json",
+      "history_log_file": "harness/state/history.jsonl",
+      "user_save_isolation": "Tests must backup/restore user://co_trung_v021.json and set qa_mobility_session = true"
+    },
+    "feedback_and_evals": {
+      "description": "Cong danh gia 3 tang bat buoc truoc khi ket luan hoan thanh.",
+      "gate_command": "powershell -ExecutionPolicy Bypass -File tools/verify.ps1",
+      "tiers": [
+        {
+          "id": "syntax_audit",
+          "command": "python tools/audit_syntax.py",
+          "checks": ["tabs_indentation", "lf_line_endings", "extends_line_1", "balanced_quotes"]
+        },
+        {
+          "id": "architecture_pytest",
+          "command": "python -m pytest tests/test_3d_architecture.py tests/test_harness.py",
+          "checks": ["3d_modules_exist", "colliders_and_bosses", "gu_items_valid", "harness_integrity"]
+        },
+        {
+          "id": "godot_headless_smoke",
+          "scripts": [
+            "res://tests/world3d_rebuild_runtime.gd",
+            "res://tests/story_boss_progression_runtime.gd",
+            "res://tests/chapter6_map_models_runtime.gd"
+          ]
+        }
+      ]
+    }
+  },
+  "control_layers": {
+    "feedforward": {
+      "when": "Before tool_call / editing",
+      "actions": [
+        "Load AGENTS.md and relevant data/module specs",
+        "Verify intent and produce an explicit plan",
+        "Check permissions and forbidden_paths",
+        "Create feature branch for multi-file tasks"
+      ]
+    },
+    "feedback": {
+      "when": "After tool_call / editing",
+      "actions": [
+        "Observe tool outputs and git diff",
+        "Run 3-tier evals via tools/verify.ps1",
+        "If any check fails, loop back to fix_retry",
+        "Permit ship only when feedforward and feedback both pass"
+      ]
+    }
+  },
+  "loop_stages": [
+    "intent",
+    "context",
+    "plan",
+    "tool_call",
+    "observe",
+    "validate",
+    "fix_retry",
+    "ship"
+  ]
+}

@@ -16,7 +16,7 @@ try {
     Write-Host "`n=== [2/3] Python 3D Architecture & Data Tests ===" -ForegroundColor Cyan
     python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pytest') else 1)"
     if ($LASTEXITCODE -eq 0) {
-        python -m pytest tests/test_3d_architecture.py
+        python -m pytest tests/test_3d_architecture.py tests/test_harness.py
         if ($LASTEXITCODE -ne 0) {
             throw "pytest failed with exit code $LASTEXITCODE"
         }
