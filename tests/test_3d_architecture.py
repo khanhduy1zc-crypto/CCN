@@ -16,6 +16,7 @@ def test_main_scene_uses_3d_controller():
 def test_required_3d_modules_exist():
     required = [
         "world3d/open_world_3d.gd",
+        "world3d/hoa_tuu_cavern_3d.gd",
         "world3d/gu_vfx_3d.gd",
         "world3d/projectile_3d.gd",
         "world3d/pickup_3d.gd",
@@ -26,11 +27,24 @@ def test_required_3d_modules_exist():
         "actors3d/npc_3d.gd",
         "actors3d/enemy_3d.gd",
         "actors3d/boar_3d.gd",
+        "ui/world_map_overlay.gd",
         "modules/main_3d.gd",
         "modules/story_quests.gd",
     ]
     for rel in required:
         assert (ROOT / rel).is_file(), f"Missing 3D module: {rel}"
+
+
+def test_chapter6_cavern_and_models_wired():
+    cavern = (ROOT / "world3d" / "hoa_tuu_cavern_3d.gd").read_text(encoding="utf-8")
+    assert "boss_hoa_tuu_khoi_loi" in cavern
+    assert "exit_cavern" in cavern
+    assert "inheritance_altar" in cavern
+    rig = (ROOT / "actors3d" / "rig_builder_3d.gd").read_text(encoding="utf-8")
+    assert "prop_role" in rig
+    main_src = (ROOT / "modules" / "main_3d.gd").read_text(encoding="utf-8")
+    for action in ["enter_hoa_tuu", "exit_hoa_tuu", "claim_hoa_tuu"]:
+        assert action in main_src, f"Missing Chapter 6 action in main_3d.gd: {action}"
 
 
 def test_wings_parented_to_torso_in_3d_rig():

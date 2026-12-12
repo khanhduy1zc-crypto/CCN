@@ -8,6 +8,8 @@ const MAP_INSET: float = 11.0
 var game: Node
 var backing: ImageTexture
 var previous_area: String = ""
+var map_render_key: String = ""
+var _half_extent: float = 105.0
 var landmarks: Array = []
 var named_npcs: Array = []
 var redraw_clock: float = 0.0
@@ -17,11 +19,21 @@ func setup(main: Node) -> void:
 	custom_minimum_size = Vector2(WIDTH, HEIGHT)
 	size = Vector2(WIDTH, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Bản đồ khu vực · Ngọc: vị trí · Vàng: công trình · Lam: NPC trọng điểm"
+	tooltip_text = "Bản đồ khu vực (bấm để mở bản đồ lớn) · Ngọc: bạn · Vàng: công trình · Lam: NPC · Đỏ: Boss"
 	refresh_area()
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if game != null and game.get("hud") != null and game.hud.has_method("toggle_world_map"):
+			game.hud.toggle_world_map()
+			accept_event()
 
 func _is_world_3d() -> bool:
 	return game != null and game.area != null and game.area.has_method("get_biome_color_at")
+
+func _render_key_for(w3d: Variant) -> String:
+	var mid: String = str(w3d.get("map_id")) if w3d != null else ""
+	return "cavern" if mid == "bi_dong_hoa_tuu" else "overworld"
 
 func refresh_area() -> void:
 	if game == null or game.area == null:
@@ -61,29 +73,34 @@ func refresh_area() -> void:
 
 func _refresh_area_3d() -> void:
 	var w3d = game.area
-	previous_area = "open_world_3d"
+	previous_area = str(w3d.get("map_id"))
+	map_render_key = _render_key_for(w3d)
+	var half: float = float(w3d.get_map_half_extent()) if w3d.has_method("get_map_half_extent") else 105.0
+	_half_extent = maxf(10.0, half)
+	var has_water: bool = w3d.has_method("is_water_blocked")
 	var res: int = 96
-	var half: float = 105.0
 	var img: Image = Image.create(res, res, false, Image.FORMAT_RGBA8)
 	for py in range(res):
-		var wz: float = lerpf(-half, half, (float(py) + 0.5) / float(res))
+		var wz: float = lerpf(-_half_extent, _half_extent, (float(py) + 0.5) / float(res))
 		for px in range(res):
-			var wx: float = lerpf(-half, half, (float(px) + 0.5) / float(res))
+			var wx: float = lerpf(-_half_extent, _half_extent, (float(px) + 0.5) / float(res))
 			var col: Color = w3d.get_biome_color_at(wx, wz)
-			if w3d.is_water_blocked(wx, wz, false):
+			if has_water and w3d.is_water_blocked(wx, wz, false):
 				col = Color("31697c")
 			img.set_pixel(px, py, col)
 	backing = ImageTexture.create_from_image(img)
 	landmarks.clear()
-	for b in w3d.buildings_meta:
-		if str(b.get("label", "")) != "" and str(b.get("interact", "")) != "":
-			landmarks.append(b)
+	var b_meta: Variant = w3d.get("buildings_meta")
+	if b_meta is Array:
+		for b in b_meta:
+			if str(b.get("label", "")) != "" and str(b.get("interact", "")) != "":
+				landmarks.append(b)
 	queue_redraw()
 
 func _point_for_xz(wx: float, wz: float) -> Vector2:
 	var usable_w: float = size.x - MAP_INSET * 2.0
 	var usable_h: float = size.y - MAP_INSET * 2.0
-	var half: float = 105.0
+	var half: float = _half_extent
 	return Vector2(MAP_INSET + clampf((wx + half) / (half * 2.0), 0.0, 1.0) * usable_w,
 		MAP_INSET + clampf((wz + half) / (half * 2.0), 0.0, 1.0) * usable_h)
 
@@ -92,8 +109,10 @@ func _process(delta: float) -> void:
 		return
 	if not _is_world_3d() and previous_area != game.area.map_id:
 		refresh_area()
-	elif _is_world_3d() and backing == null:
-		refresh_area()
+	elif _is_world_3d():
+		var next_key: String = _render_key_for(game.area)
+		if backing == null or map_render_key != next_key:
+			refresh_area()
 	redraw_clock -= delta
 	if redraw_clock <= 0.0:
 		redraw_clock = 0.12
@@ -114,6 +133,7 @@ func _draw() -> void:
 	draw_texture_rect(backing, rect, false)
 	if _is_world_3d():
 		_draw_3d_overlay()
+		_draw_north_compass()
 		return
 	for building in landmarks:
 		var cell: Vector2i = Vector2i(int(building.get("x", 0)), int(building.get("y", 0)))
@@ -138,6 +158,17 @@ func _draw() -> void:
 		var pointer: Vector2 = _point_for_cell(player_cell)
 		draw_circle(pointer, 5.0, Color(0.04, 0.15, 0.16, 0.9))
 		draw_circle(pointer, 3.2, Color("66f0c8"))
+	_draw_north_compass()
+
+func _draw_north_compass() -> void:
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return
+	var cx: float = size.x * 0.5
+	var badge: Rect2 = Rect2(cx - 9.0, 1.0, 18.0, 12.0)
+	draw_rect(badge, Color(0.03, 0.10, 0.11, 0.95), true)
+	draw_rect(badge, Color("a98e59"), false, 1.0)
+	draw_string(font, Vector2(cx - 9.0, 11.0), "B", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 10, Color("f2d78f"))
 
 func _draw_3d_overlay() -> void:
 	for building in landmarks:
@@ -156,6 +187,25 @@ func _draw_3d_overlay() -> void:
 			var mp: Vector3 = entry["position"]
 			var ink: Color = Color("e78755") if bool(entry["danger"]) else (Color("efd47d") if str(entry["kind"]) == "enemy" else Color("8ce2a1"))
 			draw_circle(_point_for_xz(mp.x, mp.z), 3.3 if bool(entry["danger"]) else 2.6, ink)
+	if game.get("active_enemies") is Array:
+		for enemy in game.active_enemies:
+			if not is_instance_valid(enemy):
+				continue
+			if not enemy.has_method("is_boss") or not bool(enemy.call("is_boss")):
+				continue
+			if str(enemy.get("state")) == "dead" or float(enemy.get("hp")) <= 0.0:
+				continue
+			var ep: Vector3 = enemy.global_position
+			var bp: Vector2 = _point_for_xz(ep.x, ep.z)
+			var r: float = 4.2
+			var diamond: PackedVector2Array = PackedVector2Array([
+				bp + Vector2(0.0, -r),
+				bp + Vector2(r, 0.0),
+				bp + Vector2(0.0, r),
+				bp + Vector2(-r, 0.0)
+			])
+			draw_colored_polygon(diamond, Color("e84540"))
+			draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color("ffd8ce"), 1.0)
 	if game.player != null:
 		var pp: Vector3 = game.player.global_position
 		var pointer: Vector2 = _point_for_xz(pp.x, pp.z)

@@ -2,6 +2,7 @@ extends Control
 class_name TouchHud021
 
 const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
+const WorldMapScript: GDScript = preload("res://ui/world_map_overlay.gd")
 
 var game
 var joystick: Joystick021
@@ -29,6 +30,7 @@ var touch_mode: bool = false
 var aperture_display: Aperture021
 var aperture_text: Label
 var minimap: MiniMapController0212
+var world_map
 var header_panel: Panel
 var bottom_panel: Panel
 var zone_panel: Panel
@@ -176,6 +178,10 @@ func _make_ui() -> void:
 	var menu: Button = _button("☰", _on_action.bind("settings"))
 	add_child(menu)
 	buttons["Menu"] = menu
+	var map_button: Button = _button("Bản đồ [M]", toggle_world_map)
+	map_button.add_theme_font_size_override("font_size", 14)
+	add_child(map_button)
+	buttons["Map"] = map_button
 	var save_button: Button = _button("Lưu", _on_action.bind("save"))
 	add_child(save_button)
 	buttons["Save"] = save_button
@@ -199,6 +205,10 @@ func _make_ui() -> void:
 	modal_body.add_child(modal_title)
 	var close_button: Button = _button("Đóng", close_modal)
 	modal_body.add_child(close_button)
+	world_map = WorldMapScript.new()
+	add_child(world_map)
+	world_map.setup(game)
+	world_map.visible = false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and game != null:
@@ -251,8 +261,10 @@ func _layout_all() -> void:
 		button.size = button_size
 	for item in mobile_controls:
 		item.visible = touch_mode
-	buttons["Menu"].position = Vector2(w - 119, 199)
-	buttons["Menu"].size = Vector2(46, 32)
+	buttons["Menu"].position = Vector2(w - 232, 199)
+	buttons["Menu"].size = Vector2(40, 32)
+	buttons["Map"].position = Vector2(w - 188, 199)
+	buttons["Map"].size = Vector2(115, 32)
 	buttons["Save"].position = Vector2(w - 69, 199)
 	buttons["Save"].size = Vector2(50, 32)
 	var slot_w: float = 52 if not touch_mode else 48
@@ -364,10 +376,41 @@ func _on_skill_pressed(slot: int) -> void:
 	else:
 		game.use_gu(slot)
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_M:
+		if is_world_map_open() or (modal == null or not modal.visible):
+			toggle_world_map()
+			get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_ESCAPE and is_world_map_open():
+		close_modal()
+		get_viewport().set_input_as_handled()
+
+func is_world_map_open() -> bool:
+	return world_map != null and is_instance_valid(world_map) and world_map.visible
+
+func toggle_world_map() -> void:
+	if world_map == null or not is_instance_valid(world_map):
+		return
+	if world_map.visible:
+		world_map.visible = false
+		if game != null and (modal == null or not modal.visible):
+			game.dialog_open = false
+	else:
+		if modal != null and modal.visible:
+			close_modal()
+		world_map.refresh_map()
+		world_map.visible = true
+		if game != null:
+			game.dialog_open = true
+
 func close_modal() -> void:
 	if modal_scroll != null:
 		modal_scroll.scroll_vertical = 0
 	modal.visible = false
+	if world_map != null and is_instance_valid(world_map):
+		world_map.visible = false
 	aperture_display = null
 	aperture_text = null
 	game.dialog_open = false

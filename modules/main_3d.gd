@@ -1,6 +1,7 @@
 extends Node3D
 
 const OpenWorldScript: GDScript = preload("res://world3d/open_world_3d.gd")
+const HoaTuuCavernScript: GDScript = preload("res://world3d/hoa_tuu_cavern_3d.gd")
 const PlayerScript: GDScript = preload("res://actors3d/player_3d.gd")
 const NpcScript: GDScript = preload("res://actors3d/npc_3d.gd")
 const EnemyScript: GDScript = preload("res://actors3d/enemy_3d.gd")
@@ -64,8 +65,9 @@ func _ready() -> void:
 	for gu_id in save_data.cooldowns_remaining.keys():
 		save_data.inventory.cooldown_until[gu_id] = elapsed + maxf(0.0, float(save_data.cooldowns_remaining[gu_id]))
 
-	world = OpenWorldScript.new()
-	world.name = "OpenWorld"
+	var start_in_cavern: bool = existing and save_data.area_id == "bi_dong_hoa_tuu"
+	world = HoaTuuCavernScript.new() if start_in_cavern else OpenWorldScript.new()
+	world.name = "HoaTuuCavern" if start_in_cavern else "OpenWorld"
 	add_child(world)
 	area = world
 
@@ -88,8 +90,9 @@ func _ready() -> void:
 	_spawn_world_actors()
 
 	var initial: Vector3 = world.spawn_point("start")
-	if save_data.area_positions.has("open_world_3d"):
-		var saved_pos: Variant = save_data.area_positions["open_world_3d"]
+	var pos_key: String = "bi_dong_hoa_tuu" if start_in_cavern else "open_world_3d"
+	if save_data.area_positions.has(pos_key):
+		var saved_pos: Variant = save_data.area_positions[pos_key]
 		if saved_pos is Dictionary:
 			var restored := Vector3(float(saved_pos.get("x", initial.x)), float(saved_pos.get("y", initial.y)), float(saved_pos.get("z", initial.z)))
 			if world.is_walkable_world(restored, "ground"):
@@ -191,7 +194,7 @@ func _spawn_world_actors() -> void:
 
 	for raw_res in world.resources_meta:
 		var res_id: String = str(raw_res.get("id", ""))
-		if save_data.collected.has("open_world_3d/" + res_id) or save_data.collected.has("co_nguyet_trai/" + res_id):
+		if save_data.collected.has("open_world_3d/" + res_id) or save_data.collected.has("co_nguyet_trai/" + res_id) or save_data.collected.has(world.map_id + "/" + res_id):
 			continue
 		var item: Dictionary = _resource_info(raw_res)
 		item["id"] = res_id
@@ -200,8 +203,14 @@ func _spawn_world_actors() -> void:
 		pickup.configure(item, raw_res.get("pos", Vector3.ZERO))
 		active_pickups.append(pickup)
 
+	var active_map_id: String = "bi_dong_hoa_tuu" if _current_zone_id == "bi_dong_hoa_tuu" or world.map_id == "bi_dong_hoa_tuu" else "co_nguyet_trai"
 	for saved_id in save_data.pending_loot.keys():
 		var payload: Dictionary = save_data.pending_loot[saved_id]
+		var loot_map: String = str(payload.get("map_id", "co_nguyet_trai"))
+		if active_map_id == "bi_dong_hoa_tuu" and loot_map != "bi_dong_hoa_tuu":
+			continue
+		if active_map_id != "bi_dong_hoa_tuu" and loot_map == "bi_dong_hoa_tuu":
+			continue
 		var lx: float = float(payload.get("x", 0.0))
 		var lz: float = float(payload.get("z", payload.get("y", 0.0)))
 		var ly: float = float(payload.get("y", world.get_walkable_height(lx, lz)))
@@ -416,13 +425,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_P: save_now()
 		KEY_F8: start_mobility_qa()
 		KEY_B: try_breakthrough()
+		KEY_M:
+			if hud != null and hud.has_method("toggle_world_map"):
+				hud.toggle_world_map()
 		KEY_ESCAPE: hud.close_modal()
 	if event.keycode >= KEY_0 and event.keycode <= KEY_9:
 		use_gu(event.keycode - KEY_0)
 
 func _record_position() -> void:
 	if player != null:
-		save_data.area_positions["open_world_3d"] = {"x": player.global_position.x, "y": player.global_position.y, "z": player.global_position.z}
+		var pos_key: String = "bi_dong_hoa_tuu" if (world != null and world.map_id == "bi_dong_hoa_tuu") else "open_world_3d"
+		save_data.area_positions[pos_key] = {"x": player.global_position.x, "y": player.global_position.y, "z": player.global_position.z}
 
 func save_now(show_notice: bool = true) -> void:
 	if qa_mobility_session:
@@ -695,6 +708,24 @@ func apply_dialog_choice(action_id: String) -> void:
 				DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.0, 0.0), "+%d HP" % healed, Color(0.45, 0.96, 0.62))
 			_notice("Băng bó tại tiền trạm: hồi %d sinh lực" % maxi(healed, 0))
 			save_now(false)
+		"enter_hoa_tuu":
+			_switch_world_3d("bi_dong_hoa_tuu")
+			_notice("Bước vào Bí Động Hoa Tửu Hành Giả...")
+		"exit_hoa_tuu":
+			_switch_world_3d("co_nguyet_trai", "from_cavern")
+			_notice("Đã trở lại đỉnh Thanh Mao Sơn.")
+		"claim_hoa_tuu":
+			if bool(save_data.quest_progress.get("hoa_tuu_claimed", false)):
+				_notice("Đã tiếp nhận Truyền Thừa Hoa Tửu từ trước.")
+				hud.close_modal()
+				return
+			save_data.quest_progress["hoa_tuu_claimed"] = true
+			save_data.inventory.add("nguyen_thach", 15)
+			save_data.cultivation.essence = save_data.cultivation.max_essence()
+			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
+			save_now(false)
+			hud.close_modal()
+			_notice("Tiếp nhận Truyền Thừa Hoa Tửu! +15 nguyên thạch & hồi đầy chân nguyên.")
 		"rumor":
 			_notice("Tin đồn: Thiết Bì Trư Vương đang chiếm khu đầm lầy Ngoại Trại, Cuồng Lang Vương chặn đường Tây!")
 
@@ -879,6 +910,7 @@ func _on_enemy_defeated(enemy_id: String, at: Vector3) -> void:
 		item["x"] = drop_pos.x
 		item["y"] = drop_pos.y
 		item["z"] = drop_pos.z
+		item["map_id"] = "bi_dong_hoa_tuu" if world.map_id == "bi_dong_hoa_tuu" else "co_nguyet_trai"
 		save_data.pending_loot[loot_id] = item.duplicate(true)
 		var pickup = Pickup3DScript.new()
 		actors_root.add_child(pickup)
@@ -908,3 +940,48 @@ func _notice(message: String) -> void:
 		return
 	hud.show_message(message)
 	toast_throttle = 0.25
+
+func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> void:
+	if mobility.active() and player != null and world != null:
+		mobility.end("world_switch", world, Vector2(player.global_position.x, player.global_position.z))
+	_record_position()
+	for child in actors_root.get_children():
+		if child != player and child != _scout_rings_root:
+			actors_root.remove_child(child)
+			child.queue_free()
+	if _scout_rings_root != null:
+		for ring in _scout_rings_root.get_children():
+			_scout_rings_root.remove_child(ring)
+			ring.queue_free()
+	if world != null:
+		remove_child(world)
+		world.queue_free()
+	var entering_cavern: bool = target_world_id == "bi_dong_hoa_tuu"
+	world = HoaTuuCavernScript.new() if entering_cavern else OpenWorldScript.new()
+	world.name = "HoaTuuCavern" if entering_cavern else "OpenWorld"
+	add_child(world)
+	area = world
+	if player != null:
+		player.world = world
+		player.area = world
+	_spawn_world_actors()
+	var target_pos: Vector3 = world.spawn_point("start")
+	if not entering_cavern and entry_key == "from_cavern":
+		target_pos = Vector3(0.0, world.get_walkable_height(0.0, -89.0), -89.0)
+	if player != null:
+		player.global_position = target_pos
+	var zone_info: Dictionary = world.get_zone_at(target_pos)
+	_current_zone_id = str(zone_info.get("id", target_world_id))
+	world.map_id = _current_zone_id
+	var zone_name: String = str(zone_info.get("name", "Bí Động Hoa Tửu Hành Giả" if entering_cavern else "Cổ Nguyệt Sơn Trại"))
+	world.map_data["name"] = zone_name
+	save_data.area_id = _current_zone_id
+	_snap_camera_to_player()
+	if hud != null:
+		hud.close_modal()
+		hud.show_area(zone_name)
+		if hud.minimap != null:
+			hud.minimap.queue_redraw()
+		if hud.world_map != null and hud.world_map.has_method("refresh_map"):
+			hud.world_map.refresh_map()
+	save_now(false)

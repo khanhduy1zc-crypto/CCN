@@ -49,9 +49,10 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 		var sp: String = special.to_lower()
 		if sp in ["elder", "guard", "merchant", "herbalist", "waiter", "smith", "cultivator"]:
 			key = sp
+	var pal: Dictionary
 	match key:
 		"elder":
-			return {
+			pal = {
 				"robe": Color(0.24, 0.24, 0.30),
 				"robe_trim": Color(0.76, 0.64, 0.30),
 				"sash": Color(0.18, 0.45, 0.40),
@@ -60,7 +61,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.86, 0.72, 0.32)
 			}
 		"guard":
-			return {
+			pal = {
 				"robe": Color(0.16, 0.18, 0.22),
 				"robe_trim": Color(0.56, 0.58, 0.64),
 				"sash": Color(0.64, 0.16, 0.14),
@@ -69,7 +70,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.70, 0.72, 0.76)
 			}
 		"merchant":
-			return {
+			pal = {
 				"robe": Color(0.18, 0.26, 0.38),
 				"robe_trim": Color(0.80, 0.64, 0.26),
 				"sash": Color(0.68, 0.48, 0.16),
@@ -78,7 +79,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.85, 0.70, 0.28)
 			}
 		"herbalist":
-			return {
+			pal = {
 				"robe": Color(0.16, 0.32, 0.24),
 				"robe_trim": Color(0.58, 0.70, 0.46),
 				"sash": Color(0.46, 0.34, 0.20),
@@ -87,7 +88,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.46, 0.82, 0.56)
 			}
 		"waiter":
-			return {
+			pal = {
 				"robe": Color(0.66, 0.60, 0.50),
 				"robe_trim": Color(0.42, 0.34, 0.26),
 				"sash": Color(0.36, 0.22, 0.14),
@@ -96,7 +97,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.58, 0.46, 0.32)
 			}
 		"smith":
-			return {
+			pal = {
 				"robe": Color(0.24, 0.18, 0.16),
 				"robe_trim": Color(0.52, 0.30, 0.20),
 				"sash": Color(0.66, 0.32, 0.14),
@@ -105,7 +106,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.72, 0.48, 0.30)
 			}
 		"cultivator":
-			return {
+			pal = {
 				"robe": Color(0.18, 0.34, 0.44),
 				"robe_trim": Color(0.54, 0.82, 0.86),
 				"sash": Color(0.84, 0.88, 0.92),
@@ -114,7 +115,7 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair_pin": Color(0.44, 0.88, 0.94)
 			}
 		_:
-			return {
+			pal = {
 				"robe": Color(0.34, 0.31, 0.24),
 				"robe_trim": Color(0.48, 0.44, 0.34),
 				"sash": Color(0.42, 0.26, 0.18),
@@ -122,6 +123,8 @@ static func palette_for_role(role: String, special: String = "") -> Dictionary:
 				"hair": Color(0.10, 0.09, 0.09),
 				"hair_pin": Color(0.56, 0.48, 0.36)
 			}
+	pal["prop_role"] = key
+	return pal
 
 func initialize(data: Dictionary, world_ref: Node, main: Node) -> void:
 	npc_info = data.duplicate(true)

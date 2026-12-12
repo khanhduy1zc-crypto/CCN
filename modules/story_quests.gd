@@ -58,9 +58,15 @@ static func current_objective(save_data) -> Dictionary:
 			"goal": "Lên Núi Thanh Mao (Bắc) hạ Bách Thú Vương",
 			"completed": false
 		}
+	if not bool(qp.get("boss_bi_dong_hoa_tuu", false)):
+		return {
+			"chapter": "Chương 6 · Bí Động Hoa Tửu",
+			"goal": "Vào Hang sâu · Hoa Tửu (Bắc Thanh Mao) hạ Hoa Tửu Khôi Lỗi Vương",
+			"completed": false
+		}
 	return {
-		"chapter": "Hoàn Thành Thanh Mao Sơn",
-		"goal": "Đã bình định Thanh Mao Sơn · Tự do tu luyện Cổ Đạo",
+		"chapter": "Hoàn Thành Thanh Mao Sơn · Truyền Thừa",
+		"goal": "Đã đoạt truyền thừa Hoa Tửu Hành Giả · Tự do hành tẩu giang hồ",
 		"completed": true
 	}
 
@@ -87,6 +93,16 @@ static func boss_spec_for_map(map_id: String) -> Dictionary:
 				"x": 66,
 				"y": 26,
 				"hp": 165,
+				"rank": 2
+			}
+		"bi_dong_hoa_tuu":
+			return {
+				"id": "boss_hoa_tuu_khoi_loi",
+				"name": "Hoa Tửu Khôi Lỗi Vương",
+				"kind": "boss",
+				"x": 0,
+				"y": -20,
+				"hp": 260,
 				"rank": 2
 			}
 	return {}
@@ -117,8 +133,15 @@ static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_bo
 	if map_id == "nui_thanh_mao" and (enemy_id == "boss_bach_thu_vuong" or is_boss_enemy):
 		qp["boss_nui_thanh_mao"] = true
 		return {
-			"milestone": "Chúc mừng! Đã bình định Bách Thú Vương trên Thanh Mao Sơn — hoàn tất chương đầu Cổ Chân Nhân!",
+			"milestone": "Đã bình định Bách Thú Vương trên Thanh Mao Sơn! Hãy tiến vào Hang sâu · Hoa Tửu.",
 			"reward_stones": 15,
+			"grant_gu": ""
+		}
+	if map_id == "bi_dong_hoa_tuu" and (enemy_id == "boss_hoa_tuu_khoi_loi" or is_boss_enemy):
+		qp["boss_bi_dong_hoa_tuu"] = true
+		return {
+			"milestone": "Đã hạ Hoa Tửu Khôi Lỗi Vương! Hãy tới Đài Truyền Thừa lĩnh ngộ bí mật Hoa Tửu Hành Giả!",
+			"reward_stones": 25,
 			"grant_gu": ""
 		}
 	return {}
@@ -196,7 +219,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 static func building_dialog(interact_kind: String, building_data: Dictionary, save_data) -> Dictionary:
 	var title: String = str(building_data.get("label", "Công trình"))
 	var building_id: String = str(building_data.get("id", ""))
-	var kind: String = "deep_cave" if building_id == "deep_cave" else interact_kind
+	var kind: String = building_id if building_id in ["deep_cave", "exit_cavern", "inheritance_altar"] else interact_kind
 	var qp: Dictionary = _quest_progress(save_data)
 	var rank: int = _cultivation_rank(save_data)
 	var guide: String = _chapter_guide_line(save_data)
@@ -282,11 +305,49 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 				"title": title,
 				"lines": [
 					"Cửa hang sâu trên đỉnh Thanh Mao Sơn nồng nặc huyết khí và tiếng gầm rung chuyển cả vách đá!",
-					"Bách Thú Vương thống lĩnh bầy Cuồng Lang ẩn náu bên trong — hãy chú ý vòng đỏ cảnh báo trước cú vồ và sóng gầm của nó.",
+					"Sâu trong thạch thất phía sau còn ẩn giấu lối vào Bí Động Hoa Tửu Hành Giả — nơi lưu lại truyền thừa Ngũ Chuyển năm xưa.",
 					guide
 				],
 				"options": [
+					{"id": "enter_hoa_tuu", "label": "Bước vào Bí Động Hoa Tửu"},
 					{"id": "rumor", "label": "Quan sát dấu chân Bách Thú Vương"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
+		"exit_cavern":
+			return {
+				"title": title,
+				"lines": [
+					"Lối ra thông lên Hang sâu trên đỉnh Thanh Mao Sơn, hơi sương núi lạnh lẽo ùa vào khe đá.",
+					guide
+				],
+				"options": [
+					{"id": "exit_hoa_tuu", "label": "Quay về Núi Thanh Mao"},
+					{"id": "close", "label": "Ở lại Bí Động"}
+				]
+			}
+		"inheritance_altar":
+			if bool(qp.get("boss_bi_dong_hoa_tuu", false)):
+				return {
+					"title": title,
+					"lines": [
+						"Đài Truyền Thừa Hoa Tửu tỏa hương tửu linh nồng đượm, ánh ngọc bích và hổ phách hòa quyện trên bia đá cổ.",
+						"Hoa Tửu Khôi Lỗi Vương đã bị đánh bại — cơ duyên truyền thừa của Ngũ Chuyển ma đầu đang mở ra trước mắt!",
+						guide
+					],
+					"options": [
+						{"id": "claim_hoa_tuu", "label": "Tiếp nhận Truyền Thừa Hoa Tửu"},
+						{"id": "close", "label": "Rời đi"}
+					]
+				}
+			return {
+				"title": title,
+				"lines": [
+					"Trên Đài Truyền Thừa khắc đầy đạo ngân cổ xưa và bầu rượu linh khí phát sáng.",
+					"Cổ trận phong ấn vẫn đang khóa chặt: phải hạ gục Hoa Tửu Khôi Lỗi Vương trấn giữ thánh đàn trước mới có thể lĩnh ngộ truyền thừa!",
+					guide
+				],
+				"options": [
 					{"id": "close", "label": "Rời đi"}
 				]
 			}

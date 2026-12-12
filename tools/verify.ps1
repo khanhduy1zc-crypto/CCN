@@ -44,7 +44,8 @@ try {
     Write-Host "Using Godot: $GodotBin"
     $SmokeScripts = @(
         "res://tests/world3d_rebuild_runtime.gd",
-        "res://tests/story_boss_progression_runtime.gd"
+        "res://tests/story_boss_progression_runtime.gd",
+        "res://tests/chapter6_map_models_runtime.gd"
     )
     foreach ($script in $SmokeScripts) {
         $localPath = $script -replace "^res://", ""

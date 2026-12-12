@@ -80,6 +80,10 @@ func _run() -> void:
 	if not _check(str(c5.get("chapter", "")).begins_with("Chương 5") and not bool(c5.get("completed", true)), "Chapter 5 mismatch"):
 		failures += 1
 	mock_save.quest_progress["boss_nui_thanh_mao"] = true
+	var c6: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(str(c6.get("chapter", "")).begins_with("Chương 6") and not bool(c6.get("completed", true)), "Chapter 6 mismatch"):
+		failures += 1
+	mock_save.quest_progress["boss_bi_dong_hoa_tuu"] = true
 	var done: Dictionary = StoryQuestsScript.current_objective(mock_save)
 	if not _check(bool(done.get("completed", false)), "Completed chapter mismatch"):
 		failures += 1
