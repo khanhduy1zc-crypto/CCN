@@ -46,6 +46,7 @@ var _trail_fx_timer: float = 0.0
 var _absorb_fx_timer: float = 0.0
 var _was_shield_active: bool = false
 var _camera_zoom: float = 1.0
+var _last_aim_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 var _current_zone_id: String = "co_nguyet_trai"
 var _portal_prompt_cooldown: float = 0.0
 var _scout_ring_pool: Array[MeshInstance3D] = []
@@ -244,7 +245,7 @@ func _process(delta: float) -> void:
 	gu_system.tick(delta, save_data, elapsed)
 	save_data.cultivation.tick(delta)
 
-	if _was_shield_active and not gu_system.shield_active:
+	if _was_shield_active and not gu_system.shield_active and is_instance_valid(player):
 		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "jade_shatter")
 	_was_shield_active = gu_system.shield_active
 
@@ -253,10 +254,9 @@ func _process(delta: float) -> void:
 		var flying: Dictionary = mobility.update(delta, save_data.cultivation, world, p2)
 		if bool(flying.get("ended", false)):
 			var lp: Variant = flying.get("landing", p2)
-			if lp is Vector2:
-				player.global_position = Vector3(lp.x, world.get_walkable_height(lp.x, lp.y), lp.y)
-			elif lp is Vector3:
-				player.global_position = lp
+			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
+			var relocated: bool = p2.distance_to(land_v2) > 1.2
+			player.on_mobility_landed(land_v2, relocated)
 			_notice("Cổ di chuyển đã kết thúc (%s) — hạ xuống nơi an toàn" % str(flying.get("reason", "")))
 
 	scout_tracker.tick(delta, self)
@@ -266,7 +266,7 @@ func _process(delta: float) -> void:
 		return
 
 	for dropped in active_pickups:
-		if is_instance_valid(dropped):
+		if is_instance_valid(dropped) and dropped is Node3D and not dropped.is_queued_for_deletion():
 			dropped.show_near_player(dropped.global_position.distance_to(player.global_position) <= 3.8)
 
 	player.move_input = _read_move_input()
@@ -274,6 +274,8 @@ func _process(delta: float) -> void:
 	player.mouse_aim_enabled = (hud == null or not hud.touch_mode) and not dialog_open and stun_timer <= 0.0
 	if player.mouse_aim_enabled:
 		_update_mouse_aim_3d()
+	else:
+		player.has_aim_target = false
 
 	if dialog_open or stun_timer > 0.0:
 		player.move_input = Vector2.ZERO
@@ -288,12 +290,80 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 
 func _update_mouse_aim_3d() -> void:
-	if camera == null or get_viewport() == null:
+	if camera == null or get_viewport() == null or not is_instance_valid(player):
 		return
 	var mouse_pos: Vector2 = get_viewport().get_mouse_position()
+	_last_aim_mouse_pos = mouse_pos
 	var ray_origin: Vector3 = camera.project_ray_origin(mouse_pos)
-	var ray_dir: Vector3 = camera.project_ray_normal(mouse_pos)
-	var plane := Plane(Vector3.UP, player.global_position.y + 0.75)
+	var ray_dir: Vector3 = camera.project_ray_normal(mouse_pos).normalized()
+	var air_h: float = player.get_air_height()
+	var is_airborne: bool = air_h > 0.8
+
+	var env_hit_pos: Vector3 = Vector3.ZERO
+	var env_hit_dist: float = INF
+	var has_env_hit: bool = false
+	var w3d: World3D = get_world_3d()
+	if w3d != null and w3d.direct_space_state != null:
+		var env_q := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 120.0, 1)
+		env_q.collide_with_bodies = true
+		env_q.collide_with_areas = false
+		if is_instance_valid(player) and player is CollisionObject3D:
+			env_q.exclude = [player.get_rid()]
+		var env_hit: Dictionary = w3d.direct_space_state.intersect_ray(env_q)
+		if not env_hit.is_empty():
+			var hp: Vector3 = env_hit.get("position", Vector3.ZERO)
+			if not is_airborne or hp.y <= player.global_position.y + 0.4:
+				has_env_hit = true
+				env_hit_pos = hp
+				env_hit_dist = ray_origin.distance_to(hp)
+
+	var best_enemy: Node3D = null
+	var best_enemy_target: Vector3 = Vector3.ZERO
+	var best_ray_dist: float = INF
+	if w3d != null and w3d.direct_space_state != null:
+		var enemy_q := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 120.0, 4)
+		enemy_q.collide_with_bodies = true
+		enemy_q.collide_with_areas = false
+		var ehit: Dictionary = w3d.direct_space_state.intersect_ray(enemy_q)
+		if not ehit.is_empty():
+			var col: Variant = ehit.get("collider", null)
+			if is_instance_valid(col) and col is Node3D and not col.is_queued_for_deletion() and str(col.get("state")) != "dead":
+				var epos: Vector3 = (col as Node3D).global_position + Vector3(0.0, 0.85, 0.0)
+				var e_along: float = (epos - ray_origin).dot(ray_dir)
+				if e_along > 0.0 and (not has_env_hit or e_along <= env_hit_dist + 0.35):
+					best_enemy = col as Node3D
+					best_enemy_target = epos
+					best_ray_dist = 0.0
+
+	if best_enemy == null:
+		for enemy in active_enemies:
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
+				continue
+			var enemy_node: Node3D = enemy
+			var e_center: Vector3 = enemy_node.global_position + Vector3(0.0, 0.85, 0.0)
+			var to_e: Vector3 = e_center - ray_origin
+			var along: float = to_e.dot(ray_dir)
+			if along <= 0.0 or along > 120.0:
+				continue
+			if has_env_hit and along > env_hit_dist + 0.35:
+				continue
+			var closest_pt: Vector3 = ray_origin + ray_dir * along
+			var ray_dist: float = closest_pt.distance_to(e_center)
+			if ray_dist <= 1.4 and ray_dist < best_ray_dist:
+				best_ray_dist = ray_dist
+				best_enemy = enemy_node
+				best_enemy_target = e_center
+
+	if best_enemy != null:
+		player.update_mouse_aim(best_enemy_target)
+		return
+	if has_env_hit:
+		player.update_mouse_aim(env_hit_pos)
+		return
+
+	var ground_y: float = world.get_walkable_height(player.global_position.x, player.global_position.z) if world != null and world.has_method("get_walkable_height") else 0.0
+	var plane_y: float = (ground_y + 0.75) if is_airborne else (player.global_position.y + 0.75)
+	var plane := Plane(Vector3.UP, plane_y)
 	var hit: Variant = plane.intersects_ray(ray_origin, ray_dir)
 	if hit is Vector3:
 		player.update_mouse_aim(hit)
@@ -334,7 +404,7 @@ func _refresh_scout_rings() -> void:
 	if _scout_rings_root == null:
 		return
 	for ring_node in _scout_ring_pool:
-		if is_instance_valid(ring_node):
+		if is_instance_valid(ring_node) and not ring_node.is_queued_for_deletion():
 			ring_node.visible = false
 	if not scout_tracker.active():
 		return
@@ -344,7 +414,7 @@ func _refresh_scout_rings() -> void:
 		var mp: Vector3 = entry["position"]
 		var col: Color = Color(1.0, 0.48, 0.34, 0.85) if bool(entry["danger"]) else (Color(0.98, 0.78, 0.42, 0.85) if str(entry["kind"]) == "enemy" else Color(0.45, 0.94, 0.62, 0.85))
 		var ring: MeshInstance3D
-		if idx < _scout_ring_pool.size() and is_instance_valid(_scout_ring_pool[idx]):
+		if idx < _scout_ring_pool.size() and is_instance_valid(_scout_ring_pool[idx]) and not _scout_ring_pool[idx].is_queued_for_deletion():
 			ring = _scout_ring_pool[idx]
 		else:
 			ring = _make_ground_ring(0.75, 0.92, col)
@@ -374,8 +444,11 @@ func _snap_camera_to_player() -> void:
 	if camera == null or player == null:
 		return
 	var target: Vector3 = player.global_position
-	camera.global_position = target + BASE_CAM_OFFSET * _camera_zoom
-	camera.look_at(target + Vector3(0.0, 0.85, 0.0), Vector3.UP)
+	var air_t: float = clampf(player.get_air_height() / 5.2, 0.0, 1.0)
+	var cam_offset: Vector3 = BASE_CAM_OFFSET.lerp(BASE_CAM_OFFSET + Vector3(0.0, 2.8, 2.4), air_t)
+	var look_y: float = lerpf(0.85, -1.15, air_t)
+	camera.global_position = target + cam_offset * _camera_zoom
+	camera.look_at(target + Vector3(0.0, look_y, 0.0), Vector3.UP)
 
 func _update_camera(delta: float) -> void:
 	if camera == null or player == null:
@@ -388,11 +461,14 @@ func _update_camera(delta: float) -> void:
 			shake_offset = Vector3(randf_range(-mag, mag), randf_range(-mag * 0.4, mag * 0.4), randf_range(-mag, mag))
 		else:
 			_shake_intensity = 0.0
+	var air_t: float = clampf(player.get_air_height() / 5.2, 0.0, 1.0)
+	var cam_offset: Vector3 = BASE_CAM_OFFSET.lerp(BASE_CAM_OFFSET + Vector3(0.0, 2.8, 2.4), air_t)
+	var look_y: float = lerpf(0.85, -1.15, air_t)
 	var lead: Vector3 = Vector3(player.facing.x, 0.0, player.facing.z) * 1.15
 	var focus: Vector3 = player.global_position + lead * 0.45
-	var desired_pos: Vector3 = focus + BASE_CAM_OFFSET * _camera_zoom + shake_offset
+	var desired_pos: Vector3 = focus + cam_offset * _camera_zoom + shake_offset
 	camera.global_position = camera.global_position.lerp(desired_pos, minf(1.0, delta * 9.5))
-	camera.look_at(focus + Vector3(0.0, 0.85, 0.0) + shake_offset * 0.35, Vector3.UP)
+	camera.look_at(focus + Vector3(0.0, look_y, 0.0) + shake_offset * 0.35, Vector3.UP)
 
 func _read_move_input() -> Vector2:
 	var desired := Vector2.ZERO
@@ -423,7 +499,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			if is_instance_valid(player):
 				_update_mouse_aim_3d()
-				player.face_aim(player.aim_facing)
+				var aim_vec: Vector3 = player.aim_dir_3d if (player.has_aim_target and player.get_air_height() > 0.8) else player.aim_facing
+				player.face_aim(aim_vec)
 			perform_melee_combo()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -448,7 +525,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		use_gu(event.keycode - KEY_0)
 
 func _record_position() -> void:
-	if player != null:
+	if is_instance_valid(player):
 		var pos_key: String = "bi_dong_hoa_tuu" if (world != null and world.map_id == "bi_dong_hoa_tuu") else "open_world_3d"
 		save_data.area_positions[pos_key] = {"x": player.global_position.x, "y": player.global_position.y, "z": player.global_position.z}
 
@@ -498,19 +575,57 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 	var empowered: bool = gu_system.has_buff("strength")
 	if empowered:
 		power *= 1.75
-	var dir: Vector3 = player.facing
-	GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.95, 0.0) + dir * 1.1, fx_action, dir, empowered)
+	var is_aerial: bool = is_instance_valid(player) and (player.get_air_height() > 0.8 or mobility.active())
 	var landed: bool = false
-	for enemy in active_enemies:
-		if not is_instance_valid(enemy) or enemy.state == "dead":
-			continue
-		var diff: Vector3 = enemy.global_position - player.global_position
-		var xz_dist: float = Vector2(diff.x, diff.z).length()
-		var dir_xz := Vector2(diff.x, diff.z).normalized()
-		var face_xz := Vector2(dir.x, dir.z).normalized()
-		if xz_dist < reach and absf(diff.y) < 3.0 and (xz_dist < 0.9 or dir_xz.dot(face_xz) > 0.25):
-			enemy.take_hit(power)
-			landed = true
+	if is_aerial:
+		var strike_dir: Vector3 = get_skill_direction()
+		player.face_aim(strike_dir)
+		var origin: Vector3 = player.global_position + Vector3(0.0, 0.85, 0.0)
+		var ground_here: float = world.get_walkable_height(player.global_position.x, player.global_position.z) if world != null and world.has_method("get_walkable_height") else (player.global_position.y - player.get_air_height())
+		var face_xz := Vector2(strike_dir.x, strike_dir.z)
+		if face_xz.length_squared() < 0.0001:
+			face_xz = Vector2(player.facing.x, player.facing.z)
+		face_xz = face_xz.normalized() if face_xz.length_squared() > 0.0001 else Vector2(0.0, 1.0)
+		var horiz_offset := Vector2.ZERO
+		if strike_dir.y < -0.05:
+			var t_ground: float = maxf(0.0, origin.y - ground_here) / maxf(-strike_dir.y, 0.05)
+			horiz_offset = Vector2(strike_dir.x, strike_dir.z) * t_ground
+		else:
+			horiz_offset = face_xz * minf(reach + 1.5, reach + 3.2)
+		var max_horiz: float = reach + 3.2
+		if horiz_offset.length() > max_horiz:
+			horiz_offset = horiz_offset.normalized() * max_horiz
+		var sx: float = player.global_position.x + horiz_offset.x
+		var sz: float = player.global_position.z + horiz_offset.y
+		var sy: float = world.get_walkable_height(sx, sz) if world != null and world.has_method("get_walkable_height") else ground_here
+		var strike_pos := Vector3(sx, sy + 0.15, sz)
+		GuVfx3DScript.spawn(actors_root, origin + strike_dir * 1.1, fx_action, strike_dir, empowered)
+		GuVfx3DScript.spawn(actors_root, strike_pos, "kick" if fx_action == "kick" else "punch", Vector3(face_xz.x, 0.0, face_xz.y), empowered)
+		var air_h: float = player.get_air_height()
+		for enemy in active_enemies:
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
+				continue
+			var diff: Vector3 = enemy.global_position - player.global_position
+			var xz_dist: float = Vector2(diff.x, diff.z).length()
+			var dir_xz := Vector2(diff.x, diff.z).normalized()
+			var in_impact: bool = enemy.global_position.distance_to(strike_pos) <= 2.6
+			var in_cone: bool = xz_dist < reach + 2.8 and diff.y <= 1.5 and diff.y >= -(air_h + 2.2) and (xz_dist < 1.2 or dir_xz.dot(face_xz) > 0.15)
+			if in_impact or in_cone:
+				enemy.take_hit(power)
+				landed = true
+	else:
+		var dir: Vector3 = player.facing
+		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.95, 0.0) + dir * 1.1, fx_action, dir, empowered)
+		for enemy in active_enemies:
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
+				continue
+			var diff: Vector3 = enemy.global_position - player.global_position
+			var xz_dist: float = Vector2(diff.x, diff.z).length()
+			var dir_xz := Vector2(diff.x, diff.z).normalized()
+			var face_xz := Vector2(dir.x, dir.z).normalized()
+			if xz_dist < reach and absf(diff.y) < 3.0 and (xz_dist < 0.9 or dir_xz.dot(face_xz) > 0.25):
+				enemy.take_hit(power)
+				landed = true
 	if landed:
 		_shake_intensity = 0.32 if fx_action == "kick" else 0.18
 		_shake_timer = SHAKE_DURATION
@@ -540,7 +655,7 @@ func perform_action(action_id: String) -> void:
 
 func _interact() -> void:
 	for pickup in active_pickups:
-		if is_instance_valid(pickup) and player.global_position.distance_to(pickup.global_position) < 3.8:
+		if is_instance_valid(pickup) and pickup is Node3D and not pickup.is_queued_for_deletion() and player.global_position.distance_to(pickup.global_position) < 3.8:
 			save_data.inventory.add(pickup.item_id, pickup.amount)
 			save_data.collected["open_world_3d/" + pickup.pickup_id] = true
 			save_data.pending_loot.erase(pickup.pickup_id)
@@ -553,7 +668,7 @@ func _interact() -> void:
 	var closest = null
 	var nearest: float = 4.4
 	for npc in active_npcs:
-		if not is_instance_valid(npc):
+		if not is_instance_valid(npc) or not (npc is Node3D) or npc.is_queued_for_deletion():
 			continue
 		var dist: float = player.global_position.distance_to(npc.global_position)
 		if dist < nearest:
@@ -777,10 +892,12 @@ func use_gu(slot: int) -> void:
 	var effect_key: String = str(spec.get("effect_key", ""))
 	if effect_key in ["sword_flight", "wing_flight"]:
 		if mobility.active() and mobility.gu_id() == gu_id:
-			var ended: Dictionary = mobility.end("manual", world, Vector2(player.global_position.x, player.global_position.z))
-			var lp: Variant = ended.get("landing", Vector2(player.global_position.x, player.global_position.z))
-			if lp is Vector2:
-				player.global_position = Vector3(lp.x, world.get_walkable_height(lp.x, lp.y), lp.y)
+			var p2 := Vector2(player.global_position.x, player.global_position.z)
+			var ended: Dictionary = mobility.end("manual", world, p2)
+			var lp: Variant = ended.get("landing", p2)
+			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
+			var relocated: bool = p2.distance_to(land_v2) > 1.2
+			player.on_mobility_landed(land_v2, relocated)
 			_notice("Đã thu hồi %s" % str(spec.get("name", gu_id)))
 			return
 		if mobility.active():
@@ -804,9 +921,11 @@ func use_gu(slot: int) -> void:
 		"mark_and_detect":
 			scout_tracker.begin(self, gu_system.scout_timer)
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.25, 0.0), "scout_pulse")
+			player.action("cast")
 			_notice("Trinh Sát Cổ: soi động tĩnh xung quanh %.0fs" % gu_system.scout_timer)
 		"speed_buff":
 			GuVfx3DScript.spawn(actors_root, fx_pos, "speed_burst", player.facing)
+			player.action("cast")
 			_notice("Ảnh Bộ Cổ kích hoạt")
 		"sword_flight", "wing_flight":
 			if mobility.launch(str(result.get("effect", "")), spec, world, Vector2(player.global_position.x, player.global_position.z)):
@@ -815,15 +934,19 @@ func use_gu(slot: int) -> void:
 				_notice("Kích hoạt %s — bấm lại ô %d để hạ cánh" % [str(result.get("name", "")), slot])
 		"defense_buff":
 			GuVfx3DScript.spawn(actors_root, fx_pos, "jade_activate")
+			player.action("cast")
 			_notice("Ngọc Bì Cổ bảo hộ: 35 khiên / 10 giây (bấm lại để tắt)")
 		"defense_off":
 			GuVfx3DScript.spawn(actors_root, fx_pos, "jade_shatter")
+			player.action("cast")
 			_notice("Đã thu hồi Ngọc Bì Cổ — bắt đầu hồi 12 giây")
 		"strength_buff":
 			GuVfx3DScript.spawn(actors_root, fx_pos, "strength_burst")
+			player.action("cast")
 			_notice("Cường Lực Cổ: tăng sức đánh 16s")
 		"heal":
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
+			player.action("cast")
 			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.1, 0.0), "+22 HP", Color(0.45, 0.96, 0.62))
 			_notice("Thảo Mộc Cổ hồi 22 sinh lực")
 
@@ -844,11 +967,55 @@ func start_mobility_qa() -> void:
 	_snap_camera_to_player()
 	_notice("QA 3D · 1-9 đủ Cổ trùng · Bay qua khe suối & cầu ở Ngoại Trại!")
 
+func get_skill_aim_vector() -> Vector3:
+	if not is_instance_valid(player):
+		return Vector3.FORWARD
+	if player.mouse_aim_enabled:
+		var vp: Viewport = get_viewport()
+		var cur_m: Vector2 = vp.get_mouse_position() if vp != null else Vector2.ZERO
+		if not player.has_aim_target or (_last_aim_mouse_pos.x >= 0.0 and cur_m.distance_squared_to(_last_aim_mouse_pos) > 1.0):
+			_update_mouse_aim_3d()
+	var air_h: float = player.get_air_height()
+	if air_h <= 0.8 and player.aim_dir_3d.y > -0.18:
+		var base_dir: Vector3 = player.aim_facing if (player.mouse_aim_enabled and (hud == null or not hud.touch_mode)) else player.facing
+		var flat := Vector3(base_dir.x, 0.0, base_dir.z)
+		return flat.normalized() if flat.length_squared() > 0.0001 else Vector3(0.0, 0.0, 1.0)
+	if air_h > 0.8:
+		if player.mouse_aim_enabled and player.has_aim_target and player.aim_dir_3d.y < -0.12:
+			return player.aim_dir_3d.normalized()
+		var origin: Vector3 = player.global_position + Vector3(0.0, 0.95, 0.0)
+		var face_xz := Vector2(player.facing.x, player.facing.z)
+		face_xz = face_xz.normalized() if face_xz.length_squared() > 0.0001 else Vector2(0.0, 1.0)
+		var best_enemy: Node3D = null
+		var best_dist: float = 14.0
+		for enemy in active_enemies:
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
+				continue
+			var enemy_node: Node3D = enemy
+			var diff_xz := Vector2(enemy_node.global_position.x - player.global_position.x, enemy_node.global_position.z - player.global_position.z)
+			var xz_d: float = diff_xz.length()
+			if xz_d > 14.0:
+				continue
+			if xz_d > 0.6 and diff_xz.normalized().dot(face_xz) <= 0.15:
+				continue
+			if xz_d < best_dist:
+				best_dist = xz_d
+				best_enemy = enemy_node
+		if best_enemy != null:
+			var target_pt: Vector3 = best_enemy.global_position + Vector3(0.0, 0.75, 0.0)
+			var to_target: Vector3 = target_pt - origin
+			if to_target.length_squared() > 0.0001:
+				return to_target.normalized()
+		var fwd_pos: Vector3 = player.global_position + Vector3(face_xz.x, 0.0, face_xz.y) * 6.0
+		var ground_y: float = world.get_walkable_height(fwd_pos.x, fwd_pos.z) if world != null and world.has_method("get_walkable_height") else 0.0
+		var ground_target := Vector3(fwd_pos.x, ground_y + 0.5, fwd_pos.z)
+		var to_ground: Vector3 = ground_target - origin
+		if to_ground.length_squared() > 0.0001:
+			return to_ground.normalized()
+	return player.aim_dir_3d.normalized() if player.aim_dir_3d.length_squared() > 0.0001 else Vector3(0.0, 0.0, 1.0)
+
 func get_skill_direction() -> Vector3:
-	if hud != null and hud.touch_mode:
-		return Vector3(player.facing.x, 0.0, player.facing.z).normalized()
-	_update_mouse_aim_3d()
-	return Vector3(player.aim_facing.x, 0.0, player.aim_facing.z).normalized()
+	return get_skill_aim_vector()
 
 func _fire_moon() -> void:
 	var flight: Vector3 = get_skill_direction()
@@ -909,8 +1076,10 @@ func apply_stun(seconds: float) -> void:
 	stun_timer = maxf(stun_timer, seconds)
 
 func get_active_boss():
+	if not is_instance_valid(player):
+		return null
 	for enemy in active_enemies:
-		if is_instance_valid(enemy) and enemy.is_boss() and enemy.state != "dead" and player.global_position.distance_to(enemy.global_position) < 32.0:
+		if is_instance_valid(enemy) and enemy is Node3D and not enemy.is_queued_for_deletion() and enemy.has_method("is_boss") and enemy.is_boss() and str(enemy.get("state")) != "dead" and player.global_position.distance_to(enemy.global_position) < 32.0:
 			return enemy
 	return null
 
@@ -1010,6 +1179,9 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 	if not entering_cavern and entry_key == "from_cavern":
 		target_pos = Vector3(0.0, world.get_walkable_height(0.0, -89.0), -89.0)
 	if player != null:
+		player._hover_altitude = 0.0
+		player._landing_descent = false
+		player.velocity.y = 0.0
 		player.global_position = target_pos
 	var zone_info: Dictionary = world.get_zone_at(target_pos)
 	_current_zone_id = str(zone_info.get("id", target_world_id))

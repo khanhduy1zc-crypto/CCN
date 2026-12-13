@@ -12,6 +12,8 @@ const WALK_SPEED: float = 5.4
 const RUN_SPEED: float = 8.4
 const GRAVITY: float = 24.0
 const BASE_HIPS_Y: float = 0.82
+const SWORD_HOVER_MIN: float = 3.9
+const WINGS_HOVER_MIN: float = 4.9
 
 var game
 var area
@@ -19,6 +21,9 @@ var world
 var facing: Vector3 = Vector3(0.0, 0.0, 1.0)
 var move_facing: Vector3 = Vector3(0.0, 0.0, 1.0)
 var aim_facing: Vector3 = Vector3(0.0, 0.0, 1.0)
+var aim_target: Vector3 = Vector3.ZERO
+var aim_dir_3d: Vector3 = Vector3(0.0, 0.0, 1.0)
+var has_aim_target: bool = false
 var aim_lock: float = 0.0
 var move_input: Vector2 = Vector2.ZERO
 var running: bool = false
@@ -52,6 +57,7 @@ var _shadow: MeshInstance3D
 
 var _horizontal_vel: Vector3 = Vector3.ZERO
 var _hover_altitude: float = 0.0
+var _landing_descent: bool = false
 var _lunge_vel: Vector3 = Vector3.ZERO
 var _lunge_timer: float = 0.0
 var _last_step_half: int = -1
@@ -144,6 +150,81 @@ func _travel_mode() -> String:
 		return str(game.mobility.mode)
 	return "ground"
 
+func get_air_height() -> float:
+	return maxf(0.0, global_position.y - _sample_terrain_height(global_position.x, global_position.z))
+
+func on_mobility_landed(landing_pos: Vector2, relocated: bool) -> void:
+	_hover_altitude = 0.0
+	if relocated:
+		var land_y: float = _sample_terrain_height(landing_pos.x, landing_pos.y)
+		global_position = Vector3(landing_pos.x, land_y, landing_pos.y)
+		velocity.y = 0.0
+		_landing_descent = false
+		_spawn_footstep_dust(1.25)
+	else:
+		velocity.y = minf(velocity.y, -13.0)
+		_landing_descent = true
+
+func _is_clear_terrain_point(wx: float, wz: float) -> bool:
+	if world != null and world.has_method("is_walkable_world"):
+		if not bool(world.is_walkable_world(Vector2(wx, wz), "ground")):
+			return false
+	if _is_ground_blocked(wx, wz):
+		return false
+	var w3d: World3D = get_world_3d()
+	if w3d != null:
+		var space: PhysicsDirectSpaceState3D = w3d.direct_space_state
+		if space != null:
+			var terrain_y: float = _sample_terrain_height(wx, wz)
+			var q := PhysicsRayQueryParameters3D.create(
+				Vector3(wx, terrain_y + 8.0, wz),
+				Vector3(wx, terrain_y + 0.35, wz),
+				1
+			)
+			q.exclude = [get_rid()]
+			var hit: Dictionary = space.intersect_ray(q)
+			if not hit.is_empty():
+				var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
+				if hit_pos.y > terrain_y + 0.35:
+					return false
+	return true
+
+func _relocate_from_obstacle_top() -> void:
+	var target_xz := Vector2(global_position.x, global_position.z)
+	var found: bool = false
+	if game != null and game.get("mobility") != null:
+		var sg: Vector2 = game.mobility.safe_ground
+		if _is_clear_terrain_point(sg.x, sg.y):
+			target_xz = sg
+			found = true
+	if not found:
+		for r in [2.2, 4.0, 6.2]:
+			for i in range(8):
+				var ang: float = float(i) * (TAU / 8.0)
+				var cx: float = global_position.x + cos(ang) * r
+				var cz: float = global_position.z + sin(ang) * r
+				if _is_clear_terrain_point(cx, cz):
+					target_xz = Vector2(cx, cz)
+					found = true
+					break
+			if found:
+				break
+	if not found and world != null and world.has_method("spawn_point"):
+		var sp: Variant = world.spawn_point()
+		if sp is Vector3:
+			target_xz = Vector2(sp.x, sp.z)
+			found = true
+		elif sp is Vector2:
+			target_xz = sp
+			found = true
+	if not found and game != null and game.get("mobility") != null:
+		target_xz = game.mobility.safe_ground
+	_hover_altitude = 0.0
+	_landing_descent = false
+	velocity.y = 0.0
+	var land_y: float = _sample_terrain_height(target_xz.x, target_xz.y)
+	global_position = Vector3(target_xz.x, land_y, target_xz.y)
+
 func _is_input_locked() -> bool:
 	if game == null:
 		return false
@@ -216,10 +297,11 @@ func _physics_process(delta: float) -> void:
 
 	var ground_y: float = _sample_terrain_height(global_position.x, global_position.z)
 	if mode != "ground":
-		var raw_alt: float = float(game.mobility.altitude) if (game != null and game.get("mobility") != null) else 1.8
-		var target_alt: float = raw_alt * 0.055 if raw_alt > 6.0 else raw_alt
-		target_alt = maxf(target_alt, 1.35 if mode == "sword" else 1.65)
-		_hover_altitude = move_toward(_hover_altitude, target_alt, 6.5 * delta)
+		_landing_descent = false
+		var raw_alt: float = float(game.mobility.altitude) if (game != null and game.get("mobility") != null) else (48.0 if mode == "sword" else 58.0)
+		var target_alt: float = raw_alt * 0.088 if raw_alt > 8.0 else raw_alt
+		target_alt = maxf(target_alt, SWORD_HOVER_MIN if mode == "sword" else WINGS_HOVER_MIN)
+		_hover_altitude = move_toward(_hover_altitude, target_alt, 12.5 * delta)
 		velocity.y = ((ground_y + _hover_altitude) - global_position.y) * 10.0
 	else:
 		_hover_altitude = move_toward(_hover_altitude, 0.0, 12.0 * delta)
@@ -236,6 +318,12 @@ func _physics_process(delta: float) -> void:
 		if global_position.y <= post_ground_y + 0.08 or (velocity.y <= 0.0 and global_position.y - post_ground_y < 0.35):
 			global_position.y = post_ground_y
 			velocity.y = maxf(0.0, velocity.y)
+			if _landing_descent:
+				_landing_descent = false
+				_spawn_footstep_dust(1.25)
+		elif (is_on_floor() or absf(velocity.y) < 0.1) and get_air_height() > 0.35:
+			_relocate_from_obstacle_top()
+			post_ground_y = _sample_terrain_height(global_position.x, global_position.z)
 	else:
 		if global_position.y < post_ground_y + 0.45:
 			global_position.y = post_ground_y + 0.45
@@ -247,6 +335,7 @@ func _physics_process(delta: float) -> void:
 	var target_yaw: float = atan2(facing.x, facing.z)
 	visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, minf(1.0, delta * 18.0))
 
+	var air_height: float = get_air_height()
 	var anim_state: String = "walk" if actually_moved else "idle"
 	if anim_state == "walk" and running:
 		anim_state = "run"
@@ -255,19 +344,26 @@ func _physics_process(delta: float) -> void:
 			anim_state = "ride_move" if actually_moved else "ride_idle"
 		"wings":
 			anim_state = "fly_move" if actually_moved else "fly_idle"
+		_:
+			if air_height > 0.25:
+				anim_state = "air_fall"
 
-	if action_timer > 0.0 and mode == "ground":
-		anim_state = active_action
-	elif hurt_timer > 0.0:
+	if hurt_timer > 0.0 and action_timer <= 0.0:
 		anim_state = "hit"
+	elif action_timer > 0.0:
+		if mode == "sword":
+			anim_state = "sword_" + active_action
+		elif mode == "wings":
+			anim_state = "wing_" + active_action
+		else:
+			anim_state = active_action
 
 	_wing_mount.visible = (mode == "wings")
 	_sword_mount.visible = (mode == "sword")
 
-	var air_height: float = maxf(0.0, global_position.y - post_ground_y)
 	if _shadow != null:
 		_shadow.position.y = -air_height + 0.03
-		var alt_ratio: float = clampf(air_height / 3.5, 0.0, 0.45)
+		var alt_ratio: float = clampf(air_height / 9.5, 0.0, 0.50)
 		_shadow.scale = Vector3(0.44 * (1.0 - alt_ratio), 1.0, 0.44 * (1.0 - alt_ratio))
 
 	var ref_speed: float = RUN_SPEED if running else WALK_SPEED
@@ -307,6 +403,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	var wing_r_rot := Vector3.ZERO
 	var sword_y: float = 0.06
 	var sword_rot := Vector3.ZERO
+	var down_pitch: float = clampf(-aim_dir_3d.y * 0.45, 0.0, 0.42) if mode in ["sword", "wings"] else 0.0
 
 	if state in ["walk", "run"]:
 		var is_run: bool = (state == "run")
@@ -396,6 +493,195 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		head_rot = Vector3(-0.20, 0.0, 0.0)
 		arm_l_rot = Vector3(0.32, 0.0, 0.42)
 		arm_r_rot = Vector3(0.32, 0.0, -0.42)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "air_fall":
+		anim_time += delta * 6.0
+		var fall_sway: float = sin(anim_time) * 0.05
+		hips_y = BASE_HIPS_Y - 0.05
+		torso_rot = Vector3(0.24, 0.0, fall_sway * 0.5)
+		head_rot = Vector3(-0.12, 0.0, 0.0)
+		leg_l_rot = Vector3(-0.48, 0.0, 0.12)
+		shin_l_rot = Vector3(0.92, 0.0, 0.0)
+		leg_r_rot = Vector3(-0.28, 0.0, -0.12)
+		shin_r_rot = Vector3(0.76, 0.0, 0.0)
+		arm_l_rot = Vector3(-0.55, 0.0, 0.42 + fall_sway)
+		arm_r_rot = Vector3(-0.55, 0.0, -0.42 - fall_sway)
+		forearm_l_rot = Vector3(-0.72, 0.0, 0.0)
+		forearm_r_rot = Vector3(-0.72, 0.0, 0.0)
+		hair_rot.x = 0.52 + absf(fall_sway)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "sword_punch":
+		anim_time += delta * 14.0
+		var sp1: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var ssnap1: float = sin(clampf(sp1 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var swave1: float = sin(anim_time * 0.35)
+		hips_y = BASE_HIPS_Y + 0.03 + swave1 * 0.018
+		hips_rot = Vector3(0.0, 0.24 - 0.28 * ssnap1, 0.0)
+		torso_rot = Vector3(0.28 + down_pitch, -0.64 * ssnap1, 0.0)
+		head_rot = Vector3(-0.10 + down_pitch * 0.35, 0.24 * ssnap1, 0.0)
+		arm_l_rot = Vector3(-0.24 - 1.50 * ssnap1 + down_pitch * 0.50, -0.18, 0.14)
+		forearm_l_rot = Vector3(-0.12, 0.0, 0.0)
+		arm_r_rot = Vector3(0.42, 0.18, -0.22)
+		forearm_r_rot = Vector3(-1.35, 0.0, 0.0)
+		leg_l_rot = Vector3(-0.18, 0.0, 0.12)
+		shin_l_rot = Vector3(0.28, 0.0, 0.0)
+		leg_r_rot = Vector3(0.20, 0.0, -0.12)
+		shin_r_rot = Vector3(0.26, 0.0, 0.0)
+		hair_rot.x = 0.45 + swave1 * 0.06
+		sword_y = 0.06 + swave1 * 0.02
+		sword_rot = Vector3(-0.04 - down_pitch * 0.15, 0.0, 0.06 * ssnap1)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "sword_punch_2":
+		anim_time += delta * 14.0
+		var sp2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var ssnap2: float = sin(clampf(sp2 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var swave2: float = sin(anim_time * 0.35)
+		hips_y = BASE_HIPS_Y + 0.03 + swave2 * 0.018
+		hips_rot = Vector3(0.0, 0.24 + 0.28 * ssnap2, 0.0)
+		torso_rot = Vector3(0.30 + down_pitch, 0.68 * ssnap2, 0.0)
+		head_rot = Vector3(-0.10 + down_pitch * 0.35, -0.24 * ssnap2, 0.0)
+		arm_r_rot = Vector3(-0.24 - 1.55 * ssnap2 + down_pitch * 0.50, 0.18, -0.14)
+		forearm_r_rot = Vector3(-0.10, 0.0, 0.0)
+		arm_l_rot = Vector3(0.40, -0.18, 0.22)
+		forearm_l_rot = Vector3(-1.30, 0.0, 0.0)
+		leg_l_rot = Vector3(-0.16, 0.0, 0.12)
+		shin_l_rot = Vector3(0.26, 0.0, 0.0)
+		leg_r_rot = Vector3(0.22, 0.0, -0.12)
+		shin_r_rot = Vector3(0.28, 0.0, 0.0)
+		hair_rot.x = 0.45 + swave2 * 0.06
+		sword_y = 0.06 + swave2 * 0.02
+		sword_rot = Vector3(-0.04 - down_pitch * 0.15, 0.0, -0.06 * ssnap2)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "sword_kick":
+		anim_time += delta * 14.0
+		var spk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var sarc: float = sin(clampf(spk * 1.15, 0.0, 1.0) * PI)
+		hips_y = BASE_HIPS_Y + 0.08 * sarc + 0.04
+		hips_rot = Vector3(-0.08 * sarc, 0.46 * sarc + 0.18, -0.16 * sarc)
+		torso_rot = Vector3((-0.14 + down_pitch * 0.8) * sarc + 0.12, 0.54 * sarc, 0.20 * sarc)
+		head_rot = Vector3(-0.06 + down_pitch * 0.30, -0.18 * sarc, 0.0)
+		leg_r_rot = Vector3(-1.55 * sarc + down_pitch * 0.35 * sarc, 0.0, -0.44 * sarc)
+		shin_r_rot = Vector3(0.22 * sarc, 0.0, 0.0)
+		leg_l_rot = Vector3(0.18 * sarc, 0.0, 0.12)
+		shin_l_rot = Vector3(0.30 * sarc, 0.0, 0.0)
+		arm_l_rot = Vector3(-0.55 * sarc, 0.0, 0.68 * sarc + 0.16)
+		forearm_l_rot = Vector3(-0.75, 0.0, 0.0)
+		arm_r_rot = Vector3(0.45 * sarc, 0.0, -0.68 * sarc - 0.16)
+		forearm_r_rot = Vector3(-0.65, 0.0, 0.0)
+		hair_rot.x = 0.44 + 0.16 * sarc
+		sword_y = 0.05
+		sword_rot = Vector3(-0.05, 0.0, -0.06 * sarc)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "sword_cast":
+		anim_time += delta * 10.0
+		var spc: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var sswell: float = sin(clampf(spc, 0.0, 1.0) * PI)
+		var scwave: float = sin(anim_time * 0.6)
+		hips_y = BASE_HIPS_Y + 0.05 + 0.03 * sswell
+		hips_rot = Vector3(0.0, 0.18, 0.0)
+		torso_rot = Vector3(0.22 * sswell + 0.10 + down_pitch, -0.12, 0.0)
+		head_rot = Vector3(down_pitch * 0.35 - 0.06, 0.0, 0.0)
+		arm_l_rot = Vector3(-1.48 * sswell - 0.25 + down_pitch * 0.55, 0.22, 0.42 * sswell + 0.12)
+		arm_r_rot = Vector3(-1.48 * sswell - 0.25 + down_pitch * 0.55, -0.22, -0.42 * sswell - 0.12)
+		forearm_l_rot = Vector3(-0.22, 0.0, 0.0)
+		forearm_r_rot = Vector3(-0.22, 0.0, 0.0)
+		leg_l_rot = Vector3(-0.14, 0.0, 0.10)
+		shin_l_rot = Vector3(0.24, 0.0, 0.0)
+		leg_r_rot = Vector3(0.16, 0.0, -0.10)
+		shin_r_rot = Vector3(0.22, 0.0, 0.0)
+		hair_rot.x = 0.42 + 0.28 * sswell
+		sword_y = 0.06 + scwave * 0.025
+		sword_rot = Vector3(-0.04 - down_pitch * 0.12, 0.0, sin(anim_time * 0.4) * 0.03)
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "wing_punch":
+		anim_time += delta * 14.0
+		var wp1: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var wsnap1: float = sin(clampf(wp1 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var wflare1: float = sin(clampf(wp1, 0.0, 1.0) * PI)
+		hips_y = BASE_HIPS_Y + 0.04 * wflare1
+		hips_rot = Vector3(0.0, -0.24 * wsnap1, 0.0)
+		torso_rot = Vector3(0.34 + down_pitch, -0.58 * wsnap1, 0.0)
+		head_rot = Vector3(-0.14 + down_pitch * 0.35, 0.22 * wsnap1, 0.0)
+		arm_l_rot = Vector3(-0.26 - 1.52 * wsnap1 + down_pitch * 0.55, -0.18, 0.16)
+		forearm_l_rot = Vector3(-0.10, 0.0, 0.0)
+		arm_r_rot = Vector3(-0.52, 0.20, -0.24)
+		forearm_r_rot = Vector3(-1.38, 0.0, 0.0)
+		leg_l_rot = Vector3(0.22, 0.0, 0.08)
+		shin_l_rot = Vector3(0.52, 0.0, 0.0)
+		leg_r_rot = Vector3(0.42, 0.0, -0.08)
+		shin_r_rot = Vector3(0.58, 0.0, 0.0)
+		wing_l_rot = Vector3(0.12, 0.58 * wflare1 - 0.12, 0.28 * wflare1)
+		wing_r_rot = Vector3(0.12, -(0.58 * wflare1 - 0.12), -0.28 * wflare1)
+		hair_rot.x = 0.48 + 0.18 * wflare1
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "wing_punch_2":
+		anim_time += delta * 14.0
+		var wp2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var wsnap2: float = sin(clampf(wp2 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var wflare2: float = sin(clampf(wp2, 0.0, 1.0) * PI)
+		hips_y = BASE_HIPS_Y + 0.04 * wflare2
+		hips_rot = Vector3(0.0, 0.24 * wsnap2, 0.0)
+		torso_rot = Vector3(0.34 + down_pitch, 0.62 * wsnap2, 0.0)
+		head_rot = Vector3(-0.14 + down_pitch * 0.35, -0.22 * wsnap2, 0.0)
+		arm_r_rot = Vector3(-0.26 - 1.56 * wsnap2 + down_pitch * 0.55, 0.18, -0.16)
+		forearm_r_rot = Vector3(-0.08, 0.0, 0.0)
+		arm_l_rot = Vector3(-0.48, -0.20, 0.24)
+		forearm_l_rot = Vector3(-1.35, 0.0, 0.0)
+		leg_l_rot = Vector3(0.24, 0.0, 0.08)
+		shin_l_rot = Vector3(0.54, 0.0, 0.0)
+		leg_r_rot = Vector3(0.40, 0.0, -0.08)
+		shin_r_rot = Vector3(0.56, 0.0, 0.0)
+		wing_l_rot = Vector3(0.12, 0.58 * wflare2 - 0.12, 0.28 * wflare2)
+		wing_r_rot = Vector3(0.12, -(0.58 * wflare2 - 0.12), -0.28 * wflare2)
+		hair_rot.x = 0.48 + 0.18 * wflare2
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "wing_kick":
+		anim_time += delta * 14.0
+		var wpk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var warc: float = sin(clampf(wpk * 1.15, 0.0, 1.0) * PI)
+		hips_y = BASE_HIPS_Y + 0.06 * warc
+		hips_rot = Vector3(-0.12 * warc, 0.40 * warc, -0.14 * warc)
+		torso_rot = Vector3(0.14 + down_pitch * 0.85 - 0.18 * warc, 0.48 * warc, 0.18 * warc)
+		head_rot = Vector3(-0.10 + down_pitch * 0.30, -0.16 * warc, 0.0)
+		leg_r_rot = Vector3(-1.58 * warc + down_pitch * 0.35 * warc, 0.0, -0.42 * warc)
+		shin_r_rot = Vector3(0.18 * warc, 0.0, 0.0)
+		leg_l_rot = Vector3(0.42 * warc + 0.20, 0.0, 0.10)
+		shin_l_rot = Vector3(0.75 * warc + 0.30, 0.0, 0.0)
+		arm_l_rot = Vector3(-0.62 * warc, 0.0, 0.62 * warc + 0.18)
+		forearm_l_rot = Vector3(-0.82, 0.0, 0.0)
+		arm_r_rot = Vector3(0.42 * warc, 0.0, -0.62 * warc - 0.18)
+		forearm_r_rot = Vector3(-0.68, 0.0, 0.0)
+		wing_l_rot = Vector3(0.10, 0.55 * warc + 0.24, 0.24 * warc)
+		wing_r_rot = Vector3(0.10, -(0.55 * warc + 0.24), -0.24 * warc)
+		hair_rot.x = 0.52 + 0.18 * warc
+		blend = fast_blend
+		_last_step_half = -1
+	elif state == "wing_cast":
+		anim_time += delta * 10.0
+		var wpc: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
+		var wswell: float = sin(clampf(wpc, 0.0, 1.0) * PI)
+		hips_y = BASE_HIPS_Y + 0.06 * wswell
+		torso_rot = Vector3(0.26 * wswell + 0.10 + down_pitch, 0.0, 0.0)
+		head_rot = Vector3(-0.08 + down_pitch * 0.35, 0.0, 0.0)
+		arm_l_rot = Vector3(-1.45 * wswell - 0.22 + down_pitch * 0.55, 0.20, 0.40 * wswell + 0.12)
+		arm_r_rot = Vector3(-1.45 * wswell - 0.22 + down_pitch * 0.55, -0.20, -0.40 * wswell - 0.12)
+		forearm_l_rot = Vector3(-0.28, 0.0, 0.0)
+		forearm_r_rot = Vector3(-0.28, 0.0, 0.0)
+		leg_l_rot = Vector3(0.24, 0.0, 0.08)
+		shin_l_rot = Vector3(0.48, 0.0, 0.0)
+		leg_r_rot = Vector3(0.32, 0.0, -0.08)
+		shin_r_rot = Vector3(0.52, 0.0, 0.0)
+		wing_l_rot = Vector3(0.14, 0.62 * wswell + 0.16, 0.30 * wswell + 0.08)
+		wing_r_rot = Vector3(0.14, -(0.62 * wswell + 0.16), -(0.30 * wswell + 0.08))
+		hair_rot.x = 0.45 + 0.32 * wswell
 		blend = fast_blend
 		_last_step_half = -1
 	elif mode == "wings":
@@ -504,12 +790,19 @@ func _spawn_footstep_dust(puff_scale: float = 0.9) -> void:
 	tw.chain().tween_callback(puff.queue_free)
 
 func update_mouse_aim(target_world: Vector3) -> void:
+	aim_target = target_world
+	has_aim_target = true
 	var delta_xz := Vector3(target_world.x - global_position.x, 0.0, target_world.z - global_position.z)
 	if delta_xz.length_squared() > 0.04:
 		aim_facing = delta_xz.normalized()
+	var aim_delta: Vector3 = target_world - (global_position + Vector3(0.0, 0.95, 0.0))
+	if aim_delta.length_squared() > 0.04:
+		aim_dir_3d = aim_delta.normalized()
 
 func face_aim(dir_3d: Vector3) -> void:
 	aim_facing = _normalize_xz(dir_3d, facing)
+	if dir_3d.length_squared() > 0.0001:
+		aim_dir_3d = dir_3d.normalized()
 	facing = aim_facing
 	aim_lock = 0.70
 

@@ -61,6 +61,8 @@ func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_
 	if flat.length_squared() > 0.0001:
 		flat = flat.normalized()
 		_root.rotation.y = atan2(-flat.x, -flat.z)
+	if kind in ["punch", "punch_2", "kick", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail"]:
+		_root.rotation.x = asin(clampf(direction.y, -0.95, 0.95))
 	_build_effect()
 	_update_visuals(0.0)
 

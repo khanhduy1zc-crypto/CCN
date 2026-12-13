@@ -3,7 +3,7 @@ class_name RigBuilder3D
 
 # Procedural articulated 3D rig builder for humanoids, bone wings, flying swords, wolves, and boars.
 
-static func _make_mat(color: Color, roughness: float = 0.68, metallic: float = 0.05, emission: Color = Color.BLACK, emission_energy: float = 0.0, alpha: float = 1.0, double_sided: bool = false) -> StandardMaterial3D:
+static func _make_mat(color: Color, roughness: float = 0.64, metallic: float = 0.05, emission: Color = Color.BLACK, emission_energy: float = 0.0, alpha: float = 1.0, double_sided: bool = false) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(color.r, color.g, color.b, alpha)
 	mat.roughness = roughness
@@ -12,6 +12,10 @@ static func _make_mat(color: Color, roughness: float = 0.68, metallic: float = 0
 		mat.emission_enabled = true
 		mat.emission = emission
 		mat.emission_energy_multiplier = emission_energy
+	elif alpha >= 0.999:
+		mat.rim_enabled = true
+		mat.rim = 0.28
+		mat.rim_tint = 0.35
 	if alpha < 0.999:
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if double_sided:
@@ -82,23 +86,25 @@ static func _build_shadow_disc(radius_x: float, radius_z: float, alpha: float = 
 	return disc
 
 static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
-	var robe_col: Color = palette.get("robe", Color(0.11, 0.17, 0.19))
-	var trim_col: Color = palette.get("robe_trim", Color(0.24, 0.50, 0.43))
-	var sash_col: Color = palette.get("sash", Color(0.56, 0.18, 0.16))
-	var trouser_col: Color = palette.get("trousers", Color(0.08, 0.09, 0.11))
-	var boot_col: Color = palette.get("boots", Color(0.06, 0.06, 0.07))
-	var skin_col: Color = palette.get("skin", Color(0.90, 0.78, 0.68))
-	var hair_col: Color = palette.get("hair", Color(0.08, 0.08, 0.10))
-	var pin_col: Color = palette.get("hair_pin", Color(0.42, 0.84, 0.72))
+	var robe_col: Color = palette.get("robe", Color(0.14, 0.23, 0.26))
+	if robe_col.get_luminance() < 0.14:
+		robe_col = robe_col.lightened(0.08)
+	var trim_col: Color = palette.get("robe_trim", Color(0.28, 0.62, 0.52))
+	var sash_col: Color = palette.get("sash", Color(0.68, 0.20, 0.17))
+	var trouser_col: Color = palette.get("trousers", Color(0.11, 0.13, 0.16))
+	var boot_col: Color = palette.get("boots", Color(0.09, 0.09, 0.11))
+	var skin_col: Color = palette.get("skin", Color(0.92, 0.80, 0.70))
+	var hair_col: Color = palette.get("hair", Color(0.09, 0.09, 0.12))
+	var pin_col: Color = palette.get("hair_pin", Color(0.42, 0.88, 0.76))
 	var eye_col: Color = palette.get("eye", Color(0.10, 0.14, 0.20))
-	var under_col: Color = palette.get("under_tunic", Color(0.88, 0.92, 0.89))
+	var under_col: Color = palette.get("under_tunic", Color(0.92, 0.95, 0.91))
 	var prop_role: String = str(palette.get("prop_role", "hero")).to_lower()
 
-	var robe_mat := _make_mat(robe_col, 0.72, 0.04)
-	var robe_dark_mat := _make_mat(robe_col.darkened(0.24), 0.76, 0.03)
-	var under_mat := _make_mat(under_col, 0.62, 0.02)
-	var trim_mat := _make_mat(trim_col, 0.54, 0.14)
-	var sash_mat := _make_mat(sash_col, 0.58, 0.08)
+	var robe_mat := _make_mat(robe_col, 0.62, 0.04)
+	var robe_dark_mat := _make_mat(robe_col.darkened(0.18), 0.68, 0.03)
+	var under_mat := _make_mat(under_col, 0.56, 0.02)
+	var trim_mat := _make_mat(trim_col, 0.46, 0.16)
+	var sash_mat := _make_mat(sash_col, 0.50, 0.10)
 	var gold_mat := _make_mat(Color(0.82, 0.68, 0.30), 0.28, 0.74)
 	var jade_mat := _make_mat(Color(0.26, 0.78, 0.64), 0.24, 0.16, Color(0.16, 0.62, 0.50), 0.22)
 	var trouser_mat := _make_mat(trouser_col, 0.78, 0.02)
@@ -569,23 +575,23 @@ static func _build_flying_sword() -> Node3D:
 	return sword
 
 static func build_wolf_rig(variant: String = "wolf", scale_val: float = 1.0) -> Dictionary:
-	var coat_col: Color = Color(0.36, 0.38, 0.42)
-	var ruff_col: Color = Color(0.56, 0.58, 0.62)
-	var eye_col: Color = Color(0.95, 0.68, 0.22)
-	var eye_emit: float = 0.85
+	var coat_col: Color = Color(0.42, 0.45, 0.50)
+	var ruff_col: Color = Color(0.66, 0.69, 0.74)
+	var eye_col: Color = Color(0.98, 0.72, 0.24)
+	var eye_emit: float = 0.95
 	if variant == "wolf_crazy":
-		coat_col = Color(0.28, 0.18, 0.22)
-		ruff_col = Color(0.48, 0.22, 0.24)
-		eye_col = Color(1.0, 0.22, 0.16)
-		eye_emit = 1.55
+		coat_col = Color(0.38, 0.22, 0.26)
+		ruff_col = Color(0.60, 0.28, 0.28)
+		eye_col = Color(1.0, 0.26, 0.18)
+		eye_emit = 1.65
 	elif variant == "wolf_king":
-		coat_col = Color(0.20, 0.18, 0.30)
-		ruff_col = Color(0.72, 0.68, 0.86)
-		eye_col = Color(0.96, 0.28, 0.60)
-		eye_emit = 1.95
+		coat_col = Color(0.27, 0.24, 0.40)
+		ruff_col = Color(0.82, 0.78, 0.94)
+		eye_col = Color(1.0, 0.34, 0.66)
+		eye_emit = 2.05
 
-	var coat_mat := _make_mat(coat_col, 0.78, 0.04)
-	var ruff_mat := _make_mat(ruff_col, 0.70, 0.06)
+	var coat_mat := _make_mat(coat_col, 0.68, 0.05)
+	var ruff_mat := _make_mat(ruff_col, 0.60, 0.08)
 	var dark_mat := _make_mat(Color(0.09, 0.09, 0.11), 0.56, 0.10)
 	var inner_ear_mat := _make_mat(Color(0.46, 0.26, 0.28), 0.72, 0.02)
 	var fang_mat := _make_mat(Color(0.96, 0.94, 0.88), 0.26, 0.10)
@@ -700,13 +706,13 @@ static func build_wolf_rig(variant: String = "wolf", scale_val: float = 1.0) -> 
 	}
 
 static func build_boar_rig(is_boss: bool = false, scale_val: float = 1.0) -> Dictionary:
-	var hide_col: Color = Color(0.26, 0.19, 0.17) if is_boss else Color(0.37, 0.25, 0.18)
-	var ridge_col: Color = Color(0.20, 0.18, 0.22) if is_boss else Color(0.22, 0.15, 0.12)
-	var tusk_col: Color = Color(0.95, 0.90, 0.76)
-	var eye_col: Color = Color(1.0, 0.30, 0.10) if is_boss else Color(0.95, 0.65, 0.20)
+	var hide_col: Color = Color(0.34, 0.25, 0.22) if is_boss else Color(0.45, 0.31, 0.22)
+	var ridge_col: Color = Color(0.26, 0.23, 0.29) if is_boss else Color(0.28, 0.19, 0.15)
+	var tusk_col: Color = Color(0.98, 0.93, 0.80)
+	var eye_col: Color = Color(1.0, 0.34, 0.12) if is_boss else Color(0.98, 0.68, 0.22)
 
-	var hide_mat := _make_mat(hide_col, 0.78, 0.10 if is_boss else 0.04)
-	var ridge_mat := _make_mat(ridge_col, 0.56, 0.28 if is_boss else 0.08)
+	var hide_mat := _make_mat(hide_col, 0.68, 0.10 if is_boss else 0.04)
+	var ridge_mat := _make_mat(ridge_col, 0.50, 0.28 if is_boss else 0.08)
 	var armor_mat := _make_mat(Color(0.28, 0.30, 0.34), 0.36, 0.80)
 	var bronze_mat := _make_mat(Color(0.74, 0.56, 0.26), 0.30, 0.82)
 	var snout_mat := _make_mat(Color(0.58, 0.36, 0.34), 0.68, 0.02)

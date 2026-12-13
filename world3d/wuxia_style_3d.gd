@@ -1,0 +1,433 @@
+extends RefCounted
+class_name WuxiaStyle3D
+
+# GL Compatibility (OpenGL 3.3) safe stylized wuxia shader & material library
+# inspired by Hero's Adventure (Dai Hiep Lap Chi Truyen).
+
+static var _shader_cache: Dictionary = {}
+
+static func _get_cached_shader(key: String, code_lines: PackedStringArray) -> Shader:
+	if _shader_cache.has(key):
+		return _shader_cache[key] as Shader
+	var shader := Shader.new()
+	shader.code = "\n".join(code_lines)
+	_shader_cache[key] = shader
+	return shader
+
+static func _append_cel_light_lines(lines: PackedStringArray, key_gain: float, point_scale: float, rim_boost: float) -> void:
+	lines.append("void light() {")
+	lines.append("\tfloat ndl = dot(NORMAL, LIGHT);")
+	lines.append("\tfloat band_mid = smoothstep(-0.12, 0.10, ndl);")
+	lines.append("\tfloat band_hi = smoothstep(0.30, 0.55, ndl);")
+	lines.append("\tfloat cel = band_mid * 0.62 + band_hi * 0.38;")
+	lines.append("\tvec3 cel_tint = mix(vec3(0.68, 0.78, 0.88), vec3(1.06, 0.98, 0.86), cel);")
+	lines.append("\tfloat gain = LIGHT_IS_DIRECTIONAL ? %.3f : %.3f;" % [key_gain, key_gain * point_scale])
+	lines.append("\tvec3 contrib = LIGHT_COLOR * ATTENUATION * cel * cel_tint * gain;")
+	lines.append("\tvec3 sum_l = DIFFUSE_LIGHT + contrib;")
+	lines.append("\tDIFFUSE_LIGHT = sum_l / (vec3(1.0) + max(sum_l - vec3(0.46), vec3(0.0)) * 1.45);")
+	if rim_boost > 0.001:
+		lines.append("\tvec3 half_v = normalize(LIGHT + VIEW);")
+		lines.append("\tfloat spec_ndh = max(dot(NORMAL, half_v), 0.0);")
+		lines.append("\tfloat spec_step = smoothstep(0.72, 0.84, spec_ndh) * step(0.15, cel);")
+		lines.append("\tSPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_step * %.3f;" % rim_boost)
+	lines.append("}")
+
+static func make_open_world_terrain_material() -> ShaderMaterial:
+	var key := "open_world_terrain"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back;",
+		"",
+		"varying vec3 v_world_pos;",
+		"varying vec3 v_world_normal;",
+		"",
+		"float hash21(vec2 p) {",
+		"\tp = fract(p * vec2(123.34, 456.21));",
+		"\tp += dot(p, p + 45.32);",
+		"\treturn fract(p.x * p.y);",
+		"}",
+		"",
+		"float noise2(vec2 p) {",
+		"\tvec2 i = floor(p);",
+		"\tvec2 f = fract(p);",
+		"\tvec2 u = f * f * (3.0 - 2.0 * f);",
+		"\tfloat a = hash21(i);",
+		"\tfloat b = hash21(i + vec2(1.0, 0.0));",
+		"\tfloat c = hash21(i + vec2(0.0, 1.0));",
+		"\tfloat d = hash21(i + vec2(1.0, 1.0));",
+		"\treturn mix(mix(a, b, u.x), mix(c, d, u.x), u.y);",
+		"}",
+		"",
+		"void vertex() {",
+		"\tv_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;",
+		"\tv_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);",
+		"}",
+		"",
+		"void fragment() {",
+		"\tvec3 base_srgb = COLOR.rgb;",
+		"\tvec3 base = pow(max(base_srgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec2 wp = v_world_pos.xz;",
+		"\tfloat n_macro = noise2(wp * 0.14);",
+		"\tfloat n_brush = noise2(wp * 0.85 + vec2(n_macro * 1.4, -n_macro * 1.1));",
+		"\tfloat n_fine = noise2(wp * 2.6);",
+		"\tfloat slope_up = clamp(v_world_normal.y, 0.0, 1.0);",
+		"\tfloat rock_mask = 1.0 - smoothstep(0.60, 0.84, slope_up);",
+		"\tfloat green_dom = clamp((base_srgb.g - max(base_srgb.r, base_srgb.b) * 0.90) * 6.5, 0.0, 1.0);",
+		"\tfloat sat = max(max(base_srgb.r, base_srgb.g), base_srgb.b) - min(min(base_srgb.r, base_srgb.g), base_srgb.b);",
+		"\tfloat road_mask = (1.0 - smoothstep(0.05, 0.16, sat)) * smoothstep(0.34, 0.46, base_srgb.r) * (1.0 - rock_mask);",
+		"\t// Painterly grass brush strokes & sunlit meadow highlights",
+		"\tvec3 meadow_tint = mix(base * vec3(0.86, 0.94, 0.88), base * vec3(1.16, 1.14, 0.88), smoothstep(0.35, 0.72, n_brush));",
+		"\tmeadow_tint = mix(meadow_tint, meadow_tint * 1.10, smoothstep(0.55, 0.85, n_macro) * 0.45);",
+		"\tvec3 col = mix(base, meadow_tint, green_dom * 0.82);",
+		"\t// Painterly earth, pebble & dry-brush variation on clearings and banks",
+		"\tfloat dirt_mask = clamp((1.0 - green_dom) * (1.0 - road_mask) * (1.0 - rock_mask), 0.0, 1.0);",
+		"\tfloat pebble_n = hash21(floor(wp * 2.1 + vec2(n_macro * 2.0, -n_macro * 1.5)));",
+		"\tfloat pebble_dot = smoothstep(0.76, 0.94, pebble_n);",
+		"\tvec3 earth_tint = mix(base * vec3(0.80, 0.78, 0.74), base * vec3(1.18, 1.12, 0.96), smoothstep(0.28, 0.76, n_brush));",
+		"\tearth_tint *= mix(0.92, 1.08, n_fine);",
+		"\tearth_tint = mix(earth_tint, earth_tint * vec3(0.72, 0.70, 0.68), pebble_dot * 0.42);",
+		"\tcol = mix(col, earth_tint, dirt_mask * 0.88);",
+		"\t// Stylized flagstone / cobblestone joints on roads and village plaza",
+		"\tvec2 stone_uv = wp * 0.78;",
+		"\tvec2 cell_id = floor(stone_uv);",
+		"\tvec2 cell_f = fract(stone_uv);",
+		"\tfloat jitter = (hash21(cell_id) - 0.5) * 0.24;",
+		"\tvec2 st = abs(cell_f - 0.5 + vec2(jitter, -jitter * 0.6));",
+		"\tfloat seam = smoothstep(0.42, 0.49, max(st.x, st.y));",
+		"\tfloat stone_var = mix(0.92, 1.08, hash21(cell_id + 13.7));",
+		"\tvec3 flagstone = col * stone_var * mix(1.0, 0.72, seam * 0.85);",
+		"\tcol = mix(col, flagstone, road_mask * 0.85);",
+		"\t// Chiseled granite cliff strata on steep slopes",
+		"\tfloat strata = sin(v_world_pos.y * 2.4 + n_macro * 3.5) * 0.5 + 0.5;",
+		"\tfloat strata_band = smoothstep(0.35, 0.65, strata);",
+		"\tvec3 cliff_col = mix(col * 0.76, col * 1.14, strata_band) * mix(0.90, 1.08, n_fine);",
+		"\tcol = mix(col, cliff_col, rock_mask);",
+		"\t// Wet riverbank darkening near WATER_LEVEL (0.15)",
+		"\tfloat bank_ao = 1.0 - smoothstep(-0.20, 0.52, v_world_pos.y);",
+		"\tcol = mix(col, col * vec3(0.68, 0.78, 0.74), bank_ao * 0.55);",
+		"\t// Subtle ink contour darkening at grazing angles",
+		"\tfloat fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);",
+		"\tfloat ink_edge = smoothstep(0.72, 0.96, fres) * (0.18 + rock_mask * 0.22);",
+		"\tcol *= (1.0 - ink_edge);",
+		"\tALBEDO = col;",
+		"\tROUGHNESS = mix(0.88, 0.76, road_mask);",
+		"\tMETALLIC = 0.0;",
+		"\tSPECULAR = 0.0;",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.48, 0.40, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	return mat
+
+static func make_cavern_terrain_material() -> ShaderMaterial:
+	var key := "cavern_terrain"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back;",
+		"",
+		"varying vec3 v_world_pos;",
+		"varying vec3 v_world_normal;",
+		"",
+		"float hash21(vec2 p) {",
+		"\tp = fract(p * vec2(127.1, 311.7));",
+		"\tp += dot(p, p + 34.5);",
+		"\treturn fract(p.x * p.y);",
+		"}",
+		"",
+		"float noise2(vec2 p) {",
+		"\tvec2 i = floor(p);",
+		"\tvec2 f = fract(p);",
+		"\tvec2 u = f * f * (3.0 - 2.0 * f);",
+		"\treturn mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);",
+		"}",
+		"",
+		"void vertex() {",
+		"\tv_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;",
+		"\tv_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);",
+		"}",
+		"",
+		"void fragment() {",
+		"\tvec3 base = pow(max(COLOR.rgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec2 wp = v_world_pos.xz;",
+		"\tfloat n1 = noise2(wp * 0.35);",
+		"\tfloat n2 = noise2(wp * 1.45);",
+		"\tfloat rock_mask = 1.0 - smoothstep(0.56, 0.84, clamp(v_world_normal.y, 0.0, 1.0));",
+		"\t// Flagstone causeway seams",
+		"\tvec2 tile_f = fract(wp * 0.65);",
+		"\tvec2 tile_d = abs(tile_f - 0.5);",
+		"\tfloat tile_seam = smoothstep(0.43, 0.49, max(tile_d.x, tile_d.y));",
+		"\tfloat on_causeway = (1.0 - smoothstep(3.2, 5.2, abs(wp.x))) * step(-33.0, wp.y) * (1.0 - step(37.0, wp.y));",
+		"\tvec3 col = mix(base * 0.88, base * 1.15, n1);",
+		"\tcol = mix(col, col * mix(1.04, 0.70, tile_seam), on_causeway * 0.78);",
+		"\t// Basalt horizontal striations on cavern walls",
+		"\tfloat strata = smoothstep(0.32, 0.68, sin(v_world_pos.y * 2.8 + n1 * 4.0) * 0.5 + 0.5);",
+		"\tcol = mix(col, mix(col * 0.74, col * 1.22, strata) * mix(0.88, 1.12, n2), rock_mask);",
+		"\t// Sanctum jade mandala & concentric rune rings centered around (0, -20) and altar (0, -32)",
+		"\tfloat sanctum_w = smoothstep(13.5, 18.5, -v_world_pos.z);",
+		"\tfloat d_arena = length(wp - vec2(0.0, -20.0));",
+		"\tfloat d_altar = length(wp - vec2(0.0, -32.0));",
+		"\tfloat ring1 = 1.0 - smoothstep(0.08, 0.35, abs(d_arena - 14.0));",
+		"\tfloat ring2 = 1.0 - smoothstep(0.08, 0.30, abs(d_arena - 6.5));",
+		"\tfloat ring3 = 1.0 - smoothstep(0.08, 0.28, abs(d_altar - 4.4));",
+		"\tfloat ang = atan(wp.y + 20.0, wp.x);",
+		"\tfloat spokes = (1.0 - smoothstep(0.04, 0.14, abs(sin(ang * 4.0)))) * smoothstep(5.5, 7.0, d_arena) * (1.0 - smoothstep(13.8, 14.5, d_arena));",
+		"\tfloat rune_mask = clamp(ring1 + ring2 + ring3 + spokes * 0.7, 0.0, 1.0) * sanctum_w;",
+		"\tfloat pulse = 0.78 + 0.22 * sin(TIME * 2.1 - d_arena * 0.45);",
+		"\tvec3 jade_rune = vec3(0.24, 0.92, 0.72) * pulse;",
+		"\tcol = mix(col, jade_rune * 0.68, rune_mask * 0.65);",
+		"\t// Warm amber edge sheen near wine-spirit channels",
+		"\tfloat ch_dist = min(abs(wp.x + 15.0), abs(wp.x - 15.0));",
+		"\tfloat near_ch = (1.0 - smoothstep(2.6, 4.8, ch_dist)) * step(-14.0, wp.y) * (1.0 - step(30.5, wp.y));",
+		"\tfloat rim_fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);",
+		"\tcol *= (1.0 - smoothstep(0.70, 0.95, rim_fres) * 0.24);",
+		"\tALBEDO = col;",
+		"\tEMISSION = jade_rune * rune_mask * 0.55 + vec3(0.92, 0.52, 0.12) * near_ch * 0.16;",
+		"\tROUGHNESS = mix(0.86, 0.52, rune_mask);",
+		"\tMETALLIC = 0.0;",
+		"\tSPECULAR = 0.0;",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.46, 0.42, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	return mat
+
+static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone", rough: float = 0.78, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> ShaderMaterial:
+	var key := "wuxia_prop_v1"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back;",
+		"",
+		"uniform vec4 u_albedo : source_color = vec4(0.8, 0.8, 0.8, 1.0);",
+		"uniform vec4 u_emit : source_color = vec4(0.0, 0.0, 0.0, 1.0);",
+		"uniform float u_emit_energy = 0.0;",
+		"uniform float u_roughness = 0.78;",
+		"uniform int u_style = 0;",
+		"",
+		"varying vec3 v_world_pos;",
+		"varying vec3 v_world_normal;",
+		"",
+		"float hash21(vec2 p) {",
+		"\tp = fract(p * vec2(123.34, 456.21));",
+		"\tp += dot(p, p + 45.32);",
+		"\treturn fract(p.x * p.y);",
+		"}",
+		"",
+		"void vertex() {",
+		"\tv_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;",
+		"\tv_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);",
+		"}",
+		"",
+		"void fragment() {",
+		"\tvec3 col = u_albedo.rgb;",
+		"\tvec3 emit_out = u_emit.rgb * u_emit_energy;",
+		"\tfloat fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);",
+		"\tif (u_style == 1) {",
+		"\t\t// Ink-wash white plaster with subtle vertical dampness & brush mottling",
+		"\t\tfloat brush = sin(v_world_pos.x * 3.1 + v_world_pos.z * 2.7) * cos(v_world_pos.y * 4.2);",
+		"\t\tfloat base_damp = 1.0 - smoothstep(0.0, 1.2, UV.y);",
+		"\t\tcol *= mix(0.94, 1.05, brush * 0.5 + 0.5);",
+		"\t\tcol = mix(col, col * vec3(0.82, 0.84, 0.78), base_damp * 0.25);",
+		"\t} else if (u_style == 2) {",
+		"\t\t// Lacquered wood grain streaks",
+		"\t\tfloat grain = sin(UV.x * 38.0 + sin(UV.y * 9.0) * 1.4) * 0.5 + 0.5;",
+		"\t\tcol *= mix(0.86, 1.12, grain);",
+		"\t} else if (u_style == 3) {",
+		"\t\t// Glazed Chinese roof tiles (crisp curved ribs + stepped horizontal courses)",
+		"\t\tfloat rib_wave = sin(UV.x * 50.265) * 0.5 + 0.5;",
+		"\t\tfloat rib_crest = smoothstep(0.22, 0.78, rib_wave);",
+		"\t\tfloat course_pos = fract(UV.y * 8.0);",
+		"\t\tfloat course_lip = smoothstep(0.76, 0.94, course_pos);",
+		"\t\tfloat eave_grad = mix(0.86, 1.06, clamp(UV.y, 0.0, 1.0));",
+		"\t\tcol *= mix(0.58, 1.14, rib_crest) * mix(1.0, 0.52, course_lip) * eave_grad;",
+		"\t} else if (u_style == 4) {",
+		"\t\t// Woven golden thatch",
+		"\t\tfloat straw = sin(UV.x * 45.0 + UV.y * 14.0) * 0.5 + 0.5;",
+		"\t\tfloat layer = smoothstep(0.82, 0.95, fract(UV.y * 7.0));",
+		"\t\tcol *= mix(0.82, 1.16, straw) * mix(1.0, 0.74, layer);",
+		"\t} else if (u_style == 5) {",
+		"\t\t// Chiseled stone block joints",
+		"\t\tvec2 b_uv = v_world_pos.xz * 0.9 + vec2(v_world_pos.y * 1.3, v_world_pos.y * 0.7);",
+		"\t\tvec2 bf = abs(fract(b_uv) - 0.5);",
+		"\t\tfloat seam = smoothstep(0.43, 0.49, max(bf.x, bf.y));",
+		"\t\tfloat speck = hash21(floor(b_uv * 2.0));",
+		"\t\tcol *= mix(0.90, 1.08, speck) * mix(1.0, 0.74, seam * 0.8);",
+		"\t} else if (u_style == 6) {",
+		"\t\t// Stylized wuxia foliage mottling + sunlit crown lift (matte, no plastic sheen)",
+		"\t\tfloat leaf_pat = sin(v_world_pos.x * 4.5 + v_world_pos.z * 3.8) * cos(v_world_pos.y * 5.2);",
+		"\t\tfloat top_sun = smoothstep(-0.25, 0.75, v_world_normal.y);",
+		"\t\tcol *= mix(0.78, 1.12, leaf_pat * 0.5 + 0.5);",
+		"\t\tcol = mix(col * vec3(0.72, 0.84, 0.88), col * vec3(1.06, 1.06, 0.86), top_sun);",
+		"\t} else if (u_style == 7) {",
+		"\t\t// Faceted luminous crystal with internal shimmer (richly saturated, non-clipping)",
+		"\t\tfloat facet = smoothstep(0.25, 0.85, fres);",
+		"\t\tfloat pulse = 0.88 + 0.12 * sin(TIME * 2.6 + v_world_pos.x + v_world_pos.z);",
+		"\t\tcol = mix(col * 0.88, col * 1.18, facet * 0.55);",
+		"\t\temit_out = min(emit_out * pulse * (0.70 + facet * 0.26), vec3(0.92));",
+		"\t} else if (u_style == 8) {",
+		"\t\t// Warm glowing lantern / brazier core",
+		"\t\tfloat pulse = 0.90 + 0.10 * sin(TIME * 3.8 + v_world_pos.x * 2.0);",
+		"\t\temit_out *= pulse;",
+		"\t}",
+		"\t// Crisp ink-contour darkening on silhouettes (except emissives)",
+		"\tif (u_style != 7 && u_style != 8) {",
+		"\t\tfloat ink = smoothstep(0.68, 0.94, fres) * 0.28;",
+		"\t\tcol *= (1.0 - ink);",
+		"\t}",
+		"\tALBEDO = col;",
+		"\tEMISSION = emit_out;",
+		"\tROUGHNESS = (u_style == 7) ? u_roughness : max(u_roughness, 0.72);",
+		"\tMETALLIC = 0.0;",
+		"\tSPECULAR = (u_style == 7) ? 0.28 : 0.0;",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.30, 0.36, 0.0)
+	var style_int := 5
+	match style_kind:
+		"plaster":
+			style_int = 1
+		"wood":
+			style_int = 2
+		"roof_tile":
+			style_int = 3
+		"thatch":
+			style_int = 4
+		"stone":
+			style_int = 5
+		"foliage":
+			style_int = 6
+		"crystal":
+			style_int = 7
+		"emissive":
+			style_int = 8
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	mat.set_shader_parameter("u_albedo", albedo)
+	mat.set_shader_parameter("u_emit", emit)
+	mat.set_shader_parameter("u_emit_energy", emit_energy)
+	mat.set_shader_parameter("u_roughness", rough)
+	mat.set_shader_parameter("u_style", style_int)
+	return mat
+
+static func make_river_water_material() -> ShaderMaterial:
+	var key := "wuxia_river_water"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;",
+		"",
+		"varying vec3 v_world_pos;",
+		"",
+		"void vertex() {",
+		"\tv_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;",
+		"}",
+		"",
+		"void fragment() {",
+		"\tvec2 wp = v_world_pos.xz;",
+		"\t// Analytical distance to river center & ribbon UV edge (no depth texture)",
+		"\tfloat cx = 56.0 + sin(wp.y * 0.055) * 14.0;",
+		"\tfloat rx = wp.x - cx;",
+		"\tfloat edge_u = abs(UV.x - 1.0);",
+		"\tfloat bank_dist = abs(rx) / 5.5;",
+		"\t// Crisp stepped stylized wuxia depth bands (no blurry fade)",
+		"\tfloat shallow = smoothstep(0.58, 0.72, max(bank_dist, edge_u));",
+		"\t// Elongated downstream current ribbons warped gently along river flow",
+		"\tfloat warp = sin(wp.y * 0.22 - TIME * 0.85) * 1.35 + sin(rx * 0.55 + wp.y * 0.16) * 0.85;",
+		"\tfloat ribbon_mask_a = smoothstep(-0.15, 0.55, sin(wp.y * 0.34 - TIME * 1.45 + rx * 0.65));",
+		"\tfloat ribbon_mask_b = smoothstep(-0.10, 0.60, cos(wp.y * 0.46 - TIME * 1.85 - rx * 0.52));",
+		"\tfloat streak_a = smoothstep(0.72, 0.88, sin(rx * 2.15 + warp - sin(wp.y * 0.48 - TIME * 1.7) * 0.55)) * ribbon_mask_a;",
+		"\tfloat streak_b = smoothstep(0.76, 0.91, cos(rx * 3.45 - warp * 0.65 + wp.y * 0.14 - TIME * 2.1)) * ribbon_mask_b;",
+		"\tfloat ink_streaks = clamp(streak_a * 0.85 + streak_b * 0.65, 0.0, 1.0) * (1.0 - smoothstep(0.78, 0.95, bank_dist));",
+		"\t// Crisp stepped stylized shoreline foam contour + inner ripple line",
+		"\tfloat foam_wave = sin(wp.y * 1.65 - TIME * 2.4) * 0.045 + cos(wp.y * 3.1 + TIME * 1.6) * 0.02;",
+		"\tfloat bd_w = bank_dist + foam_wave;",
+		"\tfloat foam_outer = smoothstep(0.86, 0.91, bd_w) * (1.0 - smoothstep(0.95, 0.99, bd_w));",
+		"\tfloat foam_inner = smoothstep(0.74, 0.78, bd_w) * (1.0 - smoothstep(0.80, 0.84, bd_w)) * 0.55;",
+		"\tfloat foam = clamp(foam_outer + foam_inner, 0.0, 1.0);",
+		"\tvec3 deep_jade = vec3(0.02, 0.14, 0.17);",
+		"\tvec3 mid_teal = vec3(0.04, 0.26, 0.27);",
+		"\tvec3 shallow_col = vec3(0.10, 0.39, 0.34);",
+		"\tvec3 col = mix(deep_jade, mid_teal, smoothstep(-0.4, 0.4, sin(wp.y * 0.12 + warp * 0.25)));",
+		"\tcol = mix(col, shallow_col, shallow * 0.76);",
+		"\tcol = mix(col, vec3(0.56, 0.82, 0.76), ink_streaks * 0.42);",
+		"\tcol = mix(col, vec3(0.84, 0.93, 0.88), foam * 0.82);",
+		"\tfloat fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);",
+		"\tcol = mix(col, vec3(0.48, 0.70, 0.66), fres * 0.24);",
+		"\tALBEDO = col;",
+		"\tEMISSION = vec3(0.01, 0.03, 0.03);",
+		"\tROUGHNESS = 0.95;",
+		"\tMETALLIC = 0.0;",
+		"\tSPECULAR = 0.0;",
+		"\tALPHA = mix(0.82, 0.94, max(shallow, foam));",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.36, 0.36, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	return mat
+
+static func make_wine_spirit_material() -> ShaderMaterial:
+	var key := "wuxia_wine_spirit"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;",
+		"",
+		"varying vec3 v_world_pos;",
+		"",
+		"void vertex() {",
+		"\tv_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;",
+		"}",
+		"",
+		"void fragment() {",
+		"\tvec2 wp = v_world_pos.xz;",
+		"\tfloat edge_x = abs(UV.x - 0.5) * 2.0;",
+		"\tfloat ch_off = (wp.x < 0.0) ? (wp.x + 15.0) : (wp.x - 15.0);",
+		"\tfloat ch_dist = abs(ch_off) / 3.0;",
+		"\tfloat bank = clamp(max(smoothstep(0.62, 0.98, ch_dist), smoothstep(0.66, 0.96, edge_x)), 0.0, 1.0);",
+		"\t// Swirling caramelized wine-spirit ribbons flowing along channel",
+		"\tfloat warp = sin(wp.y * 0.42 - TIME * 1.4) * 1.2 + cos(ch_off * 1.15 + wp.y * 0.25) * 0.75;",
+		"\tfloat ribbon_w = smoothstep(-0.20, 0.65, sin(wp.y * 0.55 - TIME * 1.9 + ch_off * 0.85));",
+		"\tfloat swirl_a = smoothstep(0.55, 0.86, sin(ch_off * 2.4 + warp - sin(wp.y * 0.7 - TIME * 2.1) * 0.6)) * ribbon_w;",
+		"\tfloat swirl_b = smoothstep(0.62, 0.90, cos(ch_off * 3.6 - warp * 0.7 + wp.y * 0.35 - TIME * 2.4));",
+		"\tfloat spirit_band = clamp(swirl_a * 0.85 + swirl_b * 0.55, 0.0, 1.0);",
+		"\tfloat shore_glow = smoothstep(0.80, 0.91, ch_dist + sin(wp.y * 2.2 - TIME * 2.6) * 0.04) * (1.0 - smoothstep(0.95, 1.02, ch_dist));",
+		"\tvec3 wine_trough = vec3(0.20, 0.07, 0.015);",
+		"\tvec3 deep_amber = vec3(0.48, 0.20, 0.03);",
+		"\tvec3 bright_gold = vec3(0.76, 0.43, 0.09);",
+		"\tvec3 col = mix(wine_trough, deep_amber, 0.55 + 0.35 * sin(wp.y * 0.32 + warp * 0.4));",
+		"\tcol = mix(col, bright_gold, spirit_band * 0.78 + bank * 0.24);",
+		"\tcol = mix(col, vec3(0.88, 0.60, 0.16), shore_glow * 0.72);",
+		"\tfloat fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);",
+		"\tALBEDO = col;",
+		"\tEMISSION = col * (0.24 + spirit_band * 0.16 + shore_glow * 0.10 + fres * 0.06);",
+		"\tROUGHNESS = 0.85;",
+		"\tMETALLIC = 0.0;",
+		"\tSPECULAR = 0.0;",
+		"\tALPHA = mix(0.86, 0.96, max(bank, shore_glow));",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.20, 0.22, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	return mat
+
+static func make_mist_ribbon_material() -> ShaderMaterial:
+	var key := "wuxia_mist_ribbon"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;",
+		"",
+		"uniform vec4 u_tint : source_color = vec4(0.92, 0.94, 0.88, 0.22);",
+		"",
+		"void fragment() {",
+		"\tvec2 c = UV - vec2(0.5);",
+		"\tfloat r = length(c * vec2(1.0, 1.35)) * 2.0;",
+		"\tfloat radial = 1.0 - smoothstep(0.18, 0.96, r);",
+		"\tfloat wisp = 0.70 + 0.30 * sin(UV.x * 11.0 + TIME * 0.45) * cos(UV.y * 8.0 - TIME * 0.32);",
+		"\tALBEDO = u_tint.rgb;",
+		"\tALPHA = u_tint.a * radial * wisp;",
+		"}"
+	])
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	return mat

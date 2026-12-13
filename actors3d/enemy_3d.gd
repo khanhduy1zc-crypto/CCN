@@ -315,7 +315,9 @@ func _physics_process(delta: float) -> void:
 	var player_node := game.player as Node3D
 	if player_node == null:
 		return
-	var distance: float = global_position.distance_to(player_node.global_position)
+	var diff: Vector3 = player_node.global_position - global_position
+	var distance: float = diff.length()
+	var xz_dist: float = Vector2(diff.x, diff.z).length()
 	if distance > 62.0:
 		return
 
@@ -356,7 +358,15 @@ func _physics_process(delta: float) -> void:
 		state = "patrol"
 
 	var melee_range: float = 3.4 if is_boss() else 2.15
-	if state == "chase" and distance < melee_range and attack_timer <= 0.0:
+	var player_airborne: bool = false
+	if game.get("mobility") != null and game.mobility.has_method("is_airborne"):
+		player_airborne = bool(game.mobility.is_airborne())
+	elif player_node.has_method("get_air_height"):
+		player_airborne = float(player_node.call("get_air_height")) > 0.8
+	var can_windup: bool = distance < melee_range
+	if is_boss() and player_airborne:
+		can_windup = xz_dist < 5.5 and absf(diff.y) < 6.8
+	if state == "chase" and can_windup and attack_timer <= 0.0:
 		_move_vel = Vector3.ZERO
 		facing = _normalize_xz(player_node.global_position - global_position, facing)
 		state = "windup"
@@ -400,12 +410,14 @@ func _perform_attack(distance: float) -> void:
 		if distance < 2.65 and game.has_method("damage_player"):
 			game.damage_player(7 if is_elite() else 5)
 		return
-	var choice: int = randi_range(0, 2)
+	var p_pos: Vector3 = (game.player as Node3D).global_position
+	var diff: Vector3 = p_pos - global_position
+	var xz_dist: float = Vector2(diff.x, diff.z).length()
+	var choice: int = 2 if diff.y > 2.5 else randi_range(0, 2)
 	if choice == 0 and distance < 4.2:
 		if game.has_method("damage_player"):
 			game.damage_player(15)
 	elif choice == 1:
-		var p_pos: Vector3 = (game.player as Node3D).global_position
 		var towards: Vector3 = _normalize_xz(p_pos - global_position, facing)
 		var landing: Vector3 = global_position + towards * 5.2
 		if _is_point_walkable(landing.x, landing.z):
@@ -416,7 +428,7 @@ func _perform_attack(distance: float) -> void:
 				game.damage_player(12)
 			if game.has_method("apply_stun"):
 				game.apply_stun(0.6)
-	elif choice == 2 and distance < 7.6:
+	elif choice == 2 and xz_dist < 7.6 and absf(diff.y) < 7.2:
 		if game.has_method("damage_player"):
 			game.damage_player(10, "both")
 

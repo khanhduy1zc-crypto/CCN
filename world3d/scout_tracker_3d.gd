@@ -17,18 +17,18 @@ func clear() -> void:
 	last_danger_direction = Vector3.ZERO
 
 func _resolve_area_id(game) -> String:
-	if game == null:
+	if game == null or not is_instance_valid(game):
 		return ""
 	var area_node: Variant = game.get("area")
-	if area_node != null and area_node.get("map_id") != null:
+	if is_instance_valid(area_node) and area_node.get("map_id") != null:
 		return str(area_node.get("map_id"))
 	var world_node: Variant = game.get("world")
-	if world_node != null and world_node.get("map_id") != null:
+	if is_instance_valid(world_node) and world_node.get("map_id") != null:
 		return str(world_node.get("map_id"))
 	var explicit_id: Variant = game.get("area_id")
 	if explicit_id != null and str(explicit_id) != "":
 		return str(explicit_id)
-	if game.get("player") != null:
+	if is_instance_valid(game.get("player")):
 		return "world3d"
 	return ""
 
@@ -53,7 +53,7 @@ func active() -> bool:
 func tick(delta: float, game) -> void:
 	if remaining <= 0.0:
 		return
-	if game == null or _resolve_area_id(game) != area_id:
+	if game == null or not is_instance_valid(game) or _resolve_area_id(game) != area_id:
 		clear()
 		return
 	remaining = maxf(0.0, remaining - delta)
@@ -66,14 +66,14 @@ func tick(delta: float, game) -> void:
 		refresh(game)
 
 func _space_state(game) -> PhysicsDirectSpaceState3D:
-	if game == null:
+	if game == null or not is_instance_valid(game):
 		return null
 	var player_node: Variant = game.get("player")
-	if player_node is Node3D and (player_node as Node3D).is_inside_tree():
+	if is_instance_valid(player_node) and player_node is Node3D and (player_node as Node3D).is_inside_tree():
 		var w3d: World3D = (player_node as Node3D).get_world_3d()
 		if w3d != null:
 			return w3d.direct_space_state
-	if game is Node3D and (game as Node3D).is_inside_tree():
+	if is_instance_valid(game) and game is Node3D and (game as Node3D).is_inside_tree():
 		var g_w3d: World3D = (game as Node3D).get_world_3d()
 		if g_w3d != null:
 			return g_w3d.direct_space_state
@@ -92,18 +92,21 @@ func _line_open(game, origin: Vector3, destination: Vector3, target_actor: Node 
 	query.collide_with_areas = false
 	var excludes: Array[RID] = []
 	var player_node: Variant = game.get("player")
-	if player_node is CollisionObject3D:
+	if is_instance_valid(player_node) and player_node is CollisionObject3D:
 		excludes.append((player_node as CollisionObject3D).get_rid())
-	if target_actor is CollisionObject3D:
+	if is_instance_valid(target_actor) and target_actor is CollisionObject3D:
 		excludes.append((target_actor as CollisionObject3D).get_rid())
 	query.exclude = excludes
 	var hit: Dictionary = space_state.intersect_ray(query)
 	return hit.is_empty()
 
-func _valid_actor(actor: Node3D, marker_kind: String) -> bool:
-	if actor == null or not is_instance_valid(actor) or actor.is_queued_for_deletion():
+func _valid_actor(actor: Variant, marker_kind: String) -> bool:
+	if not is_instance_valid(actor) or not (actor is Node3D):
 		return false
-	if marker_kind == "enemy" and str(actor.get("state")) == "dead":
+	var node: Node3D = actor as Node3D
+	if node.is_queued_for_deletion():
+		return false
+	if marker_kind == "enemy" and str(node.get("state")) == "dead":
 		return false
 	return true
 
@@ -126,8 +129,11 @@ func _is_boss_enemy(enemy: Node3D) -> bool:
 
 ## Re-scans nearby enemies, concealed traces, and pickups using 3D physics line-of-sight.
 func refresh(game) -> void:
-	var player_node: Variant = game.get("player") if game != null else null
-	if not active() or game == null or _resolve_area_id(game) != area_id or not (player_node is Node3D):
+	if not active() or game == null or not is_instance_valid(game) or _resolve_area_id(game) != area_id:
+		clear()
+		return
+	var player_node: Variant = game.get("player")
+	if not is_instance_valid(player_node) or not (player_node is Node3D):
 		clear()
 		return
 	var origin: Vector3 = _node_pos(player_node as Node3D)
@@ -147,7 +153,7 @@ func refresh(game) -> void:
 	var enemies_val: Variant = game.get("active_enemies")
 	if enemies_val is Array:
 		for enemy in enemies_val:
-			if not (enemy is Node3D) or not _valid_actor(enemy, "enemy"):
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or not _valid_actor(enemy, "enemy"):
 				continue
 			var enemy_node: Node3D = enemy
 			var enemy_pos: Vector3 = _node_pos(enemy_node)
@@ -190,7 +196,7 @@ func refresh(game) -> void:
 	var pickups_val: Variant = game.get("active_pickups")
 	if pickups_val is Array:
 		for pickup in pickups_val:
-			if not (pickup is Node3D) or not _valid_actor(pickup, "pickup"):
+			if not is_instance_valid(pickup) or not (pickup is Node3D) or not _valid_actor(pickup, "pickup"):
 				continue
 			var pickup_node: Node3D = pickup
 			var pickup_pos: Vector3 = _node_pos(pickup_node)
@@ -218,9 +224,10 @@ func visible_markers(game) -> Array[Dictionary]:
 		var ref: WeakRef = entry.get("actor")
 		if ref == null:
 			continue
-		var actor: Node3D = ref.get_ref() as Node3D
-		if not _valid_actor(actor, str(entry.get("kind", ""))):
+		var actor_ref: Variant = ref.get_ref()
+		if not _valid_actor(actor_ref, str(entry.get("kind", ""))):
 			continue
+		var actor: Node3D = actor_ref as Node3D
 		var spot: Vector3 = _node_pos(actor)
 		if str(entry.get("kind", "")) == "trace":
 			var anchor_val: Variant = actor.get("anchor")

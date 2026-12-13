@@ -42,7 +42,7 @@ func speed() -> float:
 func update(delta: float, cultivation, world_area, at: Vector2) -> Dictionary:
 	if not active():
 		return {"ended": false}
-	altitude = move_toward(altitude, 32.0 if mode == "sword" else 40.0, 125.0 * delta)
+	altitude = move_toward(altitude, 48.0 if mode == "sword" else 58.0, 125.0 * delta)
 	if world_area != null and world_area.is_walkable_world(at, "ground"):
 		safe_ground = at
 	# Upkeep is billed to the SAME essence ocean used by Gu and cultivation.
@@ -80,7 +80,7 @@ func restore(snapshot: Dictionary, world_area, at: Vector2) -> void:
 	remaining = -1.0
 	flight_upkeep = maxf(0.0, float(snapshot.get("upkeep", 0.0)))
 	safe_ground = Vector2(float(snapshot.get("safe_x", at.x)), float(snapshot.get("safe_y", at.y)))
-	altitude = clampf(float(snapshot.get("altitude", 0.0)), 0.0, 40.0)
+	altitude = clampf(float(snapshot.get("altitude", 0.0)), 0.0, 64.0)
 	if mode not in ["sword", "wings"] or world_area == null or not world_area.allows_aerial():
 		mode = "ground"
 		remaining = -1.0

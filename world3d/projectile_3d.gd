@@ -23,40 +23,40 @@ func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "
 	kind = fx_kind if fx_kind in ["moon", "fire"] else "moon"
 	damage = power
 	launch_y = start.y
-	var flat: Vector3 = Vector3(aim_dir.x, 0.0, aim_dir.z)
-	direction = flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
+	direction = aim_dir.normalized() if aim_dir.length_squared() > 0.0001 else Vector3.FORWARD
 	speed = 24.0 if kind == "moon" else 21.0
 	life = 0.72 if kind == "moon" else 0.90
 	consumed = false
 	_trail_timer = 0.0
 	_spin_clock = 0.0
 
-	var initial_y: float = maxf(launch_y, _terrain_height(start.x, start.z) + 0.95)
-	position = Vector3(start.x, initial_y, start.z)
+	var min_y: float = _terrain_height(start.x, start.z) + 0.25
+	position = Vector3(start.x, maxf(start.y, min_y), start.z)
 	rotation.y = atan2(-direction.x, -direction.z)
+	rotation.x = asin(clampf(direction.y, -0.98, 0.98))
 
 	_build_visuals()
 	GuVfx3D.spawn(_fx_parent(), position, "%s_muzzle" % kind, direction)
 	_resolve_segment(position, position + direction * 0.45)
 
 func _fx_parent() -> Node:
-	if game != null:
+	if game != null and is_instance_valid(game):
 		var root: Variant = game.get("vfx_root")
-		if root is Node:
+		if is_instance_valid(root) and root is Node:
 			return root
 		var actors: Variant = game.get("actors_root")
-		if actors is Node:
+		if is_instance_valid(actors) and actors is Node:
 			return actors
 	if get_parent() != null:
 		return get_parent()
-	return game
+	return game if is_instance_valid(game) else null
 
 func _terrain_height(x: float, z: float) -> float:
-	if game != null:
+	if game != null and is_instance_valid(game):
 		var world_node: Variant = game.get("world")
 		if world_node == null:
 			world_node = game.get("area")
-		if world_node != null and world_node.has_method("get_terrain_height"):
+		if is_instance_valid(world_node) and world_node.has_method("get_terrain_height"):
 			return float(world_node.call("get_terrain_height", x, z))
 	return launch_y - 0.95
 
@@ -160,7 +160,7 @@ func _build_fire_mesh() -> void:
 	_visual_root.add_child(_light)
 
 func _physics_process(delta: float) -> void:
-	if consumed or game == null:
+	if consumed or game == null or not is_instance_valid(game):
 		queue_free()
 		return
 
@@ -174,9 +174,17 @@ func _physics_process(delta: float) -> void:
 			_visual_root.scale = Vector3(pulse, pulse, 1.0)
 
 	var prev_pos: Vector3 = position
-	var next_xz: Vector3 = prev_pos + direction * speed * delta
-	var next_y: float = maxf(launch_y, _terrain_height(next_xz.x, next_xz.z) + 0.95)
-	var next_pos: Vector3 = Vector3(next_xz.x, next_y, next_xz.z)
+	var next_pos: Vector3 = prev_pos + direction * speed * delta
+	var terr_y: float = _terrain_height(next_pos.x, next_pos.z)
+	if next_pos.y <= terr_y + 0.18:
+		var denom: float = maxf(prev_pos.y - next_pos.y, 0.0001)
+		var t_terr: float = clampf((prev_pos.y - (terr_y + 0.12)) / denom, 0.0, 1.0)
+		var hit_xz: Vector3 = prev_pos.lerp(next_pos, t_terr)
+		var hit_pos := Vector3(hit_xz.x, _terrain_height(hit_xz.x, hit_xz.z) + 0.12, hit_xz.z)
+		_resolve_segment(prev_pos, hit_pos)
+		if not consumed:
+			_impact_at(hit_pos, true)
+		return
 
 	_resolve_segment(prev_pos, next_pos)
 	if consumed:
@@ -196,48 +204,92 @@ func _is_enemy_boss(enemy: Node) -> bool:
 		return bool(enemy.call("is_boss"))
 	return false
 
-func _segment_xz_t(start_pos: Vector3, end_pos: Vector3, center: Vector3, radius: float) -> float:
-	var a := Vector2(start_pos.x, start_pos.z)
-	var b := Vector2(end_pos.x, end_pos.z)
-	var c := Vector2(center.x, center.z)
-	var ab: Vector2 = b - a
+func _segment_3d_t(start_pos: Vector3, end_pos: Vector3, center: Vector3, radius: float) -> float:
+	var ab: Vector3 = end_pos - start_pos
 	var ab_len_sq: float = ab.length_squared()
 	var t: float = 0.0
 	if ab_len_sq > 0.00001:
-		t = clampf((c - a).dot(ab) / ab_len_sq, 0.0, 1.0)
-	var closest: Vector2 = a + ab * t
-	if closest.distance_to(c) < radius:
+		t = clampf((center - start_pos).dot(ab) / ab_len_sq, 0.0, 1.0)
+	var closest: Vector3 = start_pos + ab * t
+	if closest.distance_to(center) <= radius:
 		return t
 	return -1.0
 
+func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
+	if consumed:
+		return
+	position = hit_pos
+	if allow_splash and game != null and is_instance_valid(game):
+		var enemies_val: Variant = game.get("active_enemies")
+		if enemies_val is Array:
+			var splash_enemy: Node = null
+			var best_dist: float = INF
+			var has_space: bool = is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null
+			var ray_excludes: Array[RID] = []
+			if has_space:
+				ray_excludes = _collect_ray_excludes()
+			for enemy in enemies_val:
+				if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion():
+					continue
+				if str(enemy.get("state")) == "dead":
+					continue
+				var enemy_node: Node3D = enemy
+				var enemy_pos: Vector3 = enemy_node.global_position if enemy_node.is_inside_tree() else enemy_node.position
+				var d: float = enemy_pos.distance_to(hit_pos)
+				if d <= 1.65 and d < best_dist:
+					if has_space:
+						var los_from: Vector3 = hit_pos + Vector3.UP * 0.35
+						var los_to: Vector3 = enemy_pos + Vector3.UP * 0.85
+						if los_from.distance_squared_to(los_to) > 0.00001:
+							var los_q := PhysicsRayQueryParameters3D.create(los_from, los_to, 1)
+							los_q.collide_with_bodies = true
+							los_q.collide_with_areas = false
+							los_q.exclude = ray_excludes
+							var los_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(los_q)
+							if not los_hit.is_empty():
+								continue
+					best_dist = d
+					splash_enemy = enemy_node
+			if splash_enemy != null and is_instance_valid(splash_enemy) and splash_enemy.has_method("take_hit"):
+				splash_enemy.call("take_hit", damage)
+	GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction)
+	consumed = true
+	queue_free()
+
 func _collect_ray_excludes() -> Array[RID]:
 	var excludes: Array[RID] = []
-	if game == null:
+	if game == null or not is_instance_valid(game):
 		return excludes
 	var player_node: Variant = game.get("player")
-	if player_node is CollisionObject3D:
+	if is_instance_valid(player_node) and player_node is CollisionObject3D:
 		excludes.append((player_node as CollisionObject3D).get_rid())
 	var enemies_val: Variant = game.get("active_enemies")
 	if enemies_val is Array:
 		for enemy in enemies_val:
-			if enemy is CollisionObject3D and is_instance_valid(enemy):
+			if is_instance_valid(enemy) and enemy is CollisionObject3D:
 				excludes.append((enemy as CollisionObject3D).get_rid())
 	return excludes
 
 func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
-	if consumed or game == null:
+	if consumed or game == null or not is_instance_valid(game):
 		return
 
 	var wall_t: float = 1.01
 	var wall_pos: Vector3 = next_pos
-	if is_inside_tree() and get_world_3d() != null and prev_pos.distance_squared_to(next_pos) > 0.00001:
+	var hit_normal: Vector3 = Vector3.UP
+	var has_space: bool = is_inside_tree() and get_world_3d() != null and get_world_3d().direct_space_state != null
+	var ray_excludes: Array[RID] = []
+	if has_space:
+		ray_excludes = _collect_ray_excludes()
+	if has_space and prev_pos.distance_squared_to(next_pos) > 0.00001:
 		var query := PhysicsRayQueryParameters3D.create(prev_pos, next_pos, 1)
 		query.collide_with_bodies = true
 		query.collide_with_areas = false
-		query.exclude = _collect_ray_excludes()
+		query.exclude = ray_excludes
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 		if not hit.is_empty():
 			wall_pos = hit["position"]
+			hit_normal = hit.get("normal", Vector3.UP)
 			var seg_len: float = maxf(prev_pos.distance_to(next_pos), 0.0001)
 			wall_t = clampf(prev_pos.distance_to(wall_pos) / seg_len, 0.0, 1.0)
 
@@ -246,24 +298,32 @@ func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
 	var enemies_val: Variant = game.get("active_enemies")
 	if enemies_val is Array:
 		for enemy in enemies_val:
-			if not (enemy is Node3D) or not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion():
 				continue
 			if str(enemy.get("state")) == "dead":
 				continue
 			var enemy_node: Node3D = enemy
 			var enemy_pos: Vector3 = enemy_node.global_position if enemy_node.is_inside_tree() else enemy_node.position
-			if (enemy_pos - prev_pos).dot(direction) < -0.45:
+			var enemy_center: Vector3 = enemy_pos + Vector3(0.0, 0.85, 0.0)
+			if (enemy_center - prev_pos).dot(direction) < -0.65:
 				continue
-			var mid_y: float = lerpf(prev_pos.y, next_pos.y, 0.5)
-			if absf(enemy_pos.y - mid_y) >= 2.5:
-				continue
-			var hit_radius: float = 2.0 if _is_enemy_boss(enemy_node) else 1.25
-			var hit_t: float = _segment_xz_t(prev_pos, next_pos, enemy_pos, hit_radius)
+			var hit_radius: float = 2.2 if _is_enemy_boss(enemy_node) else 1.45
+			var hit_t: float = _segment_3d_t(prev_pos, next_pos, enemy_center, hit_radius)
 			if hit_t >= 0.0 and hit_t <= nearest_t:
+				if has_space:
+					var impact_pt: Vector3 = prev_pos.lerp(next_pos, hit_t)
+					if impact_pt.distance_squared_to(enemy_center) > 0.0001:
+						var los_q := PhysicsRayQueryParameters3D.create(impact_pt, enemy_center, 1)
+						los_q.collide_with_bodies = true
+						los_q.collide_with_areas = false
+						los_q.exclude = ray_excludes
+						var los_hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(los_q)
+						if not los_hit.is_empty():
+							continue
 				nearest_t = hit_t
 				nearest_enemy = enemy_node
 
-	if nearest_enemy != null:
+	if nearest_enemy != null and is_instance_valid(nearest_enemy):
 		position = prev_pos.lerp(next_pos, nearest_t)
 		if nearest_enemy.has_method("take_hit"):
 			nearest_enemy.call("take_hit", damage)
@@ -271,9 +331,7 @@ func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
 		consumed = true
 		queue_free()
 	elif wall_t <= 1.0:
-		position = wall_pos
-		GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction)
-		consumed = true
-		queue_free()
+		var is_terrain_hit: bool = hit_normal.y >= 0.55 and wall_pos.y <= _terrain_height(wall_pos.x, wall_pos.z) + 0.65
+		_impact_at(wall_pos, is_terrain_hit)
 	else:
 		position = next_pos

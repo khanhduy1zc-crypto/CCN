@@ -1,6 +1,8 @@
 extends Node3D
 class_name HoaTuuCavern3D
 
+const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
+
 const WORLD_HALF: float = 45.0
 const BOUNDARY_WALL_POS: float = 44.0
 const MESH_HALF: float = 72.0
@@ -23,7 +25,7 @@ var npcs_meta: Array[Dictionary] = []
 var enemy_spawns_meta: Array[Dictionary] = []
 var resources_meta: Array[Dictionary] = []
 
-var _wine_material: StandardMaterial3D = null
+var _wine_material: Material = null
 var _wine_time: float = 0.0
 var _relic_orb: MeshInstance3D = null
 var _relic_base_y: float = 0.0
@@ -49,8 +51,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_wine_time += delta
-	if _wine_material != null:
-		_wine_material.uv1_offset = Vector3(sin(_wine_time * 0.42) * 0.06, -_wine_time * 0.28, 0.0)
 	if _relic_orb != null:
 		_relic_orb.position.y = _relic_base_y + sin(_wine_time * 2.2) * 0.16
 		_relic_orb.rotation.y += delta * 0.9
@@ -215,36 +215,34 @@ func get_biome_color_at(x: float, z: float) -> Color:
 # Materials, Subterranean Environment & Lighting
 # ---------------------------------------------------------------------------
 
-func _make_mat(albedo: Color, rough: float = 0.85, metal: float = 0.0, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = albedo
-	mat.roughness = rough
-	mat.metallic = metal
-	if emit_energy > 0.0:
-		mat.emission_enabled = true
-		mat.emission = emit
-		mat.emission_energy_multiplier = emit_energy
-	return mat
+func _make_mat(albedo: Color, rough: float = 0.85, _metal: float = 0.0, emit: Color = Color.BLACK, emit_energy: float = 0.0, style_kind: String = "stone") -> Material:
+	return WuxiaStyleScript.make_wuxia_prop_material(albedo, style_kind, rough, emit, emit_energy)
 
 func _init_materials() -> void:
-	_mats["obsidian"] = _make_mat(Color(0.14, 0.15, 0.19), 0.92)
-	_mats["basalt"] = _make_mat(Color(0.22, 0.23, 0.27), 0.88)
-	_mats["stone_carved"] = _make_mat(Color(0.32, 0.34, 0.36), 0.84)
-	_mats["stone_jade"] = _make_mat(Color(0.16, 0.36, 0.32), 0.72)
-	_mats["crystal_jade"] = _make_mat(Color(0.24, 0.88, 0.68), 0.20, 0.10, Color(0.18, 0.82, 0.60), 2.1)
-	_mats["crystal_amber"] = _make_mat(Color(0.98, 0.68, 0.22), 0.22, 0.10, Color(0.95, 0.54, 0.14), 2.4)
-	_mats["brazier_glow"] = _make_mat(Color(1.0, 0.72, 0.26), 0.28, 0.0, Color(1.0, 0.58, 0.14), 2.8)
-	_mats["portal_jade"] = _make_mat(Color(0.32, 0.94, 0.78, 0.62), 0.15, 0.0, Color(0.24, 0.86, 0.68), 1.8)
-	_mats["portal_jade"].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mats["gold_relic"] = _make_mat(Color(0.92, 0.74, 0.28), 0.28, 0.65, Color(0.85, 0.58, 0.16), 1.1)
-	_mats["void_arch"] = _make_mat(Color(0.03, 0.05, 0.06), 0.98)
+	_mats["obsidian"] = _make_mat(Color(0.12, 0.15, 0.20), 0.90, 0.0, Color.BLACK, 0.0, "stone")
+	_mats["basalt"] = _make_mat(Color(0.20, 0.24, 0.28), 0.86, 0.0, Color.BLACK, 0.0, "stone")
+	_mats["stone_carved"] = _make_mat(Color(0.32, 0.36, 0.38), 0.80, 0.0, Color.BLACK, 0.0, "stone")
+	_mats["stone_jade"] = _make_mat(Color(0.15, 0.40, 0.35), 0.64, 0.0, Color.BLACK, 0.0, "stone")
+	_mats["crystal_jade"] = _make_mat(Color(0.22, 0.92, 0.72), 0.20, 0.10, Color(0.18, 0.84, 0.62), 1.85, "crystal")
+	_mats["crystal_amber"] = _make_mat(Color(0.98, 0.70, 0.22), 0.22, 0.10, Color(0.95, 0.56, 0.14), 2.05, "crystal")
+	_mats["brazier_glow"] = _make_mat(Color(1.0, 0.74, 0.28), 0.28, 0.0, Color(1.0, 0.60, 0.14), 2.35, "emissive")
+	var portal_mat := StandardMaterial3D.new()
+	portal_mat.albedo_color = Color(0.32, 0.94, 0.78, 0.62)
+	portal_mat.roughness = 0.15
+	portal_mat.emission_enabled = true
+	portal_mat.emission = Color(0.24, 0.86, 0.68)
+	portal_mat.emission_energy_multiplier = 1.65
+	portal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mats["portal_jade"] = portal_mat
+	_mats["gold_relic"] = _make_mat(Color(0.94, 0.76, 0.26), 0.26, 0.65, Color(0.88, 0.60, 0.16), 1.05, "crystal")
+	_mats["void_arch"] = _make_mat(Color(0.03, 0.05, 0.06), 0.98, 0.0, Color.BLACK, 0.0, "stone")
 
 func _build_environment_and_lighting() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.03, 0.06, 0.07)
-	sky_mat.sky_horizon_color = Color(0.09, 0.15, 0.14)
-	sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.04)
-	sky_mat.ground_horizon_color = Color(0.07, 0.12, 0.11)
+	sky_mat.sky_top_color = Color(0.03, 0.06, 0.08)
+	sky_mat.sky_horizon_color = Color(0.08, 0.16, 0.16)
+	sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.05)
+	sky_mat.ground_horizon_color = Color(0.06, 0.12, 0.12)
 	sky_mat.sun_angle_max = 12.0
 
 	var sky := Sky.new()
@@ -254,19 +252,19 @@ func _build_environment_and_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.24, 0.36, 0.32)
-	env.ambient_light_energy = 0.88
+	env.ambient_light_color = Color(0.18, 0.32, 0.31)
+	env.ambient_light_energy = 0.34
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color(0.08, 0.14, 0.13)
-	env.fog_light_energy = 0.75
-	env.fog_density = 0.010
-	env.fog_sky_affect = 0.55
+	env.fog_light_color = Color(0.05, 0.11, 0.11)
+	env.fog_light_energy = 0.65
+	env.fog_density = 0.0055
+	env.fog_sky_affect = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.18
-	env.glow_hdr_threshold = 0.88
+	env.glow_intensity = 0.34
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.10
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -276,8 +274,8 @@ func _build_environment_and_lighting() -> void:
 	# Subterranean jade-amber crystal fill light so actors and carvings remain crisp
 	var cave_fill := DirectionalLight3D.new()
 	cave_fill.name = "CavernFillLight"
-	cave_fill.light_color = Color(0.74, 0.88, 0.78)
-	cave_fill.light_energy = 0.65
+	cave_fill.light_color = Color(0.74, 0.88, 0.80)
+	cave_fill.light_energy = 0.58
 	cave_fill.shadow_enabled = true
 	cave_fill.directional_shadow_max_distance = 110.0
 	cave_fill.shadow_bias = 0.03
@@ -339,10 +337,7 @@ func _build_terrain_mesh() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var terrain_mat := StandardMaterial3D.new()
-	terrain_mat.vertex_color_use_as_albedo = true
-	terrain_mat.roughness = 0.90
-	terrain_mat.metallic = 0.04
+	var terrain_mat: Material = WuxiaStyleScript.make_cavern_terrain_material()
 
 	var terrain_inst := MeshInstance3D.new()
 	terrain_inst.name = "CavernTerrainMesh"
@@ -352,26 +347,7 @@ func _build_terrain_mesh() -> void:
 	terrain_inst.create_trimesh_collision()
 
 func _build_wine_spirit_channels() -> void:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for py in range(64):
-		for px in range(64):
-			var fx: float = float(px) / 64.0 * TAU
-			var fy: float = float(py) / 64.0 * TAU
-			var wv: float = 0.5 + 0.25 * sin(fx * 2.0 + fy) + 0.25 * cos(fx * 2.0 - fy * 3.0)
-			var c_val: float = lerpf(0.76, 1.0, wv)
-			img.set_pixel(px, py, Color(c_val, c_val * 0.88, c_val * 0.55, 1.0))
-	var wine_tex := ImageTexture.create_from_image(img)
-
-	_wine_material = StandardMaterial3D.new()
-	_wine_material.albedo_color = Color(0.96, 0.64, 0.16, 0.82)
-	_wine_material.albedo_texture = wine_tex
-	_wine_material.uv1_scale = Vector3(1.8, 5.5, 1.0)
-	_wine_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_wine_material.roughness = 0.16
-	_wine_material.metallic = 0.10
-	_wine_material.emission_enabled = true
-	_wine_material.emission = Color(0.92, 0.52, 0.10)
-	_wine_material.emission_energy_multiplier = 1.15
+	_wine_material = WuxiaStyleScript.make_wine_spirit_material()
 
 	var holder := Node3D.new()
 	holder.name = "WineSpiritChannels"
@@ -392,14 +368,16 @@ func _build_wine_spirit_channels() -> void:
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(inst)
 
-		# Amber wine-spirit glow along the moat
-		_add_omni_light(holder, Vector3(float(pair[1]), 1.6, 20.0), Color(1.0, 0.68, 0.22), 14.0, 1.05)
-		_add_omni_light(holder, Vector3(float(pair[1]), 1.6, 3.0), Color(1.0, 0.68, 0.22), 14.0, 1.05)
+		# Amber wine-spirit glow along the moat (balanced so channels retain amber swirl detail)
+		_add_omni_light(holder, Vector3(float(pair[1]), 1.6, 20.0), Color(0.95, 0.56, 0.16), 10.5, 0.42)
+		_add_omni_light(holder, Vector3(float(pair[1]), 1.6, 3.0), Color(0.95, 0.56, 0.16), 10.5, 0.42)
 
-		# Carved stone spout pouring wine-spirit at north channel head
+		# Carved jade-stone spout & tiered basin pouring wine-spirit at north channel head
 		var cx: float = float(pair[1])
-		_add_box_mesh(holder, Vector3(cx, 1.55, CHANNEL_Z_MIN - 0.8), Vector3(2.4, 2.2, 1.6), _mats["stone_carved"])
+		_add_box_mesh(holder, Vector3(cx, 1.55, CHANNEL_Z_MIN - 0.8), Vector3(2.6, 2.2, 1.7), _mats["stone_carved"])
+		_add_box_mesh(holder, Vector3(cx, 2.75, CHANNEL_Z_MIN - 0.8), Vector3(2.9, 0.34, 2.0), _mats["stone_jade"])
 		_add_box_mesh(holder, Vector3(cx, 0.90, CHANNEL_Z_MIN + 0.1), Vector3(1.1, 1.5, 0.55), _mats["crystal_amber"])
+		_add_box_mesh(holder, Vector3(cx, 0.35, CHANNEL_Z_MIN + 0.55), Vector3(2.2, 0.28, 1.1), _mats["stone_jade"])
 
 func _build_boundary_walls() -> void:
 	var holder := Node3D.new()
@@ -467,8 +445,11 @@ func _create_stone_bridge(parent: Node3D, bridge_name: String, cx: float, bz: fl
 			var pt: float = (post_x + BRIDGE_HALF_LEN_X) / total_len
 			var py: float = sin(pt * PI) * 0.56
 			_add_box_mesh(root, Vector3(post_x, py + 0.48, side_z), Vector3(0.36, 0.96, 0.36), _mats["stone_carved"])
-		_add_box_mesh(root, Vector3(-4.8, 1.05, side_z), Vector3(0.28, 0.30, 0.28), _mats["brazier_glow"])
-		_add_box_mesh(root, Vector3(4.8, 1.05, side_z), Vector3(0.28, 0.30, 0.28), _mats["brazier_glow"])
+			_add_box_mesh(root, Vector3(post_x, py + 0.98, side_z), Vector3(0.44, 0.12, 0.44), _mats["stone_jade"])
+		_add_box_mesh(root, Vector3(-2.4, 0.72, side_z), Vector3(4.6, 0.14, 0.18), _mats["stone_carved"], Vector3(0.0, 0.0, 0.09))
+		_add_box_mesh(root, Vector3(2.4, 0.72, side_z), Vector3(4.6, 0.14, 0.18), _mats["stone_carved"], Vector3(0.0, 0.0, -0.09))
+		_add_box_mesh(root, Vector3(-4.8, 1.12, side_z), Vector3(0.28, 0.32, 0.28), _mats["brazier_glow"])
+		_add_box_mesh(root, Vector3(4.8, 1.12, side_z), Vector3(0.28, 0.32, 0.28), _mats["brazier_glow"])
 
 	_add_omni_light(root, Vector3(0.0, 2.2, 0.0), Color(0.98, 0.72, 0.28), 11.0, 0.85)
 
@@ -483,10 +464,13 @@ func _build_south_exit_portal() -> void:
 	root.position = pos
 	add_child(root)
 
-	# Carved stone exit arch + translucent jade mist gateway
+	# Carved stone exit arch with wuxia upturned jade cornice + translucent mist gateway
 	_add_box_mesh(root, Vector3(-3.4, 2.8, 0.0), Vector3(2.4, 5.8, 2.8), _mats["basalt"])
 	_add_box_mesh(root, Vector3(3.4, 2.8, 0.0), Vector3(2.4, 5.8, 2.8), _mats["basalt"])
-	_add_box_mesh(root, Vector3(0.0, 5.6, 0.0), Vector3(9.8, 1.8, 3.2), _mats["stone_carved"])
+	_add_box_mesh(root, Vector3(0.0, 5.6, 0.0), Vector3(9.8, 1.6, 3.2), _mats["stone_carved"])
+	_add_box_mesh(root, Vector3(0.0, 6.45, 0.0), Vector3(10.8, 0.42, 3.5), _mats["stone_jade"])
+	for sx in [-1.0, 1.0]:
+		_add_box_mesh(root, Vector3(sx * 5.6, 6.65, 0.0), Vector3(1.1, 0.28, 3.3), _mats["stone_jade"], Vector3(0.0, 0.0, sx * 0.34))
 	_add_box_mesh(root, Vector3(0.0, 2.6, 0.4), Vector3(4.4, 4.8, 0.35), _mats["portal_jade"])
 	_add_box_mesh(root, Vector3(0.0, 2.6, 1.1), Vector3(4.6, 4.9, 0.6), _mats["void_arch"])
 
@@ -519,14 +503,15 @@ func _build_north_inheritance_altar() -> void:
 	root.position = pos
 	add_child(root)
 
-	# Stepped jade-obsidian inheritance dais
+	# Stepped jade-obsidian inheritance dais with lotus collar & stele cap
 	_add_cyl_mesh(root, Vector3(0.0, 0.22, 0.0), 4.6, 5.0, 0.44, _mats["basalt"])
 	_add_cyl_mesh(root, Vector3(0.0, 0.56, 0.0), 3.0, 3.3, 0.28, _mats["stone_jade"])
 	_add_box_mesh(root, Vector3(0.0, 1.35, -0.6), Vector3(1.5, 1.6, 1.2), _mats["stone_carved"])
-	_add_box_mesh(root, Vector3(0.0, 2.95, -1.8), Vector3(2.4, 4.4, 0.65), _mats["stone_jade"])
+	_add_box_mesh(root, Vector3(0.0, 2.95, -1.8), Vector3(2.5, 4.4, 0.65), _mats["stone_jade"])
+	_add_box_mesh(root, Vector3(0.0, 5.25, -1.8), Vector3(3.1, 0.40, 1.05), _mats["stone_carved"])
 	_add_box_mesh(root, Vector3(0.0, 3.20, -1.45), Vector3(0.95, 2.6, 0.14), _mats["crystal_amber"])
 
-	# Hovering Wine-Spirit Gourd Relic (Tửu Trùng inheritance emblem)
+	# Hovering Wine-Spirit Gourd Relic (Tu Tuu Trung inheritance emblem)
 	var orb_mesh := SphereMesh.new()
 	orb_mesh.radius = 0.52
 	orb_mesh.height = 1.04
@@ -539,6 +524,8 @@ func _build_north_inheritance_altar() -> void:
 	_relic_base_y = 2.65
 	_relic_orb.position = Vector3(0.0, _relic_base_y, -0.6)
 	root.add_child(_relic_orb)
+	_add_sphere_mesh(_relic_orb, Vector3(0.0, 0.58, 0.0), 0.30, _mats["crystal_amber"])
+	_add_cyl_mesh(_relic_orb, Vector3(0.0, 0.88, 0.0), 0.08, 0.14, 0.22, _mats["gold_relic"])
 
 	# Four corner jade-amber braziers around the dais
 	for p in [Vector2(-3.2, -2.8), Vector2(3.2, -2.8), Vector2(-3.2, 2.4), Vector2(3.2, 2.4)]:
@@ -583,9 +570,11 @@ func _build_sanctum_architecture() -> void:
 	# Twin sanctum guardian arch pillars at stair crest (z = -18, x = +/- 6.2)
 	for sx in [-6.2, 6.2]:
 		var py: float = get_terrain_height(sx, -18.0)
+		_add_box_mesh(holder, Vector3(sx, py + 0.3, -18.0), Vector3(1.85, 0.6, 1.85), _mats["basalt"])
 		_add_box_mesh(holder, Vector3(sx, py + 2.4, -18.0), Vector3(1.4, 4.8, 1.4), _mats["stone_jade"])
-		_add_box_mesh(holder, Vector3(sx, py + 5.0, -18.0), Vector3(1.8, 0.5, 1.8), _mats["stone_carved"])
-		_add_sphere_mesh(holder, Vector3(sx, py + 5.55, -18.0), 0.38, _mats["crystal_amber"])
+		_add_box_mesh(holder, Vector3(sx, py + 5.0, -18.0), Vector3(1.9, 0.45, 1.9), _mats["stone_carved"])
+		_add_box_mesh(holder, Vector3(sx, py + 5.32, -18.0), Vector3(2.2, 0.24, 2.2), _mats["stone_jade"])
+		_add_sphere_mesh(holder, Vector3(sx, py + 5.75, -18.0), 0.38, _mats["crystal_amber"])
 		_add_omni_light(holder, Vector3(sx, py + 5.6, -18.0), Color(1.0, 0.68, 0.22), 14.0, 1.1)
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
@@ -659,32 +648,55 @@ func _build_cavern_crystals_and_monoliths() -> void:
 		var bz: float = float(b[1])
 		_create_boulder(holder, Vector3(bx, get_terrain_height(bx, bz), bz), float(b[2]))
 
+func _is_cavern_airspace_clear(pos: Vector3, half_ext: Vector3) -> bool:
+	var min_x: float = pos.x - half_ext.x
+	var max_x: float = pos.x + half_ext.x
+	var min_y: float = pos.y - half_ext.y
+	var max_y: float = pos.y + half_ext.y
+	var min_z: float = pos.z - half_ext.z
+	var max_z: float = pos.z + half_ext.z
+	# Playable airspace: |x| < 42.5, |z| < 42.5, y < 12.0
+	if max_x > -42.5 and min_x < 42.5 and max_z > -42.5 and min_z < 42.5 and min_y < 12.0:
+		return false
+	# South-side flight camera corridor: y in [14.0, 26.0] for z in [-35.0, +56.0], |x| < 46.0
+	if max_x > -46.0 and min_x < 46.0 and max_z > -35.0 and min_z < 56.0 and max_y > 14.0 and min_y < 26.0:
+		return false
+	return true
+
 func _build_perimeter_cavern_cliffs() -> void:
 	var holder := Node3D.new()
 	holder.name = "PerimeterCavernCliffs"
 	add_child(holder)
 
-	# Massive obsidian cliff pillars, stalagmites & overhanging rim stalactites around +/- 45..68
-	for i in range(56):
-		var ang: float = float(i) * TAU / 56.0
-		var r: float = 47.0 + _rng.randf_range(0.0, 17.0)
+	# Massive obsidian cliff pillars, stalagmites & rim stalactites around +/- 48..68
+	# strictly respecting playable airspace and south-side flight camera corridor
+	for i in range(60):
+		var ang: float = float(i) * TAU / 60.0
+		var r: float = 49.0 + _rng.randf_range(0.0, 17.0)
 		var cx: float = clampf(cos(ang) * r * 1.15, -67.0, 67.0)
 		var cz: float = clampf(sin(ang) * r * 1.15, -67.0, 67.0)
-		if absf(cx) < 45.0 and absf(cz) < 45.0:
+		if absf(cx) < 47.0 and absf(cz) < 47.0:
 			continue
 		var cy: float = get_terrain_height(cx, cz)
-		var sx: float = _rng.randf_range(5.0, 11.0)
-		var sy: float = _rng.randf_range(9.0, 18.0)
-		var sz: float = _rng.randf_range(5.0, 11.0)
-		_add_box_mesh(holder, Vector3(cx, cy + sy * 0.25, cz), Vector3(sx, sy, sz), _mats["obsidian"], Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf_range(0.0, TAU), _rng.randf_range(-0.15, 0.15)))
+		var sx: float = _rng.randf_range(5.0, 10.5)
+		var sy: float = _rng.randf_range(9.0, 17.0)
+		var sz: float = _rng.randf_range(5.0, 10.5)
+		var rock_pos := Vector3(cx, cy + sy * 0.25, cz)
+		var r_xz: float = maxf(sx, sz) * 0.72
+		if _is_cavern_airspace_clear(rock_pos, Vector3(r_xz, sy * 0.65, r_xz)):
+			_add_box_mesh(holder, rock_pos, Vector3(sx, sy, sz), _mats["obsidian"], Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf_range(0.0, TAU), _rng.randf_range(-0.15, 0.15)))
 
-		# Rim overhanging stalactites and glowing mineral veins along the cavern cliff crown
+		# Rim stalactites and glowing mineral veins along east/west/north cavern cliff crown
 		if i % 3 == 0:
-			var stal_x: float = clampf(cx * 0.92, -52.0, 52.0)
-			var stal_z: float = clampf(cz * 0.92, -52.0, 52.0)
-			_add_cyl_mesh(holder, Vector3(stal_x, cy + 9.5, stal_z), 1.4, 0.08, 6.2, _mats["basalt"])
+			var stal_x: float = clampf(cx * 0.96, -56.0, 56.0)
+			var stal_z: float = clampf(cz * 0.96, -56.0, 56.0)
+			var stal_pos := Vector3(stal_x, cy + 9.5, stal_z)
+			if _is_cavern_airspace_clear(stal_pos, Vector3(1.6, 3.3, 1.6)):
+				_add_cyl_mesh(holder, stal_pos, 1.4, 0.08, 6.2, _mats["basalt"], Vector3.ZERO, 6)
 			if i % 6 == 0:
-				_add_cyl_mesh(holder, Vector3(stal_x * 0.96, cy + 4.0, stal_z * 0.96), 0.12, 0.95, 4.4, _mats["crystal_jade"] if (i % 12 == 0) else _mats["crystal_amber"])
+				var vein_pos := Vector3(stal_x * 0.98, cy + 4.0, stal_z * 0.98)
+				if _is_cavern_airspace_clear(vein_pos, Vector3(1.1, 2.3, 1.1)):
+					_add_cyl_mesh(holder, vein_pos, 0.12, 0.95, 4.4, _mats["crystal_jade"] if (i % 12 == 0) else _mats["crystal_amber"], Vector3.ZERO, 6)
 
 # ---------------------------------------------------------------------------
 # Exposed Metadata for Main3D & MiniMap
@@ -763,10 +775,11 @@ func _create_crystal_pillar(parent: Node3D, pos: Vector3, is_jade: bool, scl: fl
 	parent.add_child(root)
 
 	var mat: Material = _mats["crystal_jade"] if is_jade else _mats["crystal_amber"]
-	_add_cyl_mesh(root, Vector3(0.0, 0.35, 0.0), 1.0, 1.25, 0.7, _mats["basalt"])
-	_add_cyl_mesh(root, Vector3(0.0, 2.4, 0.0), 0.14, 0.65, 4.2, mat)
-	_add_cyl_mesh(root, Vector3(0.65, 1.5, 0.35), 0.08, 0.38, 2.6, mat, Vector3(0.18, 0.0, -0.28))
-	_add_cyl_mesh(root, Vector3(-0.55, 1.3, -0.30), 0.08, 0.34, 2.2, mat, Vector3(-0.20, 0.0, 0.26))
+	_add_cyl_mesh(root, Vector3(0.0, 0.35, 0.0), 1.0, 1.28, 0.7, _mats["basalt"], Vector3.ZERO, 6)
+	_add_cyl_mesh(root, Vector3(0.0, 2.4, 0.0), 0.10, 0.68, 4.3, mat, Vector3.ZERO, 6)
+	_add_cyl_mesh(root, Vector3(0.65, 1.5, 0.35), 0.06, 0.38, 2.7, mat, Vector3(0.18, 0.0, -0.28), 6)
+	_add_cyl_mesh(root, Vector3(-0.55, 1.3, -0.30), 0.06, 0.34, 2.3, mat, Vector3(-0.20, 0.0, 0.26), 6)
+	_add_cyl_mesh(root, Vector3(0.25, 1.0, -0.55), 0.05, 0.26, 1.8, mat, Vector3(-0.26, 0.0, -0.18), 6)
 	var glow_col: Color = Color(0.26, 0.92, 0.70) if is_jade else Color(1.0, 0.68, 0.22)
 	_add_omni_light(root, Vector3(0.0, 2.8, 0.0), glow_col, 11.5, 0.85)
 
@@ -782,9 +795,11 @@ func _create_carved_monolith(parent: Node3D, pos: Vector3, rot_y: float) -> void
 	root.rotation.y = rot_y
 	parent.add_child(root)
 
-	_add_box_mesh(root, Vector3(0.0, 0.25, 0.0), Vector3(1.9, 0.5, 1.4), _mats["basalt"])
+	_add_box_mesh(root, Vector3(0.0, 0.25, 0.0), Vector3(1.95, 0.5, 1.45), _mats["basalt"])
 	_add_box_mesh(root, Vector3(0.0, 2.1, 0.0), Vector3(1.3, 3.4, 0.8), _mats["stone_carved"])
+	_add_box_mesh(root, Vector3(0.0, 3.9, 0.0), Vector3(1.65, 0.32, 1.10), _mats["stone_jade"])
 	_add_box_mesh(root, Vector3(0.0, 2.2, 0.43), Vector3(0.24, 2.2, 0.08), _mats["crystal_jade"])
+	_add_box_mesh(root, Vector3(0.0, 2.2, -0.43), Vector3(0.24, 2.2, 0.08), _mats["crystal_jade"])
 
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -797,7 +812,8 @@ func _create_boulder(parent: Node3D, pos: Vector3, radius: float) -> void:
 	root.position = pos
 	parent.add_child(root)
 
-	_add_sphere_mesh(root, Vector3(0.0, radius * 0.42, 0.0), radius, _mats["basalt"], Vector3(1.22, 0.76, 1.08))
+	_add_cyl_mesh(root, Vector3(0.0, radius * 0.42, 0.0), radius * 0.46, radius * 1.06, radius * 1.02, _mats["basalt"], Vector3(0.14, 0.25, -0.10), 5)
+	_add_cyl_mesh(root, Vector3(radius * 0.64, radius * 0.24, radius * 0.24), radius * 0.24, radius * 0.58, radius * 0.66, _mats["obsidian"], Vector3(-0.20, 0.90, 0.22), 5)
 
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -815,12 +831,12 @@ func _add_box_mesh(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, r
 	inst.rotation = rot
 	parent.add_child(inst)
 
-func _add_cyl_mesh(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, height: float, mat: Material, rot: Vector3 = Vector3.ZERO) -> void:
+func _add_cyl_mesh(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, height: float, mat: Material, rot: Vector3 = Vector3.ZERO, segs: int = 8) -> void:
 	var m := CylinderMesh.new()
 	m.top_radius = top_r
 	m.bottom_radius = bot_r
 	m.height = height
-	m.radial_segments = 8
+	m.radial_segments = segs
 	var inst := MeshInstance3D.new()
 	inst.mesh = m
 	inst.material_override = mat
