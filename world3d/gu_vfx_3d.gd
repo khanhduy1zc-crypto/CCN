@@ -98,6 +98,8 @@ func _update_visuals(t: float) -> void:
 		var mats: Array = item.get("mats", [])
 		for mat_entry in mats:
 			var mat: StandardMaterial3D = mat_entry["mat"]
+			if mat == null or not is_instance_valid(mat):
+				continue
 			var base_col: Color = mat_entry["color"]
 			var base_energy: float = float(mat_entry["energy"])
 			mat.albedo_color = Color(base_col.r, base_col.g, base_col.b, base_col.a * fade)
@@ -237,7 +239,13 @@ func _build_melee_arc() -> void:
 	var arc_y: float = 0.85 if is_kick else 1.1
 	var tilt: Vector3 = Vector3(0.12 if is_kick else 0.25 * flip, 0.0, 0.28 * flip if not is_kick else 0.08)
 	_add_crescent_arc(reach_r, 2.2 if is_kick else 1.75, 7, 0.16 if is_kick else 0.12, base_col, Vector3(0.0, arc_y, -0.35), tilt, Vector3.ONE * 0.72, Vector3.ONE * 1.38, Vector3(0.0, 0.0, -1.6), flip * 2.6, 2.4)
+	_add_crescent_arc(reach_r * 0.86, 1.85 if is_kick else 1.45, 6, 0.08, Color(0.96, 0.94, 0.82, 0.65), Vector3(0.0, arc_y - 0.06, -0.40), tilt * 0.7, Vector3.ONE * 0.68, Vector3.ONE * 1.32, Vector3(0.0, 0.0, -1.9), flip * 3.1, 2.0)
 	_add_torus(0.72, 0.86, Color(base_col.r, base_col.g, base_col.b, 0.55), Vector3(0.0, arc_y * 0.55, -0.65), tilt * 0.5, Vector3.ONE * 0.55, Vector3.ONE * (1.7 if is_kick else 1.3), 1.8)
+	for sp_i in range(3):
+		var sp_ang: float = lerpf(-0.6, 0.6, float(sp_i) / 2.0)
+		var spark := BoxMesh.new()
+		spark.size = Vector3(0.05, 0.05, 0.24)
+		_add_piece(spark, Color(1.0, 0.94, 0.76, 0.85), Vector3(sin(sp_ang) * 0.4, arc_y, -0.85), Vector3(0.0, -sp_ang, 0.0), Vector3.ONE, Vector3.ONE * 0.25, Vector3(sin(sp_ang) * 1.8, 0.4, -2.6), Vector3.ZERO, 2.6)
 	var flash := SphereMesh.new()
 	flash.radius = 0.24
 	flash.height = 0.48
@@ -272,6 +280,7 @@ func _build_moon_impact() -> void:
 	var cyan := Color(0.48, 0.93, 0.99, 0.92)
 	var ice := Color(0.94, 1.0, 1.0, 0.96)
 	_add_torus(0.42, 0.56, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
+	_add_torus(0.68, 0.78, Color(0.72, 0.94, 0.86, 0.48), Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE * 0.35, Vector3.ONE * 2.75, 1.9, 0.04)
 	_add_torus(0.30, 0.38, ice, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.45, Vector3.ONE * 1.9, 3.0)
 	_add_crescent_arc(0.70, 2.4, 6, 0.12, ice, Vector3.ZERO, Vector3(0.0, PI, 0.0), Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
 	for i in range(6):

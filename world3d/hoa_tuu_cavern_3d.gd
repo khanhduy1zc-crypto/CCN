@@ -263,6 +263,10 @@ func _build_environment_and_lighting() -> void:
 	env.fog_density = 0.010
 	env.fog_sky_affect = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.18
+	env.glow_hdr_threshold = 0.88
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"

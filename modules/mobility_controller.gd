@@ -65,7 +65,11 @@ func end(reason: String, world_area, at: Vector2) -> Dictionary:
 	var landing: Vector2 = at
 	# Never land inside shallow water or low obstacles. Also reject sealed walls.
 	if world_area != null and not world_area.is_walkable_world(at, "ground"):
-		landing = safe_ground if world_area.is_walkable_world(safe_ground, "ground") else world_area.spawn_point()
+		if world_area.is_walkable_world(safe_ground, "ground"):
+			landing = safe_ground
+		else:
+			var sp: Variant = world_area.spawn_point()
+			landing = Vector2(float(sp.x), float(sp.z)) if sp is Vector3 else (sp as Vector2 if sp is Vector2 else Vector2.ZERO)
 	return {"ended": true, "reason": reason, "previous_mode": previous_mode, "landing": landing}
 
 func serialize() -> Dictionary:

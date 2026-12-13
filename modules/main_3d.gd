@@ -47,6 +47,8 @@ var _absorb_fx_timer: float = 0.0
 var _was_shield_active: bool = false
 var _camera_zoom: float = 1.0
 var _current_zone_id: String = "co_nguyet_trai"
+var _portal_prompt_cooldown: float = 0.0
+var _scout_ring_pool: Array[MeshInstance3D] = []
 
 var _jade_shield_mesh: MeshInstance3D
 var _jade_shield_mat: StandardMaterial3D
@@ -282,6 +284,7 @@ func _process(delta: float) -> void:
 
 	_update_player_auras(delta)
 	_update_zone_banner()
+	_check_cave_portal_entry(delta)
 	_update_camera(delta)
 
 func _update_mouse_aim_3d() -> void:
@@ -330,17 +333,29 @@ func _update_player_auras(delta: float) -> void:
 func _refresh_scout_rings() -> void:
 	if _scout_rings_root == null:
 		return
-	for child in _scout_rings_root.get_children():
-		child.queue_free()
+	for ring_node in _scout_ring_pool:
+		if is_instance_valid(ring_node):
+			ring_node.visible = false
 	if not scout_tracker.active():
 		return
-	for entry in scout_tracker.visible_markers(self):
+	var entries: Array[Dictionary] = scout_tracker.visible_markers(self)
+	for idx in range(entries.size()):
+		var entry: Dictionary = entries[idx]
 		var mp: Vector3 = entry["position"]
 		var col: Color = Color(1.0, 0.48, 0.34, 0.85) if bool(entry["danger"]) else (Color(0.98, 0.78, 0.42, 0.85) if str(entry["kind"]) == "enemy" else Color(0.45, 0.94, 0.62, 0.85))
-		var ring: MeshInstance3D = _make_ground_ring(0.75, 0.92, col)
+		var ring: MeshInstance3D
+		if idx < _scout_ring_pool.size() and is_instance_valid(_scout_ring_pool[idx]):
+			ring = _scout_ring_pool[idx]
+		else:
+			ring = _make_ground_ring(0.75, 0.92, col)
+			_scout_rings_root.add_child(ring)
+			_scout_ring_pool.append(ring)
+		var mat: StandardMaterial3D = ring.material_override as StandardMaterial3D
+		if mat != null:
+			mat.albedo_color = col
+			mat.emission = Color(col.r, col.g, col.b)
 		ring.visible = true
 		ring.position = mp + Vector3(0.0, 0.18, 0.0)
-		_scout_rings_root.add_child(ring)
 
 func _update_zone_banner() -> void:
 	if world == null or player == null:
@@ -729,13 +744,35 @@ func apply_dialog_choice(action_id: String) -> void:
 		"rumor":
 			_notice("Tin đồn: Thiết Bì Trư Vương đang chiếm khu đầm lầy Ngoại Trại, Cuồng Lang Vương chặn đường Tây!")
 
+func _check_cave_portal_entry(delta: float) -> void:
+	_portal_prompt_cooldown = maxf(0.0, _portal_prompt_cooldown - delta)
+	if dialog_open or world == null or player == null or hud == null or _portal_prompt_cooldown > 0.0:
+		return
+	if world.map_id != "bi_dong_hoa_tuu":
+		var dist_cave: float = Vector2(player.global_position.x, player.global_position.z + 96.0).length()
+		if dist_cave < 2.6:
+			_portal_prompt_cooldown = 2.5
+			var dlg: Dictionary = StoryQuestsScript.building_dialog("deep_cave", {"id": "deep_cave", "label": "Hang sâu · Hoa Tửu", "interact": "deep_cave"}, save_data)
+			hud.show_dialog("Hang sâu · Hoa Tửu", dlg.get("lines", []), dlg.get("options", []))
+	else:
+		var dist_exit: float = Vector2(player.global_position.x, player.global_position.z - 34.5).length()
+		if dist_exit < 2.4:
+			_portal_prompt_cooldown = 2.5
+			var dlg_exit: Dictionary = StoryQuestsScript.building_dialog("exit_cavern", {"id": "exit_cavern", "label": "Lối Ra Thanh Mao Sơn", "interact": "exit_cavern"}, save_data)
+			hud.show_dialog("Lối Ra Thanh Mao Sơn", dlg_exit.get("lines", []), dlg_exit.get("options", []))
+
 func use_gu(slot: int) -> void:
-	if dialog_open or stun_timer > 0.0:
+	if dialog_open or stun_timer > 0.0 or player == null or world == null or actors_root == null:
+		return
+	if slot < 0 or slot >= save_data.inventory.loadout.size():
 		return
 	if save_data.cultivation.absorbing:
 		_notice("Đang hấp thu nguyên thạch — chờ hoàn tất hoặc chịu đòn để ngắt")
 		return
 	var gu_id: String = save_data.inventory.loadout[slot]
+	if gu_id == "":
+		_notice("Ô %d chưa gán Cổ trùng" % slot)
+		return
 	var spec: Dictionary = gu_system.database.get(gu_id, {})
 	var effect_key: String = str(spec.get("effect_key", ""))
 	if effect_key in ["sword_flight", "wing_flight"]:
@@ -748,6 +785,9 @@ func use_gu(slot: int) -> void:
 			return
 		if mobility.active():
 			_notice("Đang sử dụng Cổ di chuyển khác — bấm lại ô đang bay để thu hồi")
+			return
+		if not world.allows_aerial():
+			_notice("Trong sơn động chật hẹp không thể thi triển %s" % str(spec.get("name", gu_id)))
 			return
 	var result: Dictionary = gu_system.activate(slot, save_data, elapsed)
 	if result.is_empty():
@@ -953,6 +993,7 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 		for ring in _scout_rings_root.get_children():
 			_scout_rings_root.remove_child(ring)
 			ring.queue_free()
+	_scout_ring_pool.clear()
 	if world != null:
 		remove_child(world)
 		world.queue_free()

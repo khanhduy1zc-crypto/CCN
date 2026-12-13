@@ -21,6 +21,7 @@ var map_data: Dictionary = {"name": "Cổ Nguyệt Sơn Trại · Thanh Mao Sơn
 
 var _water_material: StandardMaterial3D = null
 var _water_time: float = 0.0
+var _mist_nodes: Array[Node3D] = []
 var _mats: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -37,14 +38,19 @@ func _ready() -> void:
 	_build_market_and_west_zone()
 	_build_mountain_and_summit_zone()
 	_build_perimeter_cliffs_and_forest()
+	_build_mist_drifts()
 	_populate_npcs_metadata()
 	_populate_enemies_metadata()
 	_populate_resources_metadata()
 
 func _process(delta: float) -> void:
+	_water_time += delta
 	if _water_material != null:
-		_water_time += delta
 		_water_material.uv1_offset = Vector3(sin(_water_time * 0.35) * 0.08, _water_time * 0.22, 0.0)
+	for i in range(_mist_nodes.size()):
+		var mist: Node3D = _mist_nodes[i]
+		if is_instance_valid(mist):
+			mist.position.x += sin(_water_time * 0.22 + float(i) * 1.1) * delta * 0.32
 
 # ---------------------------------------------------------------------------
 # Pure Analytical Terrain, River, Bridge, Zone & Biome Color Queries
@@ -321,22 +327,22 @@ func _make_mat(albedo: Color, rough: float = 0.85, metal: float = 0.0, emit: Col
 	return mat
 
 func _init_materials() -> void:
-	_mats["plaster"] = _make_mat(Color(0.86, 0.82, 0.74), 0.90)
-	_mats["plaster_warm"] = _make_mat(Color(0.82, 0.74, 0.62), 0.90)
-	_mats["wood"] = _make_mat(Color(0.36, 0.22, 0.13), 0.82)
-	_mats["wood_dark"] = _make_mat(Color(0.24, 0.14, 0.09), 0.85)
-	_mats["pillar_red"] = _make_mat(Color(0.55, 0.16, 0.14), 0.65)
-	_mats["roof_jade"] = _make_mat(Color(0.19, 0.31, 0.30), 0.68)
-	_mats["roof_slate"] = _make_mat(Color(0.24, 0.26, 0.29), 0.72)
-	_mats["roof_crimson"] = _make_mat(Color(0.45, 0.17, 0.15), 0.68)
-	_mats["roof_thatch"] = _make_mat(Color(0.58, 0.47, 0.28), 0.92)
-	_mats["stone"] = _make_mat(Color(0.52, 0.51, 0.48), 0.88)
-	_mats["stone_dark"] = _make_mat(Color(0.34, 0.35, 0.37), 0.92)
-	_mats["stone_moss"] = _make_mat(Color(0.36, 0.42, 0.32), 0.92)
-	_mats["bamboo_stalk"] = _make_mat(Color(0.30, 0.54, 0.23), 0.65)
-	_mats["bamboo_leaf"] = _make_mat(Color(0.22, 0.47, 0.20), 0.82)
-	_mats["pine_leaf"] = _make_mat(Color(0.14, 0.28, 0.17), 0.88)
-	_mats["broad_leaf"] = _make_mat(Color(0.20, 0.42, 0.19), 0.84)
+	_mats["plaster"] = _make_mat(Color(0.88, 0.83, 0.72), 0.90)
+	_mats["plaster_warm"] = _make_mat(Color(0.83, 0.74, 0.60), 0.90)
+	_mats["wood"] = _make_mat(Color(0.35, 0.21, 0.13), 0.82)
+	_mats["wood_dark"] = _make_mat(Color(0.22, 0.13, 0.09), 0.85)
+	_mats["pillar_red"] = _make_mat(Color(0.56, 0.17, 0.14), 0.65)
+	_mats["roof_jade"] = _make_mat(Color(0.16, 0.28, 0.27), 0.68)
+	_mats["roof_slate"] = _make_mat(Color(0.22, 0.24, 0.27), 0.72)
+	_mats["roof_crimson"] = _make_mat(Color(0.46, 0.18, 0.15), 0.68)
+	_mats["roof_thatch"] = _make_mat(Color(0.58, 0.46, 0.27), 0.92)
+	_mats["stone"] = _make_mat(Color(0.50, 0.49, 0.45), 0.88)
+	_mats["stone_dark"] = _make_mat(Color(0.31, 0.32, 0.34), 0.92)
+	_mats["stone_moss"] = _make_mat(Color(0.34, 0.41, 0.31), 0.92)
+	_mats["bamboo_stalk"] = _make_mat(Color(0.28, 0.48, 0.24), 0.65)
+	_mats["bamboo_leaf"] = _make_mat(Color(0.22, 0.40, 0.21), 0.82)
+	_mats["pine_leaf"] = _make_mat(Color(0.12, 0.24, 0.17), 0.88)
+	_mats["broad_leaf"] = _make_mat(Color(0.19, 0.38, 0.20), 0.84)
 	_mats["lantern_glow"] = _make_mat(Color(1.0, 0.82, 0.42), 0.30, 0.0, Color(1.0, 0.68, 0.22), 2.6)
 	_mats["fire_glow"] = _make_mat(Color(1.0, 0.55, 0.16), 0.35, 0.0, Color(1.0, 0.42, 0.10), 3.0)
 	_mats["cave_jade"] = _make_mat(Color(0.28, 0.85, 0.68), 0.25, 0.0, Color(0.22, 0.78, 0.60), 2.2)
@@ -348,11 +354,11 @@ func _init_materials() -> void:
 
 func _build_environment_and_lighting() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.52, 0.74)
-	sky_mat.sky_horizon_color = Color(0.75, 0.84, 0.82)
-	sky_mat.ground_bottom_color = Color(0.22, 0.28, 0.23)
-	sky_mat.ground_horizon_color = Color(0.64, 0.73, 0.70)
-	sky_mat.sun_angle_max = 28.0
+	sky_mat.sky_top_color = Color(0.38, 0.50, 0.56)
+	sky_mat.sky_horizon_color = Color(0.84, 0.85, 0.78)
+	sky_mat.ground_bottom_color = Color(0.22, 0.26, 0.22)
+	sky_mat.ground_horizon_color = Color(0.72, 0.74, 0.66)
+	sky_mat.sun_angle_max = 26.0
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
@@ -361,15 +367,19 @@ func _build_environment_and_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.68
-	env.ambient_light_energy = 0.78
+	env.ambient_light_sky_contribution = 0.72
+	env.ambient_light_energy = 0.80
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color(0.72, 0.82, 0.80)
-	env.fog_light_energy = 0.85
-	env.fog_density = 0.0040
-	env.fog_sky_affect = 0.48
+	env.fog_light_color = Color(0.80, 0.83, 0.77)
+	env.fog_light_energy = 0.88
+	env.fog_density = 0.0052
+	env.fog_sky_affect = 0.58
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = true
+	env.glow_intensity = 0.42
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 0.92
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -378,12 +388,12 @@ func _build_environment_and_lighting() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
-	sun.light_color = Color(1.0, 0.93, 0.80)
-	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.90, 0.74)
+	sun.light_energy = 1.18
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 175.0
 	sun.shadow_bias = 0.03
-	sun.rotation = Vector3(-0.92, 0.58, 0.0)
+	sun.rotation = Vector3(-0.88, 0.58, 0.0)
 	add_child(sun)
 
 # ---------------------------------------------------------------------------
@@ -997,11 +1007,23 @@ func _build_deep_cave_arch(parent: Node3D, pos: Vector3) -> void:
 	root.position = pos
 	parent.add_child(root)
 
-	# Twin monolithic cavern pillars + rugged lintel + dark cave mouth recess
+	# Twin monolithic cavern pillars + rugged lintel + glowing jade-amber cave portal
 	_add_box_mesh(root, Vector3(-3.6, 3.2, 0.0), Vector3(3.2, 6.8, 4.4), _mats["stone_dark"])
 	_add_box_mesh(root, Vector3(3.6, 3.2, 0.0), Vector3(3.2, 6.8, 4.4), _mats["stone_dark"])
 	_add_box_mesh(root, Vector3(0.0, 6.4, -0.2), Vector3(10.6, 2.6, 5.0), _mats["stone_dark"])
-	_add_box_mesh(root, Vector3(0.0, 3.0, -1.6), Vector3(4.8, 5.6, 2.2), _make_mat(Color(0.04, 0.05, 0.06), 0.98))
+	_add_box_mesh(root, Vector3(0.0, 3.0, -2.0), Vector3(4.8, 5.6, 1.4), _make_mat(Color(0.04, 0.05, 0.06), 0.98))
+	_add_cyl_mesh(root, Vector3(0.0, 0.14, 0.4), 1.9, 2.1, 0.18, _mats["cave_jade"])
+
+	var portal_lbl := Label3D.new()
+	portal_lbl.text = "[E] Bước vào Bí Động Hoa Tửu"
+	portal_lbl.font_size = 44
+	portal_lbl.pixel_size = 0.015
+	portal_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	portal_lbl.modulate = Color(0.68, 0.98, 0.84)
+	portal_lbl.outline_modulate = Color(0.04, 0.08, 0.07)
+	portal_lbl.outline_size = 8
+	portal_lbl.position = Vector3(0.0, 4.4, 2.2)
+	root.add_child(portal_lbl)
 
 	# Eerie Hoa Tuu jade-amber braziers flanking cave entrance
 	for sx in [-2.6, 2.6]:
@@ -1009,12 +1031,15 @@ func _build_deep_cave_arch(parent: Node3D, pos: Vector3) -> void:
 		_add_sphere_mesh(root, Vector3(sx, 1.9, 2.4), 0.35, _mats["cave_jade"])
 	_add_omni_light(root, Vector3(0.0, 3.2, 2.6), Color(0.38, 0.92, 0.72), 17.0, 1.3)
 
+	# Keep center doorway open so player can walk into the cave mouth and trigger entry
 	var body := StaticBody3D.new()
 	body.name = "BuildingCollider_deep_cave"
 	body.collision_layer = 1
 	body.collision_mask = 0
 	root.add_child(body)
-	_add_box_collider(body, Vector3(0.0, 4.8, -0.5), Vector3(10.4, 10.0, 4.8), Vector3.ZERO)
+	_add_box_collider(body, Vector3(-3.6, 4.8, -0.2), Vector3(3.2, 10.0, 4.6), Vector3.ZERO)
+	_add_box_collider(body, Vector3(3.6, 4.8, -0.2), Vector3(3.2, 10.0, 4.6), Vector3.ZERO)
+	_add_box_collider(body, Vector3(0.0, 4.8, -2.3), Vector3(4.6, 10.0, 1.2), Vector3.ZERO)
 
 	buildings_meta.append({
 		"id": "deep_cave",
@@ -1464,3 +1489,35 @@ func _add_cyl_collider(body: StaticBody3D, pos: Vector3, radius: float, height: 
 	col.shape = shape
 	col.position = pos
 	body.add_child(col)
+
+func _build_mist_drifts() -> void:
+	var holder := Node3D.new()
+	holder.name = "CoPhongMistDrifts"
+	add_child(holder)
+	var mist_mat := StandardMaterial3D.new()
+	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mist_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mist_mat.albedo_color = Color(0.88, 0.90, 0.84, 0.11)
+	var spots: Array[Vector3] = [
+		Vector3(54.0, 0.9, 44.0),
+		Vector3(58.0, 1.0, 6.0),
+		Vector3(50.0, 1.1, -32.0),
+		Vector3(-12.0, 4.6, -54.0),
+		Vector3(10.0, 5.4, -78.0),
+		Vector3(0.0, 6.0, -93.0),
+		Vector3(-56.0, 1.5, -14.0),
+		Vector3(-42.0, 1.4, 52.0),
+	]
+	for idx in range(spots.size()):
+		var inst := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(22.0 + float(idx % 3) * 6.0, 14.0 + float(idx % 2) * 5.0)
+		inst.mesh = plane
+		inst.material_override = mist_mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inst.position = spots[idx]
+		inst.rotation.y = float(idx) * 0.45
+		holder.add_child(inst)
+		_mist_nodes.append(inst)

@@ -155,6 +155,22 @@ func _run() -> void:
 	if not _check(main.world != null and main.world.map_id != "bi_dong_hoa_tuu" and main.player.global_position.z < -70.0, "exit_hoa_tuu did not return near deep_cave"):
 		failures += 1
 
+	# 4) Regression: Gu keys 0..9 + mobility fallback Vector2 + auto cave portal trigger
+	main.start_mobility_qa()
+	for s in range(0, 10):
+		main.use_gu(s)
+	await process_frame
+	main.mobility.safe_ground = Vector2(999.0, 999.0)
+	var end_res: Dictionary = main.mobility.end("test", main.world, Vector2(999.0, 999.0))
+	if not _check(not bool(end_res.get("ended", false)) or end_res.get("landing") is Vector2, "mobility.end() landing must be Vector2"):
+		failures += 1
+	main._portal_prompt_cooldown = 0.0
+	main.player.global_position = Vector3(0.0, main.world.get_walkable_height(0.0, -95.2), -95.2)
+	main._check_cave_portal_entry(0.016)
+	if not _check(main.dialog_open, "Stepping into Hang sau mouth should open cavern entry dialog"):
+		failures += 1
+	main.hud.close_modal()
+
 	main.queue_free()
 	await process_frame
 	_restore_save()

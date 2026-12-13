@@ -295,7 +295,10 @@ func _process(delta: float) -> void:
 		return
 	var cult: Cultivation021 = game.save_data.cultivation
 	header_left.text = "PHƯƠNG NGUYÊN  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
-	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + str(game.area.map_data.get("name", "Thanh Mao Sơn") if game.area != null else "Thanh Mao Sơn")
+	var area_name: String = "Thanh Mao Sơn"
+	if game.area != null and is_instance_valid(game.area):
+		area_name = str(game.area.map_data.get("name", "Thanh Mao Sơn"))
+	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + area_name
 	hp_bar.max_value = float(game.save_data.max_hp)
 	hp_bar.value = float(game.save_data.hp)
 	essence_bar.max_value = maxf(1.0, cult.max_essence())
