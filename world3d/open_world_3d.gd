@@ -630,17 +630,27 @@ func _build_village_zone() -> void:
 	holder.name = "CoNguyetSonTrai"
 	add_child(holder)
 
-	# Central Moon-Stone Clan Monument at (0, 42)
+	# Central Wuxia Spirit Fountain & Winged Statue at (0, 42)
 	var plaza_y: float = get_terrain_height(0.0, 42.0)
 	var mono := Node3D.new()
 	mono.name = "ClanPlazaMonument"
 	mono.position = Vector3(0.0, plaza_y, 42.0)
 	holder.add_child(mono)
-	_add_cyl_mesh(mono, Vector3(0.0, 0.18, 0.0), 3.4, 3.8, 0.36, _mats["stone"])
-	_add_cyl_mesh(mono, Vector3(0.0, 0.48, 0.0), 2.1, 2.5, 0.32, _mats["stone_dark"])
-	_add_cyl_mesh(mono, Vector3(0.0, 1.55, 0.0), 0.45, 0.60, 2.0, _mats["stone"])
-	_add_cyl_mesh(mono, Vector3(0.0, 2.75, 0.0), 0.06, 0.48, 0.85, _mats["cave_jade"], Vector3.ZERO, 6)
-	_add_omni_light(mono, Vector3(0.0, 3.3, 0.0), Color(0.55, 0.90, 0.78), 11.0, 0.52)
+	_add_cyl_mesh(mono, Vector3(0.0, 0.22, 0.0), 3.6, 4.0, 0.44, _mats["stone"])
+	_add_cyl_mesh(mono, Vector3(0.0, 0.42, 0.0), 2.9, 3.0, 0.14, _mats["cave_jade"])
+	_add_cyl_mesh(mono, Vector3(0.0, 0.65, 0.0), 1.5, 1.9, 0.48, _mats["stone_dark"])
+	_add_cyl_mesh(mono, Vector3(0.0, 1.65, 0.0), 0.42, 0.58, 1.85, _mats["stone"])
+	# Winged jade-stone spirit crest on top
+	_add_sphere_mesh(mono, Vector3(0.0, 2.75, 0.0), 0.36, _mats["cave_jade"])
+	_add_box_mesh(mono, Vector3(-0.62, 2.82, 0.0), Vector3(0.95, 0.52, 0.14), _mats["stone"], Vector3(0.0, 0.0, 0.42))
+	_add_box_mesh(mono, Vector3(0.62, 2.82, 0.0), Vector3(0.95, 0.52, 0.14), _mats["stone"], Vector3(0.0, 0.0, -0.42))
+	_add_omni_light(mono, Vector3(0.0, 3.3, 0.0), Color(0.55, 0.90, 0.78), 11.0, 0.56)
+	for f_ang_i in range(4):
+		var fa: float = float(f_ang_i) * PI * 0.5 + PI * 0.25
+		var fx: float = cos(fa) * 5.2
+		var fz: float = sin(fa) * 5.2
+		_add_box_mesh(mono, Vector3(fx, 0.22, fz), Vector3(1.5, 0.38, 0.9), _mats["wood_dark"], Vector3(0.0, -fa, 0.0))
+		_add_sphere_mesh(mono, Vector3(fx, 0.52, fz), 0.24, _mats["flower_gold"] if f_ang_i % 2 == 0 else _mats["flower_plum"])
 	var mono_body := StaticBody3D.new()
 	mono_body.collision_layer = 1
 	mono_body.collision_mask = 0
@@ -700,6 +710,7 @@ func _build_village_zone() -> void:
 	_create_stone_gate(holder, Vector3(0.0, get_terrain_height(0.0, 12.0), 12.0), 0.0, 6.2)
 	_create_stone_gate(holder, Vector3(29.0, get_terrain_height(29.0, 46.0), 46.0), PI * 0.5, 5.8)
 	_create_stone_gate(holder, Vector3(-29.0, get_terrain_height(-29.0, 48.0), 48.0), PI * 0.5, 5.8)
+	_build_herb_garden_and_signposts(holder)
 
 func _build_traditional_building(parent: Node3D, b_id: String, label: String, interact: String, pos: Vector3, size: Vector3, rot_y: float, roof_mat: Material, two_tier: bool, add_light: bool, interact_rad: float) -> void:
 	var root := Node3D.new()
@@ -831,6 +842,7 @@ func _build_outpost_and_east_zone() -> void:
 	# Thiet Bi Tru Vuong Boss Clearing markers at (76, 10)
 	var boss_pos := Vector3(76.0, get_terrain_height(76.0, 10.0), 10.0)
 	_build_boar_clearing_props(holder, boss_pos)
+	_build_river_pier_and_waterfall(holder)
 
 	# Bamboo groves & mossy boulders across east valley (keeping river, bridges, roads & boss arena clear)
 	var grove_centers: Array[Vector2] = [
@@ -1676,3 +1688,79 @@ func _build_mist_drifts() -> void:
 		inst.rotation.y = float(idx) * 0.45
 		holder.add_child(inst)
 		_mist_nodes.append(inst)
+
+func _build_herb_garden_and_signposts(parent: Node3D) -> void:
+	var garden := Node3D.new()
+	garden.name = "HerbGarden"
+	var gx: float = -11.5
+	var gz: float = 51.0
+	garden.position = Vector3(gx, get_terrain_height(gx, gz), gz)
+	parent.add_child(garden)
+
+	for row in [-1.1, 1.1]:
+		_add_box_mesh(garden, Vector3(0.0, 0.14, row), Vector3(4.6, 0.24, 1.25), _mats["wood_dark"])
+		for cx in [-1.6, -0.5, 0.6, 1.7]:
+			_add_cone_mesh(garden, Vector3(cx, 0.45, row), 0.22, 0.48, _mats["bamboo_leaf"])
+			_add_sphere_mesh(garden, Vector3(cx, 0.62, row), 0.12, _mats["flower_gold"] if cx > 0.0 else _mats["flower_plum"])
+
+	_create_fence_line(parent, Vector2(gx - 2.8, gz - 2.3), Vector2(gx + 2.8, gz - 2.3), 4)
+	_create_fence_line(parent, Vector2(gx - 2.8, gz + 2.3), Vector2(gx + 2.8, gz + 2.3), 4)
+
+	var sign_coords: Array[Array] = [
+		[Vector2(5.2, 16.5), 0.2],
+		[Vector2(26.0, 42.5), -0.8],
+		[Vector2(-26.0, 43.5), 0.8]
+	]
+	for sc in sign_coords:
+		var sp: Vector2 = sc[0]
+		var sroot := Node3D.new()
+		sroot.position = Vector3(sp.x, get_terrain_height(sp.x, sp.y), sp.y)
+		sroot.rotation.y = float(sc[1])
+		parent.add_child(sroot)
+		_add_cyl_mesh(sroot, Vector3(0.0, 1.05, 0.0), 0.08, 0.10, 2.1, _mats["wood_dark"])
+		_add_box_mesh(sroot, Vector3(0.28, 1.82, 0.0), Vector3(1.15, 0.26, 0.08), _mats["wood"], Vector3(0.0, 0.0, 0.06))
+		_add_box_mesh(sroot, Vector3(-0.22, 1.48, 0.0), Vector3(1.05, 0.24, 0.08), _mats["wood"], Vector3(0.0, 0.0, -0.05))
+		_add_box_mesh(sroot, Vector3(0.24, 1.16, 0.0), Vector3(0.95, 0.22, 0.08), _mats["wood_dark"])
+
+func _build_river_pier_and_waterfall(parent: Node3D) -> void:
+	# Wooden pier + moored rowboat on south stretch (z = 68)
+	var pier_z: float = 68.0
+	var rcx: float = get_river_center_x(pier_z)
+	var pier := Node3D.new()
+	pier.name = "SouthRiverPier"
+	pier.position = Vector3(rcx - 5.2, WATER_LEVEL, pier_z)
+	parent.add_child(pier)
+
+	_add_box_mesh(pier, Vector3(2.2, 0.42, 0.0), Vector3(6.2, 0.22, 3.0), _mats["wood"])
+	for px in [-0.4, 2.2, 4.8]:
+		for pz in [-1.25, 1.25]:
+			_add_cyl_mesh(pier, Vector3(px, 0.15, pz), 0.14, 0.16, 1.45, _mats["wood_dark"])
+	_add_cyl_mesh(pier, Vector3(4.9, 1.35, -1.25), 0.08, 0.09, 2.1, _mats["wood_dark"])
+	_add_box_mesh(pier, Vector3(4.9, 2.15, -1.25), Vector3(0.26, 0.34, 0.26), _mats["lantern_glow"])
+	_add_omni_light(pier, Vector3(4.9, 2.2, -1.25), Color(1.0, 0.72, 0.32), 11.0, 0.75)
+
+	# Moored wooden rowboat
+	var boat := Node3D.new()
+	boat.name = "RiverRowboat"
+	boat.position = Vector3(rcx - 0.6, WATER_LEVEL + 0.08, pier_z + 2.8)
+	boat.rotation.y = 0.35
+	parent.add_child(boat)
+	_add_box_mesh(boat, Vector3(0.0, 0.16, 0.0), Vector3(2.8, 0.42, 1.25), _mats["wood_dark"])
+	_add_box_mesh(boat, Vector3(0.0, 0.36, 0.0), Vector3(2.4, 0.14, 0.96), _mats["wood"])
+
+	# Lily pad clusters on calm river water
+	for lp_i in range(10):
+		var lz: float = 55.0 + float(lp_i) * 2.2
+		var lcx: float = get_river_center_x(lz) + _rng.randf_range(-2.6, 2.6)
+		_add_cyl_mesh(parent, Vector3(lcx, WATER_LEVEL + 0.03, lz), 0.42, 0.42, 0.04, _mats["bamboo_leaf"], Vector3.ZERO, 8)
+
+	# Cascading waterfall down rocky cliff at north river bend (z = -34)
+	var wf_z: float = -34.0
+	var wf_x: float = get_river_center_x(wf_z) + 5.8
+	var wf := Node3D.new()
+	wf.name = "EastCliffWaterfall"
+	wf.position = Vector3(wf_x, WATER_LEVEL, wf_z)
+	parent.add_child(wf)
+	_add_box_mesh(wf, Vector3(1.2, 2.6, 0.0), Vector3(2.4, 5.4, 2.6), _mats["stone_moss"])
+	_add_box_mesh(wf, Vector3(-0.15, 2.4, 0.0), Vector3(0.32, 4.8, 1.85), _mats["cave_jade"], Vector3(0.0, 0.0, 0.24))
+	_add_cyl_mesh(wf, Vector3(-0.95, 0.08, 0.0), 1.4, 1.8, 0.14, _mats["plaster"])

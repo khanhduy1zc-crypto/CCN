@@ -5,6 +5,24 @@ class_name WuxiaStyle3D
 # inspired by Hero's Adventure (Dai Hiep Lap Chi Truyen).
 
 static var _shader_cache: Dictionary = {}
+static var _tex_cache: Dictionary = {}
+
+static func _load_wuxia_tex(filename: String) -> Texture2D:
+	if _tex_cache.has(filename):
+		return _tex_cache[filename] as Texture2D
+	var res_path: String = "res://assets/wuxia_textures/" + filename
+	var tex: Texture2D = null
+	if ResourceLoader.exists(res_path):
+		tex = ResourceLoader.load(res_path) as Texture2D
+	if tex == null:
+		var abs_path: String = ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			var img := Image.load_from_file(abs_path)
+			if img != null and not img.is_empty():
+				img.generate_mipmaps()
+				tex = ImageTexture.create_from_image(img)
+	_tex_cache[filename] = tex
+	return tex
 
 static func _get_cached_shader(key: String, code_lines: PackedStringArray) -> Shader:
 	if _shader_cache.has(key):
@@ -33,10 +51,15 @@ static func _append_cel_light_lines(lines: PackedStringArray, key_gain: float, p
 	lines.append("}")
 
 static func make_open_world_terrain_material() -> ShaderMaterial:
-	var key := "open_world_terrain"
+	var key := "open_world_terrain_tex_v2"
 	var lines := PackedStringArray([
 		"shader_type spatial;",
 		"render_mode blend_mix, depth_draw_opaque, cull_back;",
+		"",
+		"uniform sampler2D u_grass_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform sampler2D u_road_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform sampler2D u_cliff_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform float u_use_tex = 0.0;",
 		"",
 		"varying vec3 v_world_pos;",
 		"varying vec3 v_world_normal;",
@@ -75,10 +98,12 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"\tfloat green_dom = clamp((base_srgb.g - max(base_srgb.r, base_srgb.b) * 0.90) * 6.5, 0.0, 1.0);",
 		"\tfloat sat = max(max(base_srgb.r, base_srgb.g), base_srgb.b) - min(min(base_srgb.r, base_srgb.g), base_srgb.b);",
 		"\tfloat road_mask = (1.0 - smoothstep(0.05, 0.16, sat)) * smoothstep(0.34, 0.46, base_srgb.r) * (1.0 - rock_mask);",
-		"\t// Painterly grass brush strokes & sunlit meadow highlights",
+		"\t// Painterly grass brush strokes & sunlit meadow highlights + AI grass texture",
 		"\tvec3 meadow_tint = mix(base * vec3(0.86, 0.94, 0.88), base * vec3(1.16, 1.14, 0.88), smoothstep(0.35, 0.72, n_brush));",
 		"\tmeadow_tint = mix(meadow_tint, meadow_tint * 1.10, smoothstep(0.55, 0.85, n_macro) * 0.45);",
-		"\tvec3 col = mix(base, meadow_tint, green_dom * 0.82);",
+		"\tvec3 grass_sample = texture(u_grass_tex, wp * 0.12).rgb;",
+		"\tmeadow_tint = mix(meadow_tint, meadow_tint * mix(vec3(0.75), grass_sample * 1.35, 0.85), u_use_tex * 0.68);",
+		"\tvec3 col = mix(base, meadow_tint, green_dom * 0.85);",
 		"\t// Painterly earth, pebble & dry-brush variation on clearings and banks",
 		"\tfloat dirt_mask = clamp((1.0 - green_dom) * (1.0 - road_mask) * (1.0 - rock_mask), 0.0, 1.0);",
 		"\tfloat pebble_n = hash21(floor(wp * 2.1 + vec2(n_macro * 2.0, -n_macro * 1.5)));",
@@ -86,8 +111,10 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"\tvec3 earth_tint = mix(base * vec3(0.80, 0.78, 0.74), base * vec3(1.18, 1.12, 0.96), smoothstep(0.28, 0.76, n_brush));",
 		"\tearth_tint *= mix(0.92, 1.08, n_fine);",
 		"\tearth_tint = mix(earth_tint, earth_tint * vec3(0.72, 0.70, 0.68), pebble_dot * 0.42);",
+		"\tvec3 road_sample = texture(u_road_tex, wp * 0.14).rgb;",
+		"\tearth_tint = mix(earth_tint, road_sample * 0.82, u_use_tex * 0.42);",
 		"\tcol = mix(col, earth_tint, dirt_mask * 0.88);",
-		"\t// Stylized flagstone / cobblestone joints on roads and village plaza",
+		"\t// Stylized flagstone / cobblestone joints on roads and village plaza + AI road texture",
 		"\tvec2 stone_uv = wp * 0.78;",
 		"\tvec2 cell_id = floor(stone_uv);",
 		"\tvec2 cell_f = fract(stone_uv);",
@@ -96,11 +123,14 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"\tfloat seam = smoothstep(0.42, 0.49, max(st.x, st.y));",
 		"\tfloat stone_var = mix(0.92, 1.08, hash21(cell_id + 13.7));",
 		"\tvec3 flagstone = col * stone_var * mix(1.0, 0.72, seam * 0.85);",
+		"\tflagstone = mix(flagstone, road_sample * 0.88, u_use_tex * 0.58);",
 		"\tcol = mix(col, flagstone, road_mask * 0.85);",
-		"\t// Chiseled granite cliff strata on steep slopes",
+		"\t// Chiseled granite cliff strata on steep slopes + AI cliff moss texture",
 		"\tfloat strata = sin(v_world_pos.y * 2.4 + n_macro * 3.5) * 0.5 + 0.5;",
 		"\tfloat strata_band = smoothstep(0.35, 0.65, strata);",
+		"\tvec3 cliff_sample = texture(u_cliff_tex, vec2(wp.x + wp.y, v_world_pos.y * 1.4) * 0.16).rgb;",
 		"\tvec3 cliff_col = mix(col * 0.76, col * 1.14, strata_band) * mix(0.90, 1.08, n_fine);",
+		"\tcliff_col = mix(cliff_col, cliff_col * (cliff_sample * 1.45), u_use_tex * 0.55);",
 		"\tcol = mix(col, cliff_col, rock_mask);",
 		"\t// Wet riverbank darkening near WATER_LEVEL (0.15)",
 		"\tfloat bank_ao = 1.0 - smoothstep(-0.20, 0.52, v_world_pos.y);",
@@ -118,6 +148,14 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 	_append_cel_light_lines(lines, 0.48, 0.40, 0.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_cached_shader(key, lines)
+	var g_tex := _load_wuxia_tex("grass_meadow.png")
+	var r_tex := _load_wuxia_tex("dirt_cobble_road.png")
+	var c_tex := _load_wuxia_tex("cliff_stone_moss.png")
+	if g_tex != null and r_tex != null and c_tex != null:
+		mat.set_shader_parameter("u_grass_tex", g_tex)
+		mat.set_shader_parameter("u_road_tex", r_tex)
+		mat.set_shader_parameter("u_cliff_tex", c_tex)
+		mat.set_shader_parameter("u_use_tex", 1.0)
 	return mat
 
 static func make_cavern_terrain_material() -> ShaderMaterial:
@@ -194,7 +232,7 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 	return mat
 
 static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone", rough: float = 0.78, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> ShaderMaterial:
-	var key := "wuxia_prop_v1"
+	var key := "wuxia_prop_tex_v2"
 	var lines := PackedStringArray([
 		"shader_type spatial;",
 		"render_mode blend_mix, depth_draw_opaque, cull_back;",
@@ -204,6 +242,9 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"uniform float u_emit_energy = 0.0;",
 		"uniform float u_roughness = 0.78;",
 		"uniform int u_style = 0;",
+		"uniform sampler2D u_wood_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform sampler2D u_stone_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform float u_use_tex = 0.0;",
 		"",
 		"varying vec3 v_world_pos;",
 		"varying vec3 v_world_normal;",
@@ -230,9 +271,11 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t\tcol *= mix(0.94, 1.05, brush * 0.5 + 0.5);",
 		"\t\tcol = mix(col, col * vec3(0.82, 0.84, 0.78), base_damp * 0.25);",
 		"\t} else if (u_style == 2) {",
-		"\t\t// Lacquered wood grain streaks",
+		"\t\t// Lacquered wood grain streaks + AI wood planks texture",
 		"\t\tfloat grain = sin(UV.x * 38.0 + sin(UV.y * 9.0) * 1.4) * 0.5 + 0.5;",
+		"\t\tvec3 w_tex = texture(u_wood_tex, UV * 1.6).rgb;",
 		"\t\tcol *= mix(0.86, 1.12, grain);",
+		"\t\tcol = mix(col, col * (w_tex * 1.45), u_use_tex * 0.52);",
 		"\t} else if (u_style == 3) {",
 		"\t\t// Glazed Chinese roof tiles (crisp curved ribs + stepped horizontal courses)",
 		"\t\tfloat rib_wave = sin(UV.x * 50.265) * 0.5 + 0.5;",
@@ -247,12 +290,14 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t\tfloat layer = smoothstep(0.82, 0.95, fract(UV.y * 7.0));",
 		"\t\tcol *= mix(0.82, 1.16, straw) * mix(1.0, 0.74, layer);",
 		"\t} else if (u_style == 5) {",
-		"\t\t// Chiseled stone block joints",
+		"\t\t// Chiseled stone block joints + AI mossy stone texture",
 		"\t\tvec2 b_uv = v_world_pos.xz * 0.9 + vec2(v_world_pos.y * 1.3, v_world_pos.y * 0.7);",
 		"\t\tvec2 bf = abs(fract(b_uv) - 0.5);",
 		"\t\tfloat seam = smoothstep(0.43, 0.49, max(bf.x, bf.y));",
 		"\t\tfloat speck = hash21(floor(b_uv * 2.0));",
+		"\t\tvec3 s_tex = texture(u_stone_tex, b_uv * 0.35).rgb;",
 		"\t\tcol *= mix(0.90, 1.08, speck) * mix(1.0, 0.74, seam * 0.8);",
+		"\t\tcol = mix(col, col * (s_tex * 1.38), u_use_tex * 0.45);",
 		"\t} else if (u_style == 6) {",
 		"\t\t// Stylized wuxia foliage mottling + sunlit crown lift (matte, no plastic sheen)",
 		"\t\tfloat leaf_pat = sin(v_world_pos.x * 4.5 + v_world_pos.z * 3.8) * cos(v_world_pos.y * 5.2);",
@@ -308,13 +353,22 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 	mat.set_shader_parameter("u_emit_energy", emit_energy)
 	mat.set_shader_parameter("u_roughness", rough)
 	mat.set_shader_parameter("u_style", style_int)
+	var wood_tex := _load_wuxia_tex("wood_planks_roof.png")
+	var stone_tex := _load_wuxia_tex("cliff_stone_moss.png")
+	if wood_tex != null and stone_tex != null:
+		mat.set_shader_parameter("u_wood_tex", wood_tex)
+		mat.set_shader_parameter("u_stone_tex", stone_tex)
+		mat.set_shader_parameter("u_use_tex", 1.0)
 	return mat
 
 static func make_river_water_material() -> ShaderMaterial:
-	var key := "wuxia_river_water"
+	var key := "wuxia_river_water_tex_v2"
 	var lines := PackedStringArray([
 		"shader_type spatial;",
 		"render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;",
+		"",
+		"uniform sampler2D u_water_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform float u_use_tex = 0.0;",
 		"",
 		"varying vec3 v_world_pos;",
 		"",
@@ -348,6 +402,8 @@ static func make_river_water_material() -> ShaderMaterial:
 		"\tvec3 mid_teal = vec3(0.04, 0.26, 0.27);",
 		"\tvec3 shallow_col = vec3(0.10, 0.39, 0.34);",
 		"\tvec3 col = mix(deep_jade, mid_teal, smoothstep(-0.4, 0.4, sin(wp.y * 0.12 + warp * 0.25)));",
+		"\tvec3 tex_water = texture(u_water_tex, vec2(wp.x * 0.09, wp.y * 0.09 - TIME * 0.06)).rgb;",
+		"\tcol = mix(col, tex_water * 0.72, u_use_tex * 0.52);",
 		"\tcol = mix(col, shallow_col, shallow * 0.76);",
 		"\tcol = mix(col, vec3(0.56, 0.82, 0.76), ink_streaks * 0.42);",
 		"\tcol = mix(col, vec3(0.84, 0.93, 0.88), foam * 0.82);",
@@ -364,6 +420,10 @@ static func make_river_water_material() -> ShaderMaterial:
 	_append_cel_light_lines(lines, 0.36, 0.36, 0.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_cached_shader(key, lines)
+	var w_tex := _load_wuxia_tex("water_lily_teal.png")
+	if w_tex != null:
+		mat.set_shader_parameter("u_water_tex", w_tex)
+		mat.set_shader_parameter("u_use_tex", 1.0)
 	return mat
 
 static func make_wine_spirit_material() -> ShaderMaterial:
