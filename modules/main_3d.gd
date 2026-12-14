@@ -16,7 +16,7 @@ const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
 const AttackTargetingScript: GDScript = preload("res://world/attack_targeting.gd")
 
 const SHAKE_DURATION: float = 0.12
-const BASE_CAM_OFFSET: Vector3 = Vector3(0.0, 14.5, 11.8)
+const BASE_CAM_OFFSET: Vector3 = Vector3(0.0, 12.8, 12.2)
 
 var save_data: SaveData021 = SaveData021.new()
 var gu_system: GuSystem021 = GuSystem021.new()
@@ -77,6 +77,8 @@ func _ready() -> void:
 	actors_root = $ActorsAndObjects
 	camera = $Camera3D
 	camera.fov = 42.0
+	camera.near = 0.25
+	camera.far = 420.0
 
 	player = PlayerScript.new()
 	player.name = "Player"
@@ -447,7 +449,9 @@ func _snap_camera_to_player() -> void:
 	var air_t: float = clampf(player.get_air_height() / 5.2, 0.0, 1.0)
 	var cam_offset: Vector3 = BASE_CAM_OFFSET.lerp(BASE_CAM_OFFSET + Vector3(0.0, 2.8, 2.4), air_t)
 	var look_y: float = lerpf(0.85, -1.15, air_t)
-	camera.global_position = target + cam_offset * _camera_zoom
+	var cam_pos: Vector3 = target + cam_offset * _camera_zoom
+	cam_pos = _clamp_camera_pos(cam_pos)
+	camera.global_position = cam_pos
 	camera.look_at(target + Vector3(0.0, look_y, 0.0), Vector3.UP)
 
 func _update_camera(delta: float) -> void:
@@ -466,9 +470,21 @@ func _update_camera(delta: float) -> void:
 	var look_y: float = lerpf(0.85, -1.15, air_t)
 	var lead: Vector3 = Vector3(player.facing.x, 0.0, player.facing.z) * 1.15
 	var focus: Vector3 = player.global_position + lead * 0.45
-	var desired_pos: Vector3 = focus + cam_offset * _camera_zoom + shake_offset
+	var desired_pos: Vector3 = _clamp_camera_pos(focus + cam_offset * _camera_zoom + shake_offset)
 	camera.global_position = camera.global_position.lerp(desired_pos, minf(1.0, delta * 9.5))
 	camera.look_at(focus + Vector3(0.0, look_y, 0.0) + shake_offset * 0.35, Vector3.UP)
+
+func _clamp_camera_pos(cam_pos: Vector3) -> Vector3:
+	var out: Vector3 = cam_pos
+	if world != null and world.has_method("get_terrain_height"):
+		var half_lim: float = 138.0
+		if "WORLD_HALF" in world:
+			half_lim = float(world.WORLD_HALF) + 28.0
+		out.x = clampf(out.x, -half_lim, half_lim)
+		out.z = clampf(out.z, -half_lim, half_lim)
+		var ground_y: float = float(world.get_terrain_height(out.x, out.z))
+		out.y = maxf(out.y, ground_y + 5.5)
+	return out
 
 func _read_move_input() -> Vector2:
 	var desired := Vector2.ZERO

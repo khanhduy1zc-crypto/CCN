@@ -34,6 +34,9 @@ var world_map
 var header_panel: Panel
 var bottom_panel: Panel
 var zone_panel: Panel
+var quest_panel: Panel
+var hint_panel: Panel
+var hint_label: Label
 var hp_bar: ProgressBar
 var boss_bar: ProgressBar
 var essence_bar: ProgressBar
@@ -128,9 +131,13 @@ func _make_ui() -> void:
 	header_panel = _panel()
 	bottom_panel = _panel()
 	zone_panel = _panel()
-	header_left = _label("", 16)
-	header_right = _label("", 16)
+	quest_panel = _panel( )
+	hint_panel = _panel()
+	header_left = _label("", 14)
+	header_right = _label("", 13)
 	header_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	header_right.clip_text = true
+	header_right.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hero_portrait = _portrait_widget(ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.PLAYER_ID))
 	hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero_portrait)
@@ -151,9 +158,12 @@ func _make_ui() -> void:
 	shield_label = _label("", 13)
 	add_child(shield_label)
 	quest_label = _label("", 13)
-	quest_label.add_theme_color_override("font_color", Color(0.76, 0.94, 0.82))
+	quest_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.84))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(quest_label)
+	hint_label = _label("[B] Túi   [M] Bản đồ   [K] Cổ trùng   [E] Tương tác", 13)
+	hint_label.add_theme_color_override("font_color", Color(0.88, 0.85, 0.75))
+	add_child(hint_label)
 	boss_bar = _meter(Color("d9a76a"))
 	boss_bar.visible = false
 	minimap = MiniMapController0212.new()
@@ -219,26 +229,36 @@ func _layout_all() -> void:
 	var h: float = get_viewport_rect().size.y
 	touch_mode = mode == "mobile" or (mode == "auto" and OS.has_feature("mobile"))
 	header_panel.position = Vector2(14, 12)
-	header_panel.size = Vector2(minf(350.0, w * 0.34), 150)
-	hero_portrait.position = header_panel.position + Vector2(9, 7)
-	hero_portrait.size = Vector2(66, 72)
-	header_left.position = header_panel.position + Vector2(79, 8)
-	header_left.size = Vector2(header_panel.size.x - 90, 71)
-	hp_bar.position = header_panel.position + Vector2(14, 84)
-	hp_bar.size = Vector2(header_panel.size.x - 28.0, 10)
-	essence_bar.position = header_panel.position + Vector2(14, 104)
-	essence_bar.size = Vector2(header_panel.size.x - 28.0, 10)
-	shield_label.position = header_panel.position + Vector2(14, 121)
-	shield_label.size = Vector2(header_panel.size.x - 28, 20)
-	if quest_label != null:
-		quest_label.position = Vector2(header_panel.position.x + 4.0, header_panel.position.y + header_panel.size.y + 4.0)
-		quest_label.size = Vector2(maxf(340.0, header_panel.size.x + 80.0), 40.0)
-	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 14)
+	header_panel.size = Vector2(minf(316.0, w * 0.30), 114)
+	hero_portrait.position = header_panel.position + Vector2(8, 8)
+	hero_portrait.size = Vector2(58, 62)
+	header_left.position = header_panel.position + Vector2(72, 6)
+	header_left.size = Vector2(header_panel.size.x - 80, 62)
+	hp_bar.position = header_panel.position + Vector2(12, 74)
+	hp_bar.size = Vector2(header_panel.size.x - 24.0, 9)
+	essence_bar.position = header_panel.position + Vector2(12, 87)
+	essence_bar.size = Vector2(header_panel.size.x - 24.0, 9)
+	shield_label.position = header_panel.position + Vector2(12, 97)
+	shield_label.size = Vector2(header_panel.size.x - 24, 16)
+	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 12)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
-	zone_panel.position = Vector2(w - 232, 160)
-	zone_panel.size = Vector2(218, 34)
-	header_right.position = zone_panel.position + Vector2(8, 4)
+	zone_panel.position = Vector2(w - 232, 156)
+	zone_panel.size = Vector2(218, 30)
+	header_right.position = zone_panel.position + Vector2(8, 3)
 	header_right.size = zone_panel.size - Vector2(16, 4)
+	if quest_panel != null:
+		quest_panel.position = Vector2(w - 246, 228)
+		quest_panel.size = Vector2(232, 94)
+	if quest_label != null:
+		quest_label.position = Vector2(w - 236, 234)
+		quest_label.size = Vector2(212, 82)
+	if hint_panel != null and hint_label != null:
+		hint_panel.visible = not touch_mode
+		hint_label.visible = not touch_mode
+		hint_panel.position = Vector2(14, h - 42)
+		hint_panel.size = Vector2(368, 30)
+		hint_label.position = hint_panel.position + Vector2(10, 5)
+		hint_label.size = hint_panel.size - Vector2(20, 6)
 	boss_portrait.position = Vector2(w * 0.38 - 41, 14)
 	boss_portrait.size = Vector2(38, 45)
 	boss_label.position = Vector2(w * 0.38, 18)
@@ -249,8 +269,12 @@ func _layout_all() -> void:
 	banner.size = Vector2(w * 0.34, 48)
 	toast.position = Vector2(w * 0.24, h * 0.67)
 	toast.size = Vector2(w * 0.52, 44)
-	bottom_panel.position = Vector2(w * 0.5 - (132.0 if touch_mode else 275.0), h - (125.0 if touch_mode else 79.0))
-	bottom_panel.size = Vector2(264.0 if touch_mode else 550.0, 110.0 if touch_mode else 69.0)
+	if touch_mode:
+		bottom_panel.position = Vector2(w * 0.5 - 132.0, h - 125.0)
+		bottom_panel.size = Vector2(264.0, 110.0)
+	else:
+		bottom_panel.position = Vector2(w - 504.0 - 14.0, h - 62.0)
+		bottom_panel.size = Vector2(504.0, 52.0)
 	joystick.position = Vector2(22, h - 195)
 	joystick.size = Vector2(150, 150)
 	var button_size: Vector2 = Vector2(62, 54)
@@ -261,14 +285,14 @@ func _layout_all() -> void:
 		button.size = button_size
 	for item in mobile_controls:
 		item.visible = touch_mode
-	buttons["Menu"].position = Vector2(w - 232, 199)
+	buttons["Menu"].position = Vector2(w - 232, 190)
 	buttons["Menu"].size = Vector2(40, 32)
-	buttons["Map"].position = Vector2(w - 188, 199)
+	buttons["Map"].position = Vector2(w - 188, 190)
 	buttons["Map"].size = Vector2(115, 32)
-	buttons["Save"].position = Vector2(w - 69, 199)
+	buttons["Save"].position = Vector2(w - 69, 190)
 	buttons["Save"].size = Vector2(50, 32)
-	var slot_w: float = 52 if not touch_mode else 48
-	var slot_h: float = 44
+	var slot_w: float = 49 if not touch_mode else 48
+	var slot_h: float = 40 if not touch_mode else 44
 	for index in range(10):
 		var x: float = 0.0
 		var y: float = 0.0
@@ -276,8 +300,8 @@ func _layout_all() -> void:
 			x = w * 0.5 - slot_w * 2.5 + float(index % 5) * slot_w
 			y = h - 106 + float(index / 5) * 45
 		else:
-			x = w * 0.5 - slot_w * 5.0 + float(index) * slot_w
-			y = h - 62
+			x = (w - 504.0 - 14.0 + 7.0) + float(index) * slot_w
+			y = h - 56
 		skill_buttons[index].position = Vector2(x, y)
 		skill_buttons[index].size = Vector2(slot_w - 2, slot_h)
 	var modal_width: float = minf(w - 30.0, maxf(530.0, w * (0.82 if touch_mode or w < 1060 else 0.65)))
@@ -308,7 +332,7 @@ func _process(delta: float) -> void:
 		shield_label.text += "   ✦ %s · %.2f nguyên/giây · BẤM LẠI ĐỂ TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
 	if quest_label != null:
 		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
-		quest_label.text = "%s · %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
+		quest_label.text = "NHIỆM VỤ · %s\n• %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
 	var boss = game.get_active_boss()
 	boss_label.text = "%s  %d / %d HP" % [boss.display_title().to_upper(), int(boss.hp), int(boss.max_hp)] if boss != null else ""
 	boss_bar.visible = boss != null

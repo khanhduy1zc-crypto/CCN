@@ -503,7 +503,23 @@ func _build_north_inheritance_altar() -> void:
 	root.position = pos
 	add_child(root)
 
-	# Stepped jade-obsidian inheritance dais with lotus collar & stele cap
+	# Stepped jade-obsidian inheritance dais with Mossback Ruins accents
+	var dais_packed: PackedScene = load("res://assets/models3d/ruins/MR_Temple_Dais.gltf") as PackedScene
+	if dais_packed != null:
+		var dais_inst: Node3D = dais_packed.instantiate() as Node3D
+		if dais_inst != null:
+			dais_inst.position = Vector3(0.0, 0.72, 0.0)
+			dais_inst.scale = Vector3(0.95, 0.42, 0.95)
+			root.add_child(dais_inst)
+	var col_packed: PackedScene = load("res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf") as PackedScene
+	if col_packed != null:
+		for cx in [-4.8, 4.8]:
+			var ci: Node3D = col_packed.instantiate() as Node3D
+			if ci != null:
+				ci.position = Vector3(cx, 0.68, -1.6)
+				ci.rotation.y = 0.35 if cx < 0.0 else -0.35
+				ci.scale = Vector3(0.55, 0.58, 0.55)
+				root.add_child(ci)
 	_add_cyl_mesh(root, Vector3(0.0, 0.22, 0.0), 4.6, 5.0, 0.44, _mats["basalt"])
 	_add_cyl_mesh(root, Vector3(0.0, 0.56, 0.0), 3.0, 3.3, 0.28, _mats["stone_jade"])
 	_add_box_mesh(root, Vector3(0.0, 1.35, -0.6), Vector3(1.5, 1.6, 1.2), _mats["stone_carved"])
