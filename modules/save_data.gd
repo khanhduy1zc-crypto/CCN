@@ -56,8 +56,8 @@ func load_game() -> bool:
 	area_id = str(data.get("area_id", area_id))
 	if data.get("area_positions") is Dictionary:
 		area_positions = data["area_positions"].duplicate(true)
-	hp = clampi(int(data.get("hp", hp)), 0, 100)
 	max_hp = maxi(1, int(data.get("max_hp", max_hp)))
+	hp = clampi(int(data.get("hp", hp)), 1, max_hp)
 	control_mode = str(data.get("control_mode", control_mode))
 	if data.get("quest_progress") is Dictionary:
 		quest_progress = data["quest_progress"].duplicate(true)

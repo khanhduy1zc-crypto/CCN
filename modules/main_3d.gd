@@ -702,7 +702,7 @@ func _interact() -> void:
 			if kind == "inn":
 				hud.show_dialog(str(building.get("label", "Quán trọ")), ["Đèn lồng vẫn sáng, có thể thuê một gian phòng để nghỉ."], [{"id": "rest", "label": "Nghỉ trọ (2 nguyên thạch)"}])
 			elif kind == "shop":
-				hud.show_dialog(str(building.get("label", "Tiệm Cổ")), ["Quầy có thức ăn và nguyên liệu nuôi Cổ."], [{"id": "buy_herb", "label": "Mua 1 linh thảo (2 nguyên thạch)"}, {"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"}])
+				hud.show_dialog(str(building.get("label", "Tiệm Cổ Trùng")), ["Quầy có thức ăn, Cổ liệu và Cổ trùng. Có thể đổi vật phẩm săn thú lấy nguyên thạch."], _shop_dialog_options())
 			else:
 				var dlg: Dictionary = StoryQuestsScript.building_dialog(kind, building, save_data)
 				hud.show_dialog(str(building.get("label", "Công trình")), dlg.get("lines", ["Nơi yên tĩnh thích hợp tụ khí."]), dlg.get("options", []))
@@ -727,10 +727,7 @@ func _talk_to(info: Dictionary) -> void:
 			options = [{"id": "rest", "label": "Nghỉ (2 nguyên thạch)"}, {"id": "rumor", "label": "Hỏi tin"}]
 		"shop":
 			lines = ["Linh thảo tươi, Cổ liệu thô. Nguyên thạch trao tay, hàng trao tay.", "Các Cổ di chuyển chỉ phù hợp ngoài trại, nơi đủ khoảng trống."]
-			options = [{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"}, {"id": "buy_gu_material", "label": "Mua Cổ liệu (3 nguyên thạch)"}, {"id": "buy_hoa_tien", "label": "Hỏa Tiễn Cổ (8 nguyên thạch)"}, {"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"}]
-			if save_data.cultivation.rank >= 2:
-				options.append({"id": "buy_kiem_don", "label": "Kiếm Độn Cổ · 18 nguyên thạch"})
-				options.append({"id": "buy_canh_duc", "label": "Cánh Dực Cổ · 24 nguyên thạch"})
+			options = _shop_dialog_options()
 		"herbalist", "guard", "hunter", "cave":
 			var lore_dlg: Dictionary = StoryQuestsScript.npc_dialog(special, info, save_data)
 			lines = lore_dlg.get("lines", ["Thanh Mao Sơn gần đây nhiều dị động."])
@@ -740,6 +737,19 @@ func _talk_to(info: Dictionary) -> void:
 			lines = fallback_dlg.get("lines", ["Thanh Mao Sơn quanh năm sương phủ, dã lang rình rập ngoài trại."])
 			options = fallback_dlg.get("options", [])
 	hud.show_dialog(speaker_name, lines, options, info)
+
+func _shop_dialog_options() -> Array:
+	var options: Array = [
+		{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"},
+		{"id": "buy_gu_material", "label": "Mua Cổ liệu (3 nguyên thạch)"},
+		{"id": "buy_hoa_tien", "label": "Hỏa Tiễn Cổ (8 nguyên thạch)"},
+		{"id": "buy_thao_moc", "label": "Thảo Mộc Cổ (10 nguyên thạch)"},
+		{"id": "sell_beast_parts", "label": "Đổi vật phẩm săn thú -> Nguyên thạch"}
+	]
+	if save_data.cultivation.rank >= 2:
+		options.append({"id": "buy_kiem_don", "label": "Kiếm Độn Cổ · 18 nguyên thạch"})
+		options.append({"id": "buy_canh_duc", "label": "Cánh Dực Cổ · 24 nguyên thạch"})
+	return options
 
 func apply_dialog_choice(action_id: String) -> void:
 	match action_id:
@@ -837,6 +847,29 @@ func apply_dialog_choice(action_id: String) -> void:
 				save_now(false)
 			else:
 				_notice("Cần ít nhất 2 Cổ liệu và 1 Linh thảo để tinh luyện")
+		"sell_beast_parts":
+			var rates: Dictionary = {
+				"da_thu": 1,
+				"thit_rung": 1,
+				"nanh_soi": 2,
+				"thit_lon_rung": 1,
+				"da_lon_rung": 2,
+				"nanh_lon_rung": 3
+			}
+			var total_stones: int = 0
+			var total_items: int = 0
+			for item_id in rates.keys():
+				var qty: int = save_data.inventory.count(item_id)
+				if qty > 0 and save_data.inventory.spend(item_id, qty):
+					total_items += qty
+					total_stones += qty * int(rates[item_id])
+			if total_stones > 0:
+				save_data.inventory.add("nguyen_thach", total_stones)
+				GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.8, 0.0), "strength_burst")
+				_notice("Đã đổi %d vật phẩm săn thú lấy +%d nguyên thạch" % [total_items, total_stones])
+				save_now(false)
+			else:
+				_notice("Không có vật phẩm săn thú để đổi (Da, Thịt, Nanh)")
 		"shrine_meditate":
 			if save_data.inventory.spend("nguyen_thach", 1):
 				save_data.cultivation.essence = save_data.cultivation.max_essence()
@@ -866,12 +899,13 @@ func apply_dialog_choice(action_id: String) -> void:
 				hud.close_modal()
 				return
 			save_data.quest_progress["hoa_tuu_claimed"] = true
+			save_data.inventory.obtain_gu("tuu_trung")
 			save_data.inventory.add("nguyen_thach", 15)
 			save_data.cultivation.essence = save_data.cultivation.max_essence()
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
 			save_now(false)
 			hud.close_modal()
-			_notice("Tiếp nhận Truyền Thừa Hoa Tửu! +15 nguyên thạch & hồi đầy chân nguyên.")
+			_notice("Tiếp nhận Truyền Thừa Hoa Tửu! Nhận Tửu Trùng, +15 nguyên thạch & hồi đầy chân nguyên.")
 		"rumor":
 			_notice("Tin đồn: Thiết Bì Trư Vương đang chiếm khu đầm lầy Ngoại Trại, Cuồng Lang Vương chặn đường Tây!")
 
@@ -1024,7 +1058,12 @@ func get_skill_aim_vector() -> Vector3:
 				best_dist = xz_d
 				best_enemy = enemy_node
 		if best_enemy != null:
-			var target_pt: Vector3 = best_enemy.global_position + Vector3(0.0, 0.75, 0.0)
+			var target_pt: Vector3 = best_enemy.global_position + Vector3(0.0, 0.65, 0.0)
+			var vel_val: Variant = best_enemy.get("velocity")
+			if vel_val is Vector3:
+				var enemy_vel: Vector3 = vel_val
+				var lead_t: float = clampf(origin.distance_to(target_pt) / 21.0, 0.0, 0.45)
+				target_pt += Vector3(enemy_vel.x, 0.0, enemy_vel.z) * lead_t
 			var to_target: Vector3 = target_pt - origin
 			if to_target.length_squared() > 0.0001:
 				return to_target.normalized()

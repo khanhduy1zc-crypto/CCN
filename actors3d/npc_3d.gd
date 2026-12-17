@@ -194,7 +194,7 @@ func _ready() -> void:
 		nameplate = Label3D.new()
 		nameplate.name = "Nameplate"
 		nameplate.text = display_name
-		nameplate.position = Vector3(0.0, 1.98, 0.0)
+		nameplate.position = Vector3(0.0, 2.12, 0.0)
 		nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		nameplate.pixel_size = 0.0065
 		nameplate.font_size = 34
@@ -362,9 +362,11 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 		shin_l_rot.x = clampf(0.10 + maxf(0.0, -c) * 0.42, 0.04, 0.65)
 		shin_r_rot.x = clampf(0.10 + maxf(0.0, c) * 0.42, 0.04, 0.65)
 		arm_l_rot = Vector3(s * 0.36, 0.0, 0.09)
-		arm_r_rot = Vector3(-s * 0.36, 0.0, -0.09)
+		var npc_role: String = str(npc_info.get("role", "")).to_lower()
+		var arm_r_amp: float = 0.12 if npc_role in ["guard", "elder"] else 0.36
+		arm_r_rot = Vector3(-s * arm_r_amp, 0.0, -0.09)
 		forearm_l_rot.x = -0.28
-		forearm_r_rot.x = -0.28
+		forearm_r_rot.x = -0.34 if npc_role in ["guard", "elder"] else -0.28
 		hips_y = BASE_HIPS_Y + absf(s) * 0.024
 		torso_rot = Vector3(0.05, s * 0.05, 0.0)
 		hair_rot.x = 0.12 + absf(s) * 0.06

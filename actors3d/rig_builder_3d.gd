@@ -101,7 +101,9 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	var prop_role: String = str(palette.get("prop_role", "hero")).to_lower()
 
 	var robe_mat := _make_mat(robe_col, 0.62, 0.04)
-	var robe_dark_mat := _make_mat(robe_col.darkened(0.18), 0.68, 0.03)
+	robe_mat.rim = 0.36
+	var robe_dark_mat := _make_mat(robe_col.darkened(0.10), 0.68, 0.03)
+	robe_dark_mat.rim = 0.36
 	var under_mat := _make_mat(under_col, 0.56, 0.02)
 	var trim_mat := _make_mat(trim_col, 0.46, 0.16)
 	var sash_mat := _make_mat(sash_col, 0.50, 0.10)
@@ -109,7 +111,7 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	var jade_mat := _make_mat(Color(0.26, 0.78, 0.64), 0.24, 0.16, Color(0.16, 0.62, 0.50), 0.22)
 	var trouser_mat := _make_mat(trouser_col, 0.78, 0.02)
 	var boot_mat := _make_mat(boot_col, 0.48, 0.16)
-	var wrap_mat := _make_mat(trouser_col.lightened(0.14), 0.74, 0.04)
+	var wrap_mat := _make_mat(trouser_col.lightened(0.20), 0.74, 0.04)
 	var bracer_mat := _make_mat(boot_col.lightened(0.10), 0.42, 0.32)
 	var skin_mat := _make_mat(skin_col, 0.62, 0.02)
 	var hair_mat := _make_mat(hair_col, 0.52, 0.06)
@@ -212,17 +214,22 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	_add_mesh(head, "HairSideR", _sphere(0.072, 0.17, 10), hair_mat, Vector3(-0.118, 0.165, 0.014), Vector3.ZERO, true, Vector3(0.55, 1.0, 0.95))
 	_add_mesh(head, "BangL", _box(Vector3(0.040, 0.165, 0.030)), hair_mat, Vector3(0.104, 0.138, 0.095), Vector3(0.14, 0.22, 0.12))
 	_add_mesh(head, "BangR", _box(Vector3(0.040, 0.165, 0.030)), hair_mat, Vector3(-0.104, 0.138, 0.095), Vector3(0.14, -0.22, -0.12))
-	_add_mesh(head, "Topknot", _cyl(0.052, 0.068, 0.115, 12), hair_mat, Vector3(0.0, 0.348, -0.02))
-	_add_mesh(head, "TopknotCrownRing", _cyl(0.068, 0.074, 0.048, 12), gold_mat, Vector3(0.0, 0.314, -0.02))
-	_add_mesh(head, "TopknotCrownJade", _torus(0.062, 0.078, 12, 6), jade_mat, Vector3(0.0, 0.332, -0.02))
-	_add_mesh(head, "TopknotCrestGem", _sphere(0.016, 0.026, 8), pin_mat, Vector3(0.0, 0.322, 0.052))
-	_add_mesh(head, "HairPin", _cyl(0.009, 0.009, 0.23, 8), pin_mat, Vector3(0.0, 0.348, -0.02), Vector3(0.0, 0.0, PI * 0.5))
-	_add_mesh(head, "HairPinBeadL", _sphere(0.016, 0.028, 8), gold_mat, Vector3(0.118, 0.348, -0.02))
-	_add_mesh(head, "HairPinBeadR", _sphere(0.016, 0.028, 8), gold_mat, Vector3(-0.118, 0.348, -0.02))
+	if prop_role != "herbalist":
+		_add_mesh(head, "Topknot", _cyl(0.052, 0.068, 0.115, 12), hair_mat, Vector3(0.0, 0.348, -0.02))
+		_add_mesh(head, "TopknotCrownRing", _cyl(0.068, 0.074, 0.048, 12), gold_mat, Vector3(0.0, 0.314, -0.02))
+		_add_mesh(head, "TopknotCrownJade", _torus(0.062, 0.078, 12, 6), jade_mat, Vector3(0.0, 0.332, -0.02))
+		_add_mesh(head, "TopknotCrestGem", _sphere(0.016, 0.026, 8), pin_mat, Vector3(0.0, 0.322, 0.052))
+		_add_mesh(head, "HairPin", _cyl(0.009, 0.009, 0.23, 8), pin_mat, Vector3(0.0, 0.348, -0.02), Vector3(0.0, 0.0, PI * 0.5))
+		_add_mesh(head, "HairPinBeadL", _sphere(0.016, 0.028, 8), gold_mat, Vector3(0.118, 0.348, -0.02))
+		_add_mesh(head, "HairPinBeadR", _sphere(0.016, 0.028, 8), gold_mat, Vector3(-0.118, 0.348, -0.02))
 
 	var hair_tail := Node3D.new()
 	hair_tail.name = "HairTail"
-	hair_tail.position = Vector3(0.0, 0.21, -0.12)
+	if prop_role == "herbalist":
+		hair_tail.position = Vector3(0.0, 0.14, -0.11)
+		hair_tail.scale = Vector3(0.85, 0.55, 0.85)
+	else:
+		hair_tail.position = Vector3(0.0, 0.21, -0.12)
 	head.add_child(hair_tail)
 	_add_mesh(hair_tail, "HairStrandUpper", _box(Vector3(0.145, 0.24, 0.050)), hair_mat, Vector3(0.0, -0.115, -0.025), Vector3(0.12, 0.0, 0.0))
 	_add_mesh(hair_tail, "HairStrandMid", _box(Vector3(0.112, 0.23, 0.042)), hair_mat, Vector3(0.0, -0.305, -0.056), Vector3(0.18, 0.0, 0.0))
@@ -305,10 +312,10 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	# Role-specific 3D props
 	_attach_humanoid_role_props(prop_role, torso, hips, head, forearm_r, forearm_l, trim_mat, sash_mat, jade_mat, gold_mat, hair_mat)
 
-	# CRITICAL WING MOUNT: parented directly to torso at (0.0, 0.24, -0.20)
+	# CRITICAL WING MOUNT: parented directly to torso at (0.0, 0.24, -0.24)
 	var wing_mount := Node3D.new()
 	wing_mount.name = "WingMount"
-	wing_mount.position = Vector3(0.0, 0.24, -0.20)
+	wing_mount.position = Vector3(0.0, 0.24, -0.24)
 	wing_mount.visible = false
 	torso.add_child(wing_mount)
 
@@ -375,7 +382,7 @@ static func _attach_humanoid_role_props(prop_role: String, torso: Node3D, hips: 
 			_add_mesh(beard, "BeardMain", _cyl(0.036, 0.012, 0.24, 8), hair_mat, Vector3(0.0, -0.11, 0.006), Vector3(-0.14, 0.0, 0.0), true, Vector3(1.25, 1.0, 0.55))
 			var staff := Node3D.new()
 			staff.name = "ElderStaff"
-			staff.position = Vector3(-0.035, -0.215, 0.055)
+			staff.position = Vector3(-0.035, -0.12, 0.055)
 			staff.rotation = Vector3(0.18, 0.0, 0.05)
 			forearm_r.add_child(staff)
 			_add_mesh(staff, "StaffShaft", _cyl(0.020, 0.016, 1.48, 8), wood_mat, Vector3(0.0, 0.18, 0.0))
@@ -397,7 +404,7 @@ static func _attach_humanoid_role_props(prop_role: String, torso: Node3D, hips: 
 			_add_mesh(torso, "ChestArmorBoss", _cyl(0.048, 0.052, 0.025, 10), bronze_mat, Vector3(0.0, 0.295, 0.202), Vector3(PI * 0.5, 0.0, 0.0))
 			var spear := Node3D.new()
 			spear.name = "GuardSpear"
-			spear.position = Vector3(-0.035, -0.22, 0.045)
+			spear.position = Vector3(-0.035, -0.10, 0.045)
 			spear.rotation = Vector3(0.22, 0.0, 0.04)
 			forearm_r.add_child(spear)
 			var pole_mat := _make_mat(Color(0.30, 0.18, 0.12), 0.68, 0.05)

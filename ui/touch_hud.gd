@@ -164,8 +164,10 @@ func _make_ui() -> void:
 	quest_label = _label("", 13)
 	quest_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.84))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.clip_text = true
+	quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(quest_label)
-	hint_label = _label("[B] Túi   [M] Bản đồ   [K] Cổ trùng   [E] Tương tác", 13)
+	hint_label = _label("[K] Túi Cổ  [C] Không Khiếu  [B] Đột phá  [M] Bản đồ  [E] Tương tác", 13)
 	hint_label.add_theme_color_override("font_color", Color(0.88, 0.85, 0.75))
 	add_child(hint_label)
 	boss_bar = _meter(Color("d9a76a"))
@@ -279,13 +281,16 @@ func _layout_all() -> void:
 	if hint_panel != null and hint_label != null:
 		hint_panel.visible = not touch_mode
 		hint_label.visible = not touch_mode
+		var hint_w: float = maxf(476.0, hint_label.get_minimum_size().x + 24.0)
+		hint_w = minf(hint_w, maxf(320.0, w - 28.0))
 		hint_panel.position = Vector2(14, h - 42)
-		hint_panel.size = Vector2(368, 30)
+		hint_panel.size = Vector2(hint_w, 30)
 		hint_label.position = hint_panel.position + Vector2(10, 5)
 		hint_label.size = hint_panel.size - Vector2(20, 6)
 	var boss_w: float = minf(320.0, w * 0.28)
-	var boss_x: float = (w - boss_w) * 0.5
-	boss_portrait.position = Vector2(boss_x - 42.0, 10.0)
+	var min_portrait_x: float = header_panel.position.x + header_panel.size.x + 10.0
+	var boss_x: float = maxf((w - boss_w) * 0.5, min_portrait_x + 42.0)
+	boss_portrait.position = Vector2(maxf(boss_x - 42.0, min_portrait_x), 10.0)
 	boss_portrait.size = Vector2(36.0, 36.0)
 	boss_label.position = Vector2(boss_x, 10.0)
 	boss_label.size = Vector2(boss_w, 22.0)
@@ -494,22 +499,39 @@ func _clear_modal(heading: String, include_close: bool = true) -> void:
 		var close: Button = _button("✕ Đóng", close_modal)
 		modal_body.add_child(close)
 
-func show_inventory() -> void:
-	selected_gu = ""
+func show_inventory(reset_selection: bool = true) -> void:
+	if reset_selection:
+		selected_gu = ""
 	_clear_modal("TÚI CỔ  ·  Chạm Cổ rồi chọn phím 0–9")
 	var counts: Label = _label("Đá %d   ·   Thảo %d   ·   Cổ liệu %d   ·   Nanh %d   ·   Da %d   ·   Thịt %d" % [game.save_data.inventory.count("nguyen_thach"), game.save_data.inventory.count("linh_thao"), game.save_data.inventory.count("co_lieu"), game.save_data.inventory.count("nanh_soi"), game.save_data.inventory.count("da_thu"), game.save_data.inventory.count("thit_rung")], 16)
+	counts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(counts)
 	var boar_goods: Label = _label("Lợn rừng: Thịt %d  ·  Da %d  ·  Nanh %d" % [game.save_data.inventory.count("thit_lon_rung"), game.save_data.inventory.count("da_lon_rung"), game.save_data.inventory.count("nanh_lon_rung")], 15)
+	boar_goods.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(boar_goods)
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = 5
+	grid.columns = clampi(int((modal_body.custom_minimum_size.x + 8.0) / 118.0), 3, 5)
 	modal_body.add_child(grid)
+	var equipped_slot: Dictionary = {}
+	for slot_idx in range(game.save_data.inventory.loadout.size()):
+		var eq_id: String = str(game.save_data.inventory.loadout[slot_idx])
+		if eq_id != "":
+			equipped_slot[eq_id] = slot_idx
 	for gu_id in game.save_data.inventory.owned_gu:
 		var data: Dictionary = game.gu_system.database.get(gu_id, {})
 		if data.is_empty():
 			continue
-		var button: Button = _button("%s\n%s chuyển" % [str(data.get("name", gu_id)), str(data.get("rank", 1))], _select_gu.bind(gu_id))
+		var badge: String = ""
+		if str(data.get("kind", "")) == "passive":
+			badge = " [Nội tại]"
+		elif equipped_slot.has(gu_id):
+			badge = " [%d]" % int(equipped_slot[gu_id])
+		var button: Button = _button("%s\n%s chuyển%s" % [str(data.get("name", gu_id)), str(data.get("rank", 1)), badge], _select_gu.bind(gu_id))
 		button.custom_minimum_size = Vector2(108, 65)
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if gu_id == selected_gu:
+			_apply_active_button_style(button)
 		if ResourceLoader.exists(str(data.get("icon", ""))):
 			button.icon = load(str(data["icon"]))
 		grid.add_child(button)
@@ -517,9 +539,23 @@ func show_inventory() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(note)
 
+func _apply_active_button_style(button: Button) -> void:
+	var active_style: StyleBoxFlat = StyleBoxFlat.new()
+	active_style.bg_color = Color(0.08, 0.25, 0.22, 0.98)
+	active_style.border_color = Color(0.92, 0.78, 0.36, 1.0)
+	active_style.set_border_width_all(2)
+	active_style.set_corner_radius_all(5)
+	active_style.content_margin_left = 5
+	active_style.content_margin_right = 5
+	button.add_theme_stylebox_override("normal", active_style)
+	var active_hover: StyleBoxFlat = active_style.duplicate() as StyleBoxFlat
+	active_hover.bg_color = Color(0.11, 0.32, 0.28, 0.98)
+	button.add_theme_stylebox_override("hover", active_hover)
+
 func _select_gu(gu_id: String) -> void:
 	selected_gu = gu_id
 	var data: Dictionary = game.gu_system.database.get(gu_id, {})
+	show_inventory(false)
 	show_message("Đã chọn %s — bấm ô hotbar bên dưới" % str(data.get("name", gu_id)))
 
 func show_aperture() -> void:
@@ -532,7 +568,10 @@ func show_aperture() -> void:
 	diagram.custom_minimum_size = Vector2(200, 205)
 	modal_body.add_child(diagram)
 	aperture_display = diagram
-	var controls: HBoxContainer = HBoxContainer.new()
+	var controls: HFlowContainer = HFlowContainer.new()
+	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_theme_constant_override("h_separation", 8)
+	controls.add_theme_constant_override("v_separation", 8)
 	modal_body.add_child(controls)
 	controls.add_child(_button("Hấp thu 1 nguyên thạch", _on_action.bind("absorb")))
 	controls.add_child(_button("Ôn dưỡng Bật/Tắt", game.toggle_nurturing))
@@ -542,10 +581,16 @@ func show_settings() -> void:
 	_clear_modal("CÀI ĐẶT ĐIỀU KHIỂN")
 	for choice in ["auto", "pc", "mobile"]:
 		var desc: String = {"auto": "Tự động", "pc": "PC: bàn phím", "mobile": "Mobile: cảm ứng"}[choice]
-		modal_body.add_child(_button(desc, set_mode.bind(choice)))
+		var is_active: bool = choice == mode
+		var mode_btn: Button = _button(("✓ " + desc) if is_active else desc, set_mode.bind(choice))
+		if is_active:
+			_apply_active_button_style(mode_btn)
+		modal_body.add_child(mode_btn)
 	modal_body.add_child(_button("Thư viện 11 model đã duyệt", show_model_gallery))
 	modal_body.add_child(_button("F8 · QA thử Kiếm Độn / Cánh Dực / Hỏa Tiễn (không lưu)", game.start_mobility_qa))
-	modal_body.add_child(_label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · P: lưu · O: cài đặt", 15))
+	var help_label: Label = _label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · P: lưu · O: cài đặt", 15)
+	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	modal_body.add_child(help_label)
 
 func set_mode(choice: String) -> void:
 	mode = choice
@@ -569,10 +614,23 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	content_row.add_child(portrait_column)
 	var portrait: Texture2D = ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.npc_id(npc_info)) if not npc_info.is_empty() else null
 	if portrait != null:
+		var portrait_frame: PanelContainer = PanelContainer.new()
+		portrait_frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var frame_style: StyleBoxFlat = StyleBoxFlat.new()
+		frame_style.bg_color = Color(0.03, 0.10, 0.11, 0.96)
+		frame_style.border_color = Color(0.69, 0.57, 0.33, 0.92)
+		frame_style.set_border_width_all(2)
+		frame_style.set_corner_radius_all(5)
+		frame_style.content_margin_left = 4
+		frame_style.content_margin_right = 4
+		frame_style.content_margin_top = 4
+		frame_style.content_margin_bottom = 4
+		portrait_frame.add_theme_stylebox_override("panel", frame_style)
 		dialog_portrait = _portrait_widget(portrait)
-		dialog_portrait.custom_minimum_size = Vector2(100, 114)
+		dialog_portrait.custom_minimum_size = Vector2(96, 110)
 		dialog_portrait.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		portrait_column.add_child(dialog_portrait)
+		portrait_frame.add_child(dialog_portrait)
+		portrait_column.add_child(portrait_frame)
 	else:
 		var insignia: Label = _label("◈", 35)
 		portrait_column.add_child(insignia)
@@ -593,6 +651,10 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	dialog_text.text = "\n\n".join(_dialog_lines(lines))
 	content_row.add_child(dialog_text)
 	var separator: HSeparator = HSeparator.new()
+	var sep_style: StyleBoxLine = StyleBoxLine.new()
+	sep_style.color = Color(0.69, 0.57, 0.33, 0.45)
+	sep_style.thickness = 1
+	separator.add_theme_stylebox_override("separator", sep_style)
 	modal_body.add_child(separator)
 	dialog_choices = VBoxContainer.new()
 	dialog_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -602,6 +664,7 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 		var choice: Button = _button(str(option.get("label", "Tiếp tục")), _dialog_action.bind(str(option.get("id", "close"))))
 		choice.custom_minimum_size.y = 42.0
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dialog_choices.add_child(choice)
 	var dialog_close: Button = _button("Rời đi", close_modal)
 	dialog_close.custom_minimum_size.y = 38.0
@@ -621,7 +684,7 @@ func show_model_gallery() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(note)
 	var gallery: GridContainer = GridContainer.new()
-	gallery.columns = 3
+	gallery.columns = 2 if modal_body.custom_minimum_size.x < 520.0 else 3
 	modal_body.add_child(gallery)
 	for entry in ModelPortraitCatalog0222.all_entries():
 		var model_id: String = str(entry.get("id", ""))
@@ -634,6 +697,8 @@ func show_model_gallery() -> void:
 			item.add_child(avatar)
 		var open_button: Button = _button(str(entry.get("name", model_id)), _show_model_sheet.bind(model_id))
 		open_button.custom_minimum_size = Vector2(164, 40)
+		open_button.clip_text = true
+		open_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		item.add_child(open_button)
 
 func _show_model_sheet(model_id: String) -> void:
@@ -642,9 +707,12 @@ func _show_model_sheet(model_id: String) -> void:
 	var source: Texture2D = ModelPortraitCatalog0222.resource(model_id, true)
 	if source != null:
 		var preview: TextureRect = _portrait_widget(source)
-		preview.custom_minimum_size = Vector2(540, 340)
+		var max_preview_w: float = maxf(200.0, minf(540.0, modal_body.custom_minimum_size.x - 8.0))
+		preview.custom_minimum_size = Vector2(max_preview_w, 340.0)
 		modal_body.add_child(preview)
-	modal_body.add_child(_label("Ảnh concept tham chiếu, KHÔNG phải sprite animation Godot 8 hướng đã kiểm chứng.", 15))
+	var disclaimer: Label = _label("Ảnh concept tham chiếu, KHÔNG phải sprite animation Godot 8 hướng đã kiểm chứng.", 15)
+	disclaimer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	modal_body.add_child(disclaimer)
 	modal_body.add_child(_button("Trở lại 11 model", show_model_gallery))
 
 func _dialog_action(action_id: String) -> void:

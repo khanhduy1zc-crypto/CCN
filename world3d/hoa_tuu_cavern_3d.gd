@@ -29,6 +29,7 @@ var _wine_material: Material = null
 var _wine_time: float = 0.0
 var _relic_orb: MeshInstance3D = null
 var _relic_base_y: float = 0.0
+var _altar_motes: Array[Dictionary] = []
 var _mats: Dictionary = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -54,6 +55,18 @@ func _process(delta: float) -> void:
 	if _relic_orb != null:
 		_relic_orb.position.y = _relic_base_y + sin(_wine_time * 2.2) * 0.16
 		_relic_orb.rotation.y += delta * 0.9
+	for mote in _altar_motes:
+		var node: MeshInstance3D = mote["node"] as MeshInstance3D
+		if node == null:
+			continue
+		var angle: float = _wine_time * float(mote["speed"]) + float(mote["phase"])
+		var center: Vector3 = mote["center"]
+		var rad: float = float(mote["radius"])
+		node.position = Vector3(
+			center.x + cos(angle) * rad,
+			center.y + sin(_wine_time * 1.8 + float(mote["phase"])) * float(mote["bob_amp"]),
+			center.z + sin(angle) * rad
+		)
 
 # ---------------------------------------------------------------------------
 # Pure Analytical Cavern Terrain, Wine Moat, Bridge & Biome Queries
@@ -235,6 +248,7 @@ func _init_materials() -> void:
 	portal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mats["portal_jade"] = portal_mat
 	_mats["gold_relic"] = _make_mat(Color(0.94, 0.76, 0.26), 0.26, 0.65, Color(0.88, 0.60, 0.16), 1.05, "crystal")
+	_mats["wine_jar"] = _make_mat(Color(0.58, 0.34, 0.14), 0.38, 0.08, Color(0.85, 0.48, 0.12), 0.42, "stone")
 	_mats["void_arch"] = _make_mat(Color(0.03, 0.05, 0.06), 0.98, 0.0, Color.BLACK, 0.0, "stone")
 
 func _build_environment_and_lighting() -> void:
@@ -464,13 +478,8 @@ func _build_south_exit_portal() -> void:
 	root.position = pos
 	add_child(root)
 
-	# Carved stone exit arch with wuxia upturned jade cornice + translucent mist gateway
-	_add_box_mesh(root, Vector3(-3.4, 2.8, 0.0), Vector3(2.4, 5.8, 2.8), _mats["basalt"])
-	_add_box_mesh(root, Vector3(3.4, 2.8, 0.0), Vector3(2.4, 5.8, 2.8), _mats["basalt"])
-	_add_box_mesh(root, Vector3(0.0, 5.6, 0.0), Vector3(9.8, 1.6, 3.2), _mats["stone_carved"])
-	_add_box_mesh(root, Vector3(0.0, 6.45, 0.0), Vector3(10.8, 0.42, 3.5), _mats["stone_jade"])
-	for sx in [-1.0, 1.0]:
-		_add_box_mesh(root, Vector3(sx * 5.6, 6.65, 0.0), Vector3(1.1, 0.28, 3.3), _mats["stone_jade"], Vector3(0.0, 0.0, sx * 0.34))
+	# Carved stone exit arch with Mossback Ruins gateway + translucent mist gateway
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Gateway_Double.gltf", Vector3(0.0, 0.85, 0.0), 0.0, Vector3(0.54, 0.54, 0.48))
 	_add_box_mesh(root, Vector3(0.0, 2.6, 0.4), Vector3(4.4, 4.8, 0.35), _mats["portal_jade"])
 	_add_box_mesh(root, Vector3(0.0, 2.6, 1.1), Vector3(4.6, 4.9, 0.6), _mats["void_arch"])
 
@@ -548,6 +557,42 @@ func _build_north_inheritance_altar() -> void:
 		_add_cyl_mesh(root, Vector3(p.x, 1.15, p.y), 0.34, 0.44, 1.8, _mats["stone_carved"])
 		_add_sphere_mesh(root, Vector3(p.x, 2.20, p.y), 0.28, _mats["brazier_glow"])
 
+	# Ambient spirit-mote clusters gently orbiting around Đài Truyền Thừa Hoa Tửu
+	var mote_mesh := SphereMesh.new()
+	mote_mesh.radius = 0.085
+	mote_mesh.height = 0.17
+	mote_mesh.radial_segments = 8
+	mote_mesh.rings = 4
+	var mote_specs: Array[Array] = [
+		[Vector3(0.0, 2.55, -0.6), 1.35, 0.55, 0.0, 0.18, "crystal_amber"],
+		[Vector3(0.0, 2.90, -0.6), 1.65, -0.45, 2.1, 0.22, "crystal_jade"],
+		[Vector3(0.0, 2.35, -0.6), 1.95, 0.38, 4.2, 0.16, "brazier_glow"],
+		[Vector3(-2.6, 2.05, 0.2), 0.75, 0.65, 0.8, 0.20, "crystal_jade"],
+		[Vector3(-2.6, 2.45, 0.2), 0.55, -0.58, 3.6, 0.15, "crystal_amber"],
+		[Vector3(2.6, 2.05, 0.2), 0.75, -0.62, 1.4, 0.20, "crystal_jade"],
+		[Vector3(2.6, 2.45, 0.2), 0.55, 0.52, 4.7, 0.15, "brazier_glow"],
+		[Vector3(0.0, 3.85, -1.2), 1.15, 0.48, 2.8, 0.18, "crystal_amber"],
+		[Vector3(0.0, 4.10, -1.2), 0.85, -0.50, 5.5, 0.14, "crystal_jade"],
+	]
+	for spec in mote_specs:
+		var mote := MeshInstance3D.new()
+		mote.name = "AltarSpiritMote"
+		mote.mesh = mote_mesh
+		mote.material_override = _mats[spec[5]]
+		var center: Vector3 = spec[0]
+		var rad: float = float(spec[1])
+		var phase: float = float(spec[3])
+		mote.position = Vector3(center.x + cos(phase) * rad, center.y, center.z + sin(phase) * rad)
+		root.add_child(mote)
+		_altar_motes.append({
+			"node": mote,
+			"center": center,
+			"radius": rad,
+			"speed": float(spec[2]),
+			"phase": phase,
+			"bob_amp": float(spec[4]),
+		})
+
 	_add_omni_light(root, Vector3(0.0, 3.4, 0.2), Color(1.0, 0.72, 0.26), 19.0, 1.65)
 	_add_omni_light(root, Vector3(0.0, 4.2, -1.2), Color(0.28, 0.90, 0.70), 14.0, 1.15)
 
@@ -582,6 +627,11 @@ func _build_sanctum_architecture() -> void:
 		var sz: float = lerpf(-12.2, -17.8, t)
 		var sy: float = get_terrain_height(0.0, sz)
 		_add_box_mesh(holder, Vector3(0.0, sy - 0.08, sz), Vector3(9.4, 0.28, 0.95), _mats["stone_carved"])
+		# Stepped jade cheek-walls & low balusters framing stair edges without mesh overlap
+		for side_x in [-4.9, 4.9]:
+			_add_box_mesh(holder, Vector3(side_x, sy + 0.16, sz), Vector3(0.38, 0.56, 0.80), _mats["stone_jade"])
+			if i == 0 or i == steps - 1:
+				_add_box_mesh(holder, Vector3(side_x, sy + 0.56, sz), Vector3(0.50, 0.24, 0.50), _mats["stone_carved"])
 
 	# Twin sanctum guardian arch pillars at stair crest (z = -18, x = +/- 6.2)
 	for sx in [-6.2, 6.2]:
@@ -663,6 +713,22 @@ func _build_cavern_crystals_and_monoliths() -> void:
 		var bx: float = float(b[0])
 		var bz: float = float(b[1])
 		_create_boulder(holder, Vector3(bx, get_terrain_height(bx, bz), bz), float(b[2]))
+
+	# Side chamber alcoves & amber wine-jar clusters
+	var chambers: Array[Array] = [
+		[-37.5, 10.0, PI * 0.5],
+		[37.5, 8.0, -PI * 0.5],
+		[-37.5, -14.0, PI * 0.5],
+		[37.5, -14.0, -PI * 0.5]
+	]
+	for ch in chambers:
+		var chx: float = float(ch[0])
+		var chz: float = float(ch[1])
+		var ch_rot: float = float(ch[2])
+		var chy: float = get_terrain_height(chx, chz)
+		_spawn_packed_model(holder, "res://assets/models3d/ruins/MR_Alcove.gltf", Vector3(chx, chy + 0.55, chz), ch_rot, Vector3(0.58, 0.58, 0.58))
+		var inward_x: float = chx + (-2.4 if chx > 0.0 else 2.4)
+		_create_wine_jar_cluster(holder, Vector3(inward_x, get_terrain_height(inward_x, chz), chz))
 
 func _is_cavern_airspace_clear(pos: Vector3, half_ext: Vector3) -> bool:
 	var min_x: float = pos.x - half_ext.x
@@ -881,6 +947,31 @@ func _add_omni_light(parent: Node3D, pos: Vector3, col: Color, rng: float, energ
 	light.light_energy = energy
 	light.shadow_enabled = false
 	parent.add_child(light)
+
+func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: float, scale_vec: Vector3) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return null
+	var inst: Node3D = packed.instantiate() as Node3D
+	if inst == null:
+		return null
+	inst.position = pos
+	inst.rotation.y = rot_y
+	inst.scale = scale_vec
+	parent.add_child(inst)
+	return inst
+
+func _create_wine_jar_cluster(parent: Node3D, pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	parent.add_child(root)
+	for j in [Vector3(-0.45, 0.0, -0.35), Vector3(0.45, 0.0, 0.25), Vector3(-0.15, 0.0, 0.55)]:
+		_add_cyl_mesh(root, j + Vector3(0.0, 0.32, 0.0), 0.20, 0.28, 0.64, _mats["wine_jar"])
+		_add_sphere_mesh(root, j + Vector3(0.0, 0.56, 0.0), 0.22, _mats["wine_jar"])
+		_add_cyl_mesh(root, j + Vector3(0.0, 0.74, 0.0), 0.12, 0.10, 0.12, _mats["crystal_amber"])
+	_add_omni_light(root, Vector3(0.0, 1.15, 0.0), Color(0.98, 0.68, 0.22), 7.5, 0.65)
 
 func _add_box_collider(body: StaticBody3D, pos: Vector3, size: Vector3, rot: Vector3) -> void:
 	var shape := BoxShape3D.new()

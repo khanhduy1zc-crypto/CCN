@@ -61,7 +61,7 @@ func tick(delta: float) -> void:
 func can_breakthrough(inv: GuInventory021) -> bool:
 	if not awakened or absorbing or progress < 99.99:
 		return false
-	if rank == 3 and stage == 3:
+	if rank >= 3 and stage >= 3:
 		return false
 	var cost: float = 12.0 + float(rank - 1) * 8.0
 	if essence < cost:
@@ -87,7 +87,7 @@ func breakthrough(inv: GuInventory021) -> bool:
 	return true
 
 func consume(amount: float) -> bool:
-	if not awakened or absorbing or essence < amount:
+	if amount < 0.0 or not awakened or absorbing or essence < amount:
 		return false
 	essence -= amount
 	return true

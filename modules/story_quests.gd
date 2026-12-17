@@ -49,7 +49,7 @@ static func current_objective(save_data) -> Dictionary:
 	if not bool(qp.get("boss_duoi_chan_nui", false)):
 		return {
 			"chapter": "Chương 3 · Thương Đội Chân Núi",
-			"goal": "Tới Chợ Dưới Chân Núi (Nam) diệt Cuồng Lang Vương",
+			"goal": "Tới Chợ Dưới Chân Núi (Tây) diệt Cuồng Lang Vương",
 			"completed": false
 		}
 	if rank < 2:
@@ -101,6 +101,17 @@ static func boss_spec_for_map(map_id: String) -> Dictionary:
 				"hp": 165,
 				"rank": 2
 			}
+		"nui_thanh_mao":
+			return {
+				"id": "boss_bach_thu_vuong",
+				"name": "Bách Thú Vương",
+				"kind": "boss",
+				"is_boss": true,
+				"x": 0,
+				"y": -76,
+				"hp": 200,
+				"rank": 2
+			}
 		"bi_dong_hoa_tuu":
 			return {
 				"id": "boss_hoa_tuu_khoi_loi",
@@ -125,7 +136,7 @@ static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_bo
 	if map_id == "ngoai_trai" and enemy_id == "boss_thiet_bi_tru_vuong":
 		qp["boss_ngoai_trai"] = true
 		return {
-			"milestone": "Đã hạ Thiết Bì Trư Vương! Tiến về Chợ Dưới Chân Núi (Nam) diệt Cuồng Lang Vương.",
+			"milestone": "Đã hạ Thiết Bì Trư Vương! Tiến về Chợ Dưới Chân Núi (Tây) diệt Cuồng Lang Vương.",
 			"reward_stones": 8,
 			"grant_gu": ""
 		}
@@ -278,6 +289,7 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 				],
 				"options": [
 					{"id": "refine_stones", "label": "Luyện 2 Cổ liệu + 1 Linh thảo -> 4 Nguyên thạch"},
+					{"id": "sell_beast_parts", "label": "Đổi vật phẩm săn thú -> Nguyên thạch"},
 					{"id": "close", "label": "Rời đi"}
 				]
 			}

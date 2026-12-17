@@ -112,8 +112,10 @@ func _init_arena_leash(data: Dictionary, world_ref: Node) -> void:
 
 func _build_beast_rig() -> Dictionary:
 	var animal_kind: String = str(spec.get("kind", "wolf"))
-	var variant: String = "wolf_king" if animal_kind == "boss" else ("wolf_crazy" if animal_kind in ["crazy_wolf", "frenzied_wolf"] else "wolf")
 	_beast_scale = 1.65 if (is_boss() and not is_mini_boss()) else (1.42 if is_mini_boss() else (1.14 if is_elite() else 1.0))
+	if animal_kind == "boar" or bool(spec.get("is_boar_boss", false)):
+		return RigBuilderScript.build_boar_rig(is_boss(), _beast_scale)
+	var variant: String = "wolf_king" if animal_kind == "boss" else ("wolf_crazy" if animal_kind in ["crazy_wolf", "frenzied_wolf"] else "wolf")
 	return RigBuilderScript.build_wolf_rig(variant, _beast_scale)
 
 func _ready() -> void:

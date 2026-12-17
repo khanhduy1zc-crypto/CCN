@@ -62,6 +62,8 @@ var _lunge_vel: Vector3 = Vector3.ZERO
 var _lunge_timer: float = 0.0
 var _last_step_half: int = -1
 var _mesh_nodes: Array[MeshInstance3D] = []
+var _last_safe_dry_xz: Vector2 = Vector2.ZERO
+var _has_safe_dry_xz: bool = false
 
 func _ready() -> void:
 	collision_layer = 2
@@ -136,6 +138,8 @@ func _is_ground_blocked(x: float, z: float) -> bool:
 	if world == null:
 		return false
 	if world.has_method("is_water_at") and bool(world.is_water_at(x, z)):
+		return true
+	if world.has_method("is_water_blocked") and bool(world.is_water_blocked(x, z, false)):
 		return true
 	if world.has_method("is_walkable_xz") and not bool(world.is_walkable_xz(x, z, "ground")):
 		return true
@@ -311,7 +315,22 @@ func _physics_process(delta: float) -> void:
 			velocity.y = 0.0
 
 	var before_xz := Vector2(global_position.x, global_position.z)
+	if mode == "ground" and world != null and world.has_method("is_water_blocked") and not bool(world.is_water_blocked(before_xz.x, before_xz.y, false)):
+		_last_safe_dry_xz = before_xz
+		_has_safe_dry_xz = true
 	move_and_slide()
+
+	if mode == "ground" and world != null and world.has_method("is_water_blocked") and bool(world.is_water_blocked(global_position.x, global_position.z, false)):
+		if _has_safe_dry_xz and not bool(world.is_water_blocked(_last_safe_dry_xz.x, _last_safe_dry_xz.y, false)):
+			global_position.x = _last_safe_dry_xz.x
+			global_position.z = _last_safe_dry_xz.y
+		elif world.has_method("get_river_center_x"):
+			var rcx: float = float(world.get_river_center_x(global_position.z))
+			var push_dir: float = -1.0 if global_position.x < rcx else 1.0
+			global_position.x = rcx + push_dir * 6.5
+		_horizontal_vel = Vector3.ZERO
+		velocity.x = 0.0
+		velocity.z = 0.0
 
 	var post_ground_y: float = _sample_terrain_height(global_position.x, global_position.z)
 	if mode == "ground":
@@ -517,7 +536,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		var sp1: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
 		var ssnap1: float = sin(clampf(sp1 * 1.55, 0.0, 1.0) * PI * 0.5)
 		var swave1: float = sin(anim_time * 0.35)
-		hips_y = BASE_HIPS_Y + 0.03 + swave1 * 0.018
+		hips_y = BASE_HIPS_Y + 0.12 + swave1 * 0.018
 		hips_rot = Vector3(0.0, 0.24 - 0.28 * ssnap1, 0.0)
 		torso_rot = Vector3(0.28 + down_pitch, -0.64 * ssnap1, 0.0)
 		head_rot = Vector3(-0.10 + down_pitch * 0.35, 0.24 * ssnap1, 0.0)
@@ -539,7 +558,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		var sp2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
 		var ssnap2: float = sin(clampf(sp2 * 1.55, 0.0, 1.0) * PI * 0.5)
 		var swave2: float = sin(anim_time * 0.35)
-		hips_y = BASE_HIPS_Y + 0.03 + swave2 * 0.018
+		hips_y = BASE_HIPS_Y + 0.12 + swave2 * 0.018
 		hips_rot = Vector3(0.0, 0.24 + 0.28 * ssnap2, 0.0)
 		torso_rot = Vector3(0.30 + down_pitch, 0.68 * ssnap2, 0.0)
 		head_rot = Vector3(-0.10 + down_pitch * 0.35, -0.24 * ssnap2, 0.0)
@@ -560,7 +579,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		anim_time += delta * 14.0
 		var spk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
 		var sarc: float = sin(clampf(spk * 1.15, 0.0, 1.0) * PI)
-		hips_y = BASE_HIPS_Y + 0.08 * sarc + 0.04
+		hips_y = BASE_HIPS_Y + 0.08 * sarc + 0.13
 		hips_rot = Vector3(-0.08 * sarc, 0.46 * sarc + 0.18, -0.16 * sarc)
 		torso_rot = Vector3((-0.14 + down_pitch * 0.8) * sarc + 0.12, 0.54 * sarc, 0.20 * sarc)
 		head_rot = Vector3(-0.06 + down_pitch * 0.30, -0.18 * sarc, 0.0)
@@ -582,7 +601,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		var spc: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
 		var sswell: float = sin(clampf(spc, 0.0, 1.0) * PI)
 		var scwave: float = sin(anim_time * 0.6)
-		hips_y = BASE_HIPS_Y + 0.05 + 0.03 * sswell
+		hips_y = BASE_HIPS_Y + 0.14 + 0.03 * sswell
 		hips_rot = Vector3(0.0, 0.18, 0.0)
 		torso_rot = Vector3(0.22 * sswell + 0.10 + down_pitch, -0.12, 0.0)
 		head_rot = Vector3(down_pitch * 0.35 - 0.06, 0.0, 0.0)
@@ -616,8 +635,9 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		shin_l_rot = Vector3(0.52, 0.0, 0.0)
 		leg_r_rot = Vector3(0.42, 0.0, -0.08)
 		shin_r_rot = Vector3(0.58, 0.0, 0.0)
-		wing_l_rot = Vector3(0.12, 0.58 * wflare1 - 0.12, 0.28 * wflare1)
-		wing_r_rot = Vector3(0.12, -(0.58 * wflare1 - 0.12), -0.28 * wflare1)
+		var wing_yaw1: float = maxf(0.04, 0.58 * wflare1 + 0.08)
+		wing_l_rot = Vector3(0.12, wing_yaw1, 0.28 * wflare1)
+		wing_r_rot = Vector3(0.12, -wing_yaw1, -0.28 * wflare1)
 		hair_rot.x = 0.48 + 0.18 * wflare1
 		blend = fast_blend
 		_last_step_half = -1
@@ -638,8 +658,9 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		shin_l_rot = Vector3(0.54, 0.0, 0.0)
 		leg_r_rot = Vector3(0.40, 0.0, -0.08)
 		shin_r_rot = Vector3(0.56, 0.0, 0.0)
-		wing_l_rot = Vector3(0.12, 0.58 * wflare2 - 0.12, 0.28 * wflare2)
-		wing_r_rot = Vector3(0.12, -(0.58 * wflare2 - 0.12), -0.28 * wflare2)
+		var wing_yaw2: float = maxf(0.04, 0.58 * wflare2 + 0.08)
+		wing_l_rot = Vector3(0.12, wing_yaw2, 0.28 * wflare2)
+		wing_r_rot = Vector3(0.12, -wing_yaw2, -0.28 * wflare2)
 		hair_rot.x = 0.48 + 0.18 * wflare2
 		blend = fast_blend
 		_last_step_half = -1
@@ -702,13 +723,14 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		forearm_r_rot = Vector3(-0.45, 0.0, 0.0)
 		hair_rot.x = (0.48 if actually_moved else 0.18) + flap_lag * 0.10
 		# Symmetric wing flap around Y + subtle roll around Z
-		wing_l_rot = Vector3(0.06, 0.42 * flap + 0.18, 0.16 * flap)
-		wing_r_rot = Vector3(0.06, -(0.42 * flap + 0.18), -0.16 * flap)
+		var wing_yaw: float = maxf(0.04, 0.36 * flap + 0.40)
+		wing_l_rot = Vector3(0.06, wing_yaw, 0.16 * flap)
+		wing_r_rot = Vector3(0.06, -wing_yaw, -0.16 * flap)
 		_last_step_half = -1
 	elif mode == "sword":
 		anim_time += delta * (4.6 if actually_moved else 2.6)
 		var hover_wave: float = sin(anim_time)
-		hips_y = BASE_HIPS_Y + 0.04 + hover_wave * 0.025
+		hips_y = BASE_HIPS_Y + 0.13 + hover_wave * 0.025
 		hips_rot = Vector3(0.0, 0.32, 0.0)
 		torso_rot = Vector3(0.16 if actually_moved else 0.03, -0.24, 0.0)
 		leg_l_rot = Vector3(-0.14, 0.0, 0.10)

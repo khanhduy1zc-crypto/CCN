@@ -332,6 +332,7 @@ func _init_materials() -> void:
 	_mats["roof_crimson"] = _make_mat(Color(0.58, 0.17, 0.14), 0.52, 0.10, Color.BLACK, 0.0, "roof_tile")
 	_mats["roof_thatch"] = _make_mat(Color(0.66, 0.52, 0.26), 0.90, 0.0, Color.BLACK, 0.0, "thatch")
 	_mats["stone"] = _make_mat(Color(0.55, 0.53, 0.47), 0.84, 0.0, Color.BLACK, 0.0, "stone")
+	_mats["ceramic"] = _make_mat(Color(0.56, 0.34, 0.16), 0.36, 0.08, Color.BLACK, 0.0, "stone")
 	_mats["stone_dark"] = _make_mat(Color(0.31, 0.33, 0.36), 0.88, 0.0, Color.BLACK, 0.0, "stone")
 	_mats["stone_moss"] = _make_mat(Color(0.25, 0.34, 0.22), 0.88, 0.0, Color.BLACK, 0.0, "stone")
 	_mats["bamboo_stalk"] = _make_mat(Color(0.24, 0.50, 0.21), 0.78, 0.0, Color.BLACK, 0.0, "foliage")
@@ -942,6 +943,7 @@ func _build_market_and_west_zone() -> void:
 	_create_crate_cluster(holder, Vector3(-45.5, get_terrain_height(-45.5, 53.0), 53.0))
 
 	# Dark pine woods in north-west around Cuong Lang Vuong ambush (-68, -12)
+	_build_northwest_ruined_shrine(holder, Vector3(-68.0, get_terrain_height(-68.0, -23.0), -23.0))
 	for _i in range(44):
 		var px: float = _rng.randf_range(-95.0, -34.0)
 		var pz: float = _rng.randf_range(-28.0, 20.0)
@@ -960,6 +962,24 @@ func _build_market_and_west_zone() -> void:
 			else:
 				_create_boulder(holder, Vector3(tx, get_terrain_height(tx, tz), tz), _rng.randf_range(1.0, 1.8), false)
 
+func _build_northwest_ruined_shrine(parent: Node3D, pos: Vector3) -> void:
+	var shrine := Node3D.new()
+	shrine.name = "NorthwestRuinedShrine"
+	shrine.position = pos
+	parent.add_child(shrine)
+	_spawn_packed_model(shrine, "res://assets/models3d/ruins/MR_Wall_Short.gltf", Vector3(-3.2, 0.65, 0.0), 0.12, Vector3(0.55, 0.55, 0.55), Color(0.68, 0.72, 0.68))
+	_spawn_packed_model(shrine, "res://assets/models3d/ruins/MR_Wall_Short.gltf", Vector3(3.2, 0.65, 0.0), -0.12, Vector3(0.55, 0.55, 0.55), Color(0.68, 0.72, 0.68))
+	_spawn_packed_model(shrine, "res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf", Vector3(-1.8, 0.65, 1.4), 0.35, Vector3(0.48, 0.52, 0.48), Color(0.72, 0.76, 0.72))
+	_spawn_packed_model(shrine, "res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf", Vector3(1.8, 0.65, 1.4), -0.35, Vector3(0.48, 0.52, 0.48), Color(0.72, 0.76, 0.72))
+	_spawn_packed_model(shrine, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(-2.6, 1.4, 0.5), 0.2, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
+	_spawn_packed_model(shrine, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(2.6, 1.3, 0.5), -0.3, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	shrine.add_child(body)
+	_add_box_collider(body, Vector3(-2.5, 1.5, 0.4), Vector3(2.8, 3.2, 2.0), Vector3.ZERO)
+	_add_box_collider(body, Vector3(2.5, 1.5, 0.4), Vector3(2.8, 3.2, 2.0), Vector3.ZERO)
+
 func _create_market_stall(parent: Node3D, stall_name: String, pos: Vector3, rot_y: float, awning_mat: Material) -> void:
 	var root := Node3D.new()
 	root.name = stall_name
@@ -967,16 +987,31 @@ func _create_market_stall(parent: Node3D, stall_name: String, pos: Vector3, rot_
 	root.rotation.y = rot_y
 	parent.add_child(root)
 
-	_add_box_mesh(root, Vector3(0.0, 0.55, 0.4), Vector3(3.6, 1.1, 1.2), _mats["wood"])
-	_add_box_mesh(root, Vector3(-0.9, 1.25, 0.45), Vector3(0.6, 0.35, 0.5), _mats["plaster_warm"])
-	_add_box_mesh(root, Vector3(0.8, 1.22, 0.45), Vector3(0.45, 0.45, 0.45), _mats["wood_dark"])
+	# Timber counter & framing wooden fences
+	_add_box_mesh(root, Vector3(0.0, 0.55, 0.4), Vector3(3.6, 1.1, 1.15), _mats["wood"])
+	_add_box_mesh(root, Vector3(0.0, 1.12, 0.4), Vector3(3.75, 0.08, 1.28), _mats["wood_dark"])
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_WoodenFence_Single.gltf", Vector3(-1.95, 0.0, 0.1), PI * 0.5, Vector3(0.75, 0.85, 0.75), Color(0.78, 0.72, 0.64))
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_WoodenFence_Single.gltf", Vector3(1.95, 0.0, 0.1), -PI * 0.5, Vector3(0.75, 0.85, 0.75), Color(0.78, 0.72, 0.64))
+	# Crates, ceramic wine/herb jars & woven baskets
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_Crate.gltf", Vector3(-1.35, 0.0, 1.25), 0.22, Vector3(0.68, 0.68, 0.68), Color(0.80, 0.75, 0.66))
+	_add_cyl_mesh(root, Vector3(-0.85, 1.32, 0.42), 0.16, 0.22, 0.36, _mats["ceramic"])
+	_add_sphere_mesh(root, Vector3(-0.85, 1.48, 0.42), 0.14, _mats["ceramic"])
+	_add_cyl_mesh(root, Vector3(-0.40, 1.28, 0.48), 0.14, 0.18, 0.28, _mats["ceramic"])
+	_add_cyl_mesh(root, Vector3(0.65, 1.26, 0.42), 0.28, 0.20, 0.22, _mats["plaster_warm"])
+	_add_sphere_mesh(root, Vector3(0.65, 1.38, 0.42), 0.20, _mats["bamboo_leaf"])
+	_add_cyl_mesh(root, Vector3(1.22, 1.24, 0.45), 0.24, 0.18, 0.18, _mats["wood_dark"])
+	_add_sphere_mesh(root, Vector3(1.22, 1.34, 0.45), 0.17, _mats["flower_gold"])
+	# Support posts, sloped canopy & draped awning eaves
 	for sx in [-1.65, 1.65]:
 		for sz in [-0.9, 0.9]:
-			_add_cyl_mesh(root, Vector3(sx, 1.35, sz), 0.09, 0.11, 2.7, _mats["wood_dark"])
-	_add_box_mesh(root, Vector3(0.0, 2.65, 0.0), Vector3(4.1, 0.18, 2.5), awning_mat, Vector3(0.18, 0.0, 0.0))
-	_add_box_mesh(root, Vector3(0.0, 2.40, 1.25), Vector3(4.15, 0.28, 0.06), _mats["gold_trim"])
-	_add_box_mesh(root, Vector3(1.2, 2.25, 0.95), Vector3(0.24, 0.30, 0.24), _mats["lantern_glow"])
-	_add_box_mesh(root, Vector3(-1.35, 2.10, 1.05), Vector3(0.42, 0.72, 0.05), _mats["cloth_ochre"])
+			_add_cyl_mesh(root, Vector3(sx, 1.38, sz), 0.08, 0.10, 2.75, _mats["wood_dark"])
+	_add_box_mesh(root, Vector3(0.0, 2.72, 0.05), Vector3(4.15, 0.14, 2.65), awning_mat, Vector3(0.20, 0.0, 0.0))
+	_add_box_mesh(root, Vector3(0.0, 2.42, 1.34), Vector3(4.18, 0.34, 0.06), awning_mat, Vector3(-0.08, 0.0, 0.0))
+	_add_box_mesh(root, Vector3(0.0, 2.26, 1.36), Vector3(4.20, 0.08, 0.07), _mats["gold_trim"])
+	# Hanging lantern & cloth merchant pennant
+	_add_cyl_mesh(root, Vector3(1.25, 2.28, 1.15), 0.015, 0.015, 0.40, _mats["wood_dark"])
+	_add_cyl_mesh(root, Vector3(1.25, 2.04, 1.15), 0.13, 0.13, 0.28, _mats["lantern_glow"])
+	_add_box_mesh(root, Vector3(-1.38, 2.04, 1.25), Vector3(0.42, 0.72, 0.05), _mats["cloth_ochre"])
 
 	var body := StaticBody3D.new()
 	body.name = stall_name + "_Collider"
@@ -1022,6 +1057,15 @@ func _build_mountain_and_summit_zone() -> void:
 		var px: float = cos(ang) * 14.5
 		var pz: float = sin(ang) * 14.5
 		_create_arena_pillar(arena, Vector3(px, 0.0, pz), i % 2 == 0)
+
+	# Frame BachThuVuongArena with ancient ruined alcoves, low stone walls, hanging vines & south stair entrance
+	_spawn_packed_model(arena, "res://assets/models3d/ruins/MR_Temple_Stair.gltf", Vector3(0.0, 0.10, 15.5), 0.0, Vector3(0.68, 0.48, 0.58), Color(0.74, 0.78, 0.74))
+	_spawn_packed_model(arena, "res://assets/models3d/ruins/MR_Alcove.gltf", Vector3(-15.8, 0.55, 0.0), PI * 0.5, Vector3(0.55, 0.55, 0.55), Color(0.70, 0.75, 0.72))
+	_spawn_packed_model(arena, "res://assets/models3d/ruins/MR_Alcove.gltf", Vector3(15.8, 0.55, 0.0), -PI * 0.5, Vector3(0.55, 0.55, 0.55), Color(0.70, 0.75, 0.72))
+	_spawn_packed_model(arena, "res://assets/models3d/ruins/MR_Wall_Short.gltf", Vector3(-9.5, 0.45, 13.0), 0.55, Vector3(0.55, 0.50, 0.55), Color(0.72, 0.76, 0.72))
+	_spawn_packed_model(arena, "res://assets/models3d/ruins/MR_Wall_Short.gltf", Vector3(9.5, 0.45, 13.0), -0.55, Vector3(0.55, 0.50, 0.55), Color(0.72, 0.76, 0.72))
+	_spawn_packed_model(arena, "res://assets/models3d/village/Prop_Vine2.gltf", Vector3(-15.2, 1.8, 1.2), PI * 0.5, Vector3(0.9, 0.9, 0.9), Color(0.56, 0.70, 0.54))
+	_spawn_packed_model(arena, "res://assets/models3d/village/Prop_Vine2.gltf", Vector3(15.2, 1.8, -1.2), -PI * 0.5, Vector3(0.9, 0.9, 0.9), Color(0.56, 0.70, 0.54))
 
 	# Hang sau Hoa Tuu cavern arch at (0, -96)
 	var cave_pos := Vector3(0.0, get_terrain_height(0.0, -96.0), -96.0)
@@ -1533,16 +1577,15 @@ func _create_campfire(parent: Node3D, pos: Vector3, add_omni: bool) -> void:
 func _create_fence_line(parent: Node3D, a: Vector2, b: Vector2, panels: int) -> void:
 	var dir: Vector2 = b - a
 	var length: float = dir.length()
-	var rot_y: float = atan2(dir.x, dir.y)
-	for i in range(panels + 1):
-		var t: float = float(i) / float(panels)
+	var rot_y: float = atan2(dir.x, dir.y) + PI * 0.5
+	var seg_count: int = maxi(1, panels)
+	var seg_len: float = length / float(seg_count)
+	var sx: float = clampf(seg_len / 2.2, 0.55, 1.25)
+	for i in range(seg_count):
+		var t: float = (float(i) + 0.5) / float(seg_count)
 		var p2: Vector2 = a.lerp(b, t)
 		var py: float = get_terrain_height(p2.x, p2.y)
-		_add_box_mesh(parent, Vector3(p2.x, py + 0.55, p2.y), Vector3(0.18, 1.15, 0.18), _mats["wood_dark"])
-	var mid: Vector2 = (a + b) * 0.5
-	var mid_y: float = get_terrain_height(mid.x, mid.y)
-	_add_box_mesh(parent, Vector3(mid.x, mid_y + 0.72, mid.y), Vector3(0.10, 0.12, length), _mats["wood"], Vector3(0.0, rot_y, 0.0))
-	_add_box_mesh(parent, Vector3(mid.x, mid_y + 0.38, mid.y), Vector3(0.10, 0.12, length), _mats["wood"], Vector3(0.0, rot_y, 0.0))
+		_spawn_packed_model(parent, "res://assets/models3d/village/Prop_WoodenFence_Single.gltf", Vector3(p2.x, py, p2.y), rot_y, Vector3(sx, 0.88, 0.85), Color(0.80, 0.74, 0.66))
 
 func _create_stone_gate(parent: Node3D, pos: Vector3, rot_y: float, span: float) -> void:
 	var root := Node3D.new()
@@ -1743,18 +1786,27 @@ func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 	for px in [-0.4, 2.2, 4.8]:
 		for pz in [-1.25, 1.25]:
 			_add_cyl_mesh(pier, Vector3(px, 0.15, pz), 0.14, 0.16, 1.45, _mats["wood_dark"])
+	for rx in [0.9, 3.5]:
+		_spawn_packed_model(pier, "res://assets/models3d/village/Prop_WoodenFence_Single.gltf", Vector3(rx, 0.52, -1.32), 0.0, Vector3(1.05, 0.75, 0.75), Color(0.80, 0.74, 0.66))
+		_spawn_packed_model(pier, "res://assets/models3d/village/Prop_WoodenFence_Single.gltf", Vector3(rx, 0.52, 1.32), PI, Vector3(1.05, 0.75, 0.75), Color(0.80, 0.74, 0.66))
 	_add_cyl_mesh(pier, Vector3(4.9, 1.35, -1.25), 0.08, 0.09, 2.1, _mats["wood_dark"])
 	_add_box_mesh(pier, Vector3(4.9, 2.15, -1.25), Vector3(0.26, 0.34, 0.26), _mats["lantern_glow"])
 	_add_omni_light(pier, Vector3(4.9, 2.2, -1.25), Color(1.0, 0.72, 0.32), 11.0, 0.75)
 
-	# Moored wooden rowboat
+	# Moored wooden rowboat with tapered prow/stern, gunwales, benches & oar
 	var boat := Node3D.new()
 	boat.name = "RiverRowboat"
 	boat.position = Vector3(rcx - 0.6, WATER_LEVEL + 0.08, pier_z + 2.8)
 	boat.rotation.y = 0.35
 	parent.add_child(boat)
-	_add_box_mesh(boat, Vector3(0.0, 0.16, 0.0), Vector3(2.8, 0.42, 1.25), _mats["wood_dark"])
-	_add_box_mesh(boat, Vector3(0.0, 0.36, 0.0), Vector3(2.4, 0.14, 0.96), _mats["wood"])
+	_add_box_mesh(boat, Vector3(0.0, 0.12, 0.0), Vector3(2.2, 0.18, 1.05), _mats["wood_dark"])
+	_add_box_mesh(boat, Vector3(0.0, 0.28, 0.55), Vector3(2.3, 0.24, 0.10), _mats["wood"], Vector3(-0.18, 0.0, 0.0))
+	_add_box_mesh(boat, Vector3(0.0, 0.28, -0.55), Vector3(2.3, 0.24, 0.10), _mats["wood"], Vector3(0.18, 0.0, 0.0))
+	_add_cyl_mesh(boat, Vector3(1.38, 0.24, 0.0), 0.10, 0.52, 0.72, _mats["wood_dark"], Vector3(0.0, 0.0, -PI * 0.5), 6)
+	_add_cyl_mesh(boat, Vector3(-1.32, 0.24, 0.0), 0.16, 0.52, 0.62, _mats["wood_dark"], Vector3(0.0, 0.0, PI * 0.5), 6)
+	_add_box_mesh(boat, Vector3(-0.35, 0.28, 0.0), Vector3(0.28, 0.06, 0.96), _mats["wood"])
+	_add_box_mesh(boat, Vector3(0.42, 0.28, 0.0), Vector3(0.28, 0.06, 0.96), _mats["wood"])
+	_add_cyl_mesh(boat, Vector3(0.15, 0.38, 0.28), 0.03, 0.03, 1.85, _mats["wood_dark"], Vector3(0.0, 0.12, PI * 0.46), 6)
 
 	# Lily pad clusters on calm river water
 	for lp_i in range(10):
@@ -1762,16 +1814,21 @@ func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 		var lcx: float = get_river_center_x(lz) + _rng.randf_range(-2.6, 2.6)
 		_add_cyl_mesh(parent, Vector3(lcx, WATER_LEVEL + 0.03, lz), 0.42, 0.42, 0.04, _mats["bamboo_leaf"], Vector3.ZERO, 8)
 
-	# Cascading waterfall down rocky cliff at north river bend (z = -34)
+	# Cascading waterfall down tiered mossy rock cliff at north river bend (z = -34)
 	var wf_z: float = -34.0
 	var wf_x: float = get_river_center_x(wf_z) + 5.8
 	var wf := Node3D.new()
 	wf.name = "EastCliffWaterfall"
 	wf.position = Vector3(wf_x, WATER_LEVEL, wf_z)
 	parent.add_child(wf)
-	_add_box_mesh(wf, Vector3(1.2, 2.6, 0.0), Vector3(2.4, 5.4, 2.6), _mats["stone_moss"])
-	_add_box_mesh(wf, Vector3(-0.15, 2.4, 0.0), Vector3(0.32, 4.8, 1.85), _mats["cave_jade"], Vector3(0.0, 0.0, 0.24))
-	_add_cyl_mesh(wf, Vector3(-0.95, 0.08, 0.0), 1.4, 1.8, 0.14, _mats["plaster"])
+	_add_cyl_mesh(wf, Vector3(1.5, 2.7, 0.0), 1.4, 2.3, 5.6, _mats["stone_moss"], Vector3(0.05, 0.4, -0.06), 7)
+	_add_cyl_mesh(wf, Vector3(0.75, 1.3, -1.15), 0.9, 1.5, 2.8, _mats["stone_moss"], Vector3(-0.12, 0.9, 0.10), 6)
+	_add_cyl_mesh(wf, Vector3(0.75, 1.1, 1.15), 0.85, 1.45, 2.4, _mats["stone_moss"], Vector3(0.14, -0.7, 0.08), 6)
+	_spawn_packed_model(wf, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(0.45, 3.2, -1.1), 0.4, Vector3(0.95, 0.95, 0.95), Color(0.56, 0.70, 0.54))
+	_spawn_packed_model(wf, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(0.45, 2.9, 1.1), -0.4, Vector3(0.90, 0.90, 0.90), Color(0.56, 0.70, 0.54))
+	_add_box_mesh(wf, Vector3(0.05, 2.55, 0.0), Vector3(0.28, 4.9, 1.75), _mats["cave_jade"], Vector3(0.0, 0.0, 0.24))
+	_add_box_mesh(wf, Vector3(-0.18, 1.90, 0.15), Vector3(0.20, 3.4, 1.15), _mats["plaster"], Vector3(0.0, 0.0, 0.30))
+	_add_cyl_mesh(wf, Vector3(-0.95, 0.08, 0.0), 1.4, 1.85, 0.14, _mats["plaster"])
 
 func _pick_house_model_spec(b_id: String) -> Array:
 	match b_id:

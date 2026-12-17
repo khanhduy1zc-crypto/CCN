@@ -10,7 +10,7 @@ var game: Node
 var backdrop: ColorRect
 var panel: PanelContainer
 var title_label: Label
-var legend_label: Label
+var legend_bar: HFlowContainer
 var close_button: Button
 var map_canvas: Control
 var map_texture: ImageTexture
@@ -85,14 +85,42 @@ func _build_ui() -> void:
 	map_canvas.draw.connect(_draw_map_canvas)
 	vbox.add_child(map_canvas)
 
-	legend_label = Label.new()
-	legend_label.text = "Vàng: Công trình · Lam: NPC · Đỏ: Boss · Ngọc: Bạn"
-	legend_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend_label.add_theme_font_size_override("font_size", 13)
-	legend_label.add_theme_color_override("font_color", Color(0.90, 0.85, 0.72))
-	legend_label.add_theme_color_override("font_outline_color", Color(0.02, 0.07, 0.08, 0.92))
-	legend_label.add_theme_constant_override("outline_size", 2)
-	vbox.add_child(legend_label)
+	legend_bar = HFlowContainer.new()
+	legend_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	legend_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	legend_bar.add_theme_constant_override("h_separation", 14)
+	legend_bar.add_theme_constant_override("v_separation", 4)
+	vbox.add_child(legend_bar)
+	for entry in [
+		[Color("f6d687"), "Công trình"],
+		[Color("83c9ef"), "NPC"],
+		[Color("e6423d"), "Boss"],
+		[Color("66f0c8"), "Bạn"]
+	]:
+		legend_bar.add_child(_make_legend_item(entry[0], entry[1]))
+
+func _make_legend_item(swatch_color: Color, label_text: String) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	var swatch_wrap: CenterContainer = CenterContainer.new()
+	var swatch: Panel = Panel.new()
+	swatch.custom_minimum_size = Vector2(10.0, 10.0)
+	var sw_style: StyleBoxFlat = StyleBoxFlat.new()
+	sw_style.bg_color = swatch_color
+	sw_style.border_color = Color(0.06, 0.09, 0.10, 0.95)
+	sw_style.set_border_width_all(1)
+	sw_style.set_corner_radius_all(2)
+	swatch.add_theme_stylebox_override("panel", sw_style)
+	swatch_wrap.add_child(swatch)
+	row.add_child(swatch_wrap)
+	var lbl: Label = Label.new()
+	lbl.text = label_text
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", Color(0.90, 0.85, 0.72))
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.07, 0.08, 0.92))
+	lbl.add_theme_constant_override("outline_size", 2)
+	row.add_child(lbl)
+	return row
 
 func _make_button(text: String, call: Callable) -> Button:
 	var btn: Button = Button.new()
@@ -348,9 +376,11 @@ func _draw_map_canvas() -> void:
 	if game == null or game.area == null:
 		return
 
+	var label_entries: Array[Dictionary] = []
+
 	if _is_cavern_area(game.area):
 		var cav_pt: Vector2 = _world_to_canvas(0.0, -_baked_half * 0.78, map_rect)
-		_draw_outlined_text(font, cav_pt, "BÍ ĐỘNG HOA TỬU HÀNH GIẢ", 13, Color("96f0d2"), 240.0)
+		label_entries.append({"priority": 2, "pos": cav_pt, "text": "BÍ ĐỘNG HOA TỬU HÀNH GIẢ", "size": 13, "color": Color("96f0d2"), "width": 240.0})
 	else:
 		var zones: Array[Array] = [
 			[0.0, 86.0, "CỔ NGUYỆT SƠN TRẠI"],
@@ -360,7 +390,7 @@ func _draw_map_canvas() -> void:
 		]
 		for z in zones:
 			var zpt: Vector2 = _world_to_canvas(float(z[0]), float(z[1]), map_rect)
-			_draw_outlined_text(font, zpt, str(z[2]), 11, Color(0.96, 0.90, 0.72, 0.94), 190.0)
+			label_entries.append({"priority": 2, "pos": zpt, "text": str(z[2]), "size": 11, "color": Color(0.96, 0.90, 0.72, 0.94), "width": 190.0})
 
 	var buildings_val: Variant = game.area.get("buildings_meta")
 	if buildings_val is Array:
@@ -374,7 +404,7 @@ func _draw_map_canvas() -> void:
 			var bpos: Vector3 = b.get("pos", Vector3.ZERO)
 			var pt: Vector2 = _world_to_canvas(bpos.x, bpos.z, map_rect)
 			_draw_building_icon(pt)
-			_draw_outlined_text(font, pt + Vector2(0.0, -8.0), b_label, 10, Color("f8dfa0"), 140.0)
+			label_entries.append({"priority": 3, "pos": pt + Vector2(0.0, -8.0), "text": b_label, "size": 10, "color": Color("f8dfa0"), "width": 140.0})
 
 	if game.get("active_npcs") is Array:
 		for npc_actor in game.active_npcs:
@@ -391,7 +421,7 @@ func _draw_map_canvas() -> void:
 			map_canvas.draw_circle(pt, 3.0, Color("83c9ef"))
 			var npc_name: String = str(info.get("name", ""))
 			if npc_name != "":
-				_draw_outlined_text(font, pt + Vector2(0.0, 12.0), npc_name, 9, Color("a9e3ff"), 140.0)
+				label_entries.append({"priority": 4, "pos": pt + Vector2(0.0, 12.0), "text": npc_name, "size": 9, "color": Color("a9e3ff"), "width": 140.0})
 
 	if game.get("active_enemies") is Array:
 		for enemy in game.active_enemies:
@@ -405,7 +435,11 @@ func _draw_map_canvas() -> void:
 			var pt: Vector2 = _world_to_canvas(ep.x, ep.z, map_rect)
 			_draw_boss_crown(pt)
 			var bname: String = str(enemy.call("display_title")) if enemy.has_method("display_title") else "Boss"
-			_draw_outlined_text(font, pt + Vector2(0.0, -9.0), bname, 11, Color("ff9e96"), 170.0)
+			label_entries.append({"priority": 0, "pos": pt + Vector2(0.0, -9.0), "text": bname, "size": 11, "color": Color("ff9e96"), "width": 170.0})
+
+	var placed_rects: Array[Rect2] = []
+	var compass_center: Vector2 = Vector2(map_rect.end.x - 24.0, map_rect.position.y + 24.0)
+	placed_rects.append(Rect2(compass_center - Vector2(18.0, 18.0), Vector2(36.0, 36.0)))
 
 	if game.get("player") != null and is_instance_valid(game.player):
 		var pp: Vector3 = game.player.global_position
@@ -427,6 +461,78 @@ func _draw_map_canvas() -> void:
 		map_canvas.draw_circle(pt, 6.0, Color(0.04, 0.15, 0.16, 0.95))
 		map_canvas.draw_circle(pt, 4.0, Color("66f0c8"))
 		map_canvas.draw_arc(pt, 6.2, 0.0, TAU, 24, Color("ebdfb2"), 1.2)
+		placed_rects.append(Rect2(pt - Vector2(10.0, 10.0), Vector2(20.0, 20.0)))
+		label_entries.append({"priority": 1, "pos": pt + Vector2(0.0, -13.0), "text": "Bạn", "size": 10, "color": Color("9effe2"), "width": 80.0})
+
+	_draw_deconflicted_labels(font, map_rect, label_entries, placed_rects)
+	_draw_compass_rose(font, compass_center)
+
+func _draw_deconflicted_labels(font: Font, map_rect: Rect2, entries: Array[Dictionary], placed_rects: Array[Rect2]) -> void:
+	if font == null:
+		return
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("priority", 9)) < int(b.get("priority", 9))
+	)
+	var offsets: Array[Vector2] = [Vector2.ZERO, Vector2(0.0, -14.0), Vector2(0.0, 14.0), Vector2(-18.0, 0.0), Vector2(18.0, 0.0)]
+	for entry in entries:
+		var text: String = str(entry.get("text", ""))
+		if text == "":
+			continue
+		var font_size: int = int(entry.get("size", 11))
+		var box_width: float = float(entry.get("width", 160.0))
+		var base_pos: Vector2 = entry.get("pos", Vector2.ZERO)
+		var priority: int = int(entry.get("priority", 4))
+		var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var pill_w: float = minf(box_width, text_size.x + 10.0)
+		var pill_h: float = float(font_size) + 5.0
+		var chosen_pos: Vector2 = base_pos
+		var chosen_rect: Rect2 = Rect2()
+		var placed: bool = false
+		for off in offsets:
+			var cand_pos: Vector2 = base_pos + off
+			var min_x: float = map_rect.position.x + pill_w * 0.5 + 3.0
+			var max_x: float = map_rect.end.x - pill_w * 0.5 - 3.0
+			if min_x <= max_x:
+				cand_pos.x = clampf(cand_pos.x, min_x, max_x)
+			cand_pos.y = clampf(cand_pos.y, map_rect.position.y + pill_h + 2.0, map_rect.end.y - 4.0)
+			var cand_rect := Rect2(cand_pos.x - pill_w * 0.5, cand_pos.y - float(font_size) - 1.0, pill_w, pill_h)
+			var collides: bool = false
+			for prev in placed_rects:
+				if cand_rect.intersects(prev):
+					collides = true
+					break
+			if not collides:
+				chosen_pos = cand_pos
+				chosen_rect = cand_rect
+				placed = true
+				break
+		if not placed:
+			if priority <= 1:
+				chosen_rect = Rect2(base_pos.x - pill_w * 0.5, base_pos.y - float(font_size) - 1.0, pill_w, pill_h)
+			else:
+				continue
+		placed_rects.append(chosen_rect)
+		map_canvas.draw_rect(chosen_rect, Color(0.015, 0.052, 0.060, 0.78), true)
+		map_canvas.draw_rect(chosen_rect, Color(0.69, 0.57, 0.33, 0.38), false, 1.0)
+		_draw_outlined_text(font, chosen_pos, text, font_size, entry.get("color", Color.WHITE), box_width)
+
+func _draw_compass_rose(font: Font, center: Vector2) -> void:
+	var r: float = 13.0
+	map_canvas.draw_circle(center, r + 2.0, Color(0.015, 0.052, 0.060, 0.86))
+	map_canvas.draw_arc(center, r + 1.5, 0.0, TAU, 32, Color(0.69, 0.57, 0.33, 0.88), 1.3, true)
+	map_canvas.draw_arc(center, r - 3.5, 0.0, TAU, 24, Color(0.69, 0.57, 0.33, 0.35), 1.0, true)
+	# North needle (gold)
+	var n_pts := PackedVector2Array([center + Vector2(0.0, -r + 1.0), center + Vector2(3.2, 0.0), center + Vector2(-3.2, 0.0)])
+	map_canvas.draw_colored_polygon(n_pts, Color("f0d894"))
+	# South, East, West needles (bronze)
+	var s_pts := PackedVector2Array([center + Vector2(0.0, r - 1.0), center + Vector2(2.6, 0.0), center + Vector2(-2.6, 0.0)])
+	map_canvas.draw_colored_polygon(s_pts, Color("8a7243"))
+	var e_pts := PackedVector2Array([center + Vector2(r - 1.0, 0.0), center + Vector2(0.0, 2.6), center + Vector2(0.0, -2.6)])
+	map_canvas.draw_colored_polygon(e_pts, Color("8a7243"))
+	var w_pts := PackedVector2Array([center + Vector2(-r + 1.0, 0.0), center + Vector2(0.0, 2.6), center + Vector2(0.0, -2.6)])
+	map_canvas.draw_colored_polygon(w_pts, Color("8a7243"))
+	map_canvas.draw_circle(center, 2.2, Color("f0d894"))
+	_draw_outlined_text(font, center + Vector2(0.0, -r - 3.0), "B", 9, Color("f0d894"), 20.0)
 
 func _draw_building_icon(pt: Vector2) -> void:
 	var base: Rect2 = Rect2(pt + Vector2(-4.0, -1.0), Vector2(8.0, 5.0))

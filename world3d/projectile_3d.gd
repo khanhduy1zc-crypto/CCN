@@ -215,6 +215,21 @@ func _segment_3d_t(start_pos: Vector3, end_pos: Vector3, center: Vector3, radius
 		return t
 	return -1.0
 
+func _segment_enemy_t(start_pos: Vector3, end_pos: Vector3, enemy_pos: Vector3, radius: float, is_boss_enemy: bool) -> float:
+	var center: Vector3 = enemy_pos + Vector3(0.0, 1.15 if is_boss_enemy else 0.90, 0.0)
+	var ab: Vector3 = end_pos - start_pos
+	var ab_len_sq: float = ab.length_squared()
+	var t: float = 0.0
+	if ab_len_sq > 0.00001:
+		t = clampf((center - start_pos).dot(ab) / ab_len_sq, 0.0, 1.0)
+	var closest: Vector3 = start_pos + ab * t
+	var min_y: float = enemy_pos.y + 0.35
+	var max_y: float = enemy_pos.y + (2.35 if is_boss_enemy else 1.75)
+	var body_pt := Vector3(enemy_pos.x, clampf(closest.y, min_y, max_y), enemy_pos.z)
+	if closest.distance_to(body_pt) <= radius:
+		return t
+	return -1.0
+
 func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
 	if consumed:
 		return
@@ -235,8 +250,8 @@ func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
 					continue
 				var enemy_node: Node3D = enemy
 				var enemy_pos: Vector3 = enemy_node.global_position if enemy_node.is_inside_tree() else enemy_node.position
-				var d: float = enemy_pos.distance_to(hit_pos)
-				if d <= 1.65 and d < best_dist:
+				var d: float = minf(enemy_pos.distance_to(hit_pos), (enemy_pos + Vector3(0.0, 0.85, 0.0)).distance_to(hit_pos))
+				if d <= 1.95 and d < best_dist:
 					if has_space:
 						var los_from: Vector3 = hit_pos + Vector3.UP * 0.35
 						var los_to: Vector3 = enemy_pos + Vector3.UP * 0.85
@@ -304,11 +319,13 @@ func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
 				continue
 			var enemy_node: Node3D = enemy
 			var enemy_pos: Vector3 = enemy_node.global_position if enemy_node.is_inside_tree() else enemy_node.position
-			var enemy_center: Vector3 = enemy_pos + Vector3(0.0, 0.85, 0.0)
-			if (enemy_center - prev_pos).dot(direction) < -0.65:
+			var enemy_center: Vector3 = enemy_pos + Vector3(0.0, 0.90, 0.0)
+			var back_dot_min: float = -1.10 if prev_pos.y > enemy_pos.y + 1.4 else -0.65
+			if (enemy_center - prev_pos).dot(direction) < back_dot_min:
 				continue
-			var hit_radius: float = 2.2 if _is_enemy_boss(enemy_node) else 1.45
-			var hit_t: float = _segment_3d_t(prev_pos, next_pos, enemy_center, hit_radius)
+			var is_boss_enemy: bool = _is_enemy_boss(enemy_node)
+			var hit_radius: float = 2.40 if is_boss_enemy else 1.65
+			var hit_t: float = _segment_enemy_t(prev_pos, next_pos, enemy_pos, hit_radius, is_boss_enemy)
 			if hit_t >= 0.0 and hit_t <= nearest_t:
 				if has_space:
 					var impact_pt: Vector3 = prev_pos.lerp(next_pos, hit_t)
