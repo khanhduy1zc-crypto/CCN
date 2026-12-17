@@ -151,7 +151,7 @@ func _ready() -> void:
 
 	hp_label = Label3D.new()
 	hp_label.name = "HpLabel"
-	hp_label.position = Vector3(0.0, 1.38 * _beast_scale + 0.35, 0.0)
+	hp_label.position = Vector3(0.0, 1.15 * _beast_scale + 0.25, 0.0)
 	hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	hp_label.pixel_size = 0.0062
 	hp_label.font_size = 34 if is_boss() else 28
@@ -402,6 +402,8 @@ func _physics_process(delta: float) -> void:
 		_animate_beast(delta, anim_mode, actual_speed / maxf(target_speed, 0.1))
 	else:
 		_animate_beast(delta, "idle", 0.0)
+	if hp_label != null:
+		hp_label.visible = _should_show_hp_label()
 
 func _perform_attack(distance: float) -> void:
 	var enraged: float = 1.45 if is_boss() and hp < max_hp * 0.35 else 1.0
@@ -579,6 +581,13 @@ func _check_beast_dust(is_charge: bool) -> void:
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.30)
 	tw.chain().tween_callback(puff.queue_free)
 
+func _should_show_hp_label() -> bool:
+	if is_boss():
+		return false
+	if state in ["patrol", "forage"] and hp >= max_hp:
+		return false
+	return state != "dead"
+
 func _refresh_hp() -> void:
 	if hp_label == null:
 		return
@@ -588,3 +597,4 @@ func _refresh_hp() -> void:
 	for i in range(8):
 		bar += "█" if i < filled else "░"
 	hp_label.text = "%s\n[%s] %d/%d" % [display_title(), bar, int(hp), int(max_hp)]
+	hp_label.visible = _should_show_hp_label()

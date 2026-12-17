@@ -9,6 +9,8 @@ var joystick: Joystick021
 var mobile_controls: Array[Control] = []
 var buttons: Dictionary = {}
 var skill_buttons: Array[Button] = []
+var skill_key_labels: Array[Label] = []
+var skill_cd_labels: Array[Label] = []
 var header_left: Label
 var header_right: Label
 var boss_label: Label
@@ -145,9 +147,9 @@ func _make_ui() -> void:
 	boss_portrait.visible = false
 	boss_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(boss_portrait)
-	boss_label = _label("", 18)
+	boss_label = _label("", 16)
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner = _label("", 28)
+	banner = _label("", 22)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast = _label("", 17)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -181,10 +183,30 @@ func _make_ui() -> void:
 		buttons[label_text] = button
 		mobile_controls.append(button)
 	for i in range(10):
-		var skill: Button = _button(str(i), _on_skill_pressed.bind(i))
+		var skill: Button = _button("", _on_skill_pressed.bind(i))
 		skill.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		skill.expand_icon = true
 		skill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var key_badge: Label = _label(str(i), 10)
+		key_badge.position = Vector2(3, 1)
+		key_badge.size = Vector2(16, 14)
+		key_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key_badge.add_theme_color_override("font_color", Color(0.95, 0.90, 0.72, 0.95))
+		skill.add_child(key_badge)
+		skill_key_labels.append(key_badge)
+		var cd_badge: Label = _label("", 12)
+		cd_badge.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cd_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cd_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cd_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cd_badge.visible = false
+		var cd_bg: StyleBoxFlat = StyleBoxFlat.new()
+		cd_bg.bg_color = Color(0.02, 0.06, 0.08, 0.78)
+		cd_bg.set_corner_radius_all(4)
+		cd_badge.add_theme_stylebox_override("normal", cd_bg)
+		cd_badge.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
+		skill.add_child(cd_badge)
+		skill_cd_labels.append(cd_badge)
 		add_child(skill)
 		skill_buttons.append(skill)
 	var menu: Button = _button("☰", _on_action.bind("settings"))
@@ -244,8 +266,8 @@ func _layout_all() -> void:
 	shield_label.size = Vector2(header_panel.size.x - 24, 16)
 	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 12)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
-	zone_panel.position = Vector2(w - 232, 156)
-	zone_panel.size = Vector2(218, 30)
+	zone_panel.position = Vector2(w - 246, 156)
+	zone_panel.size = Vector2(232, 30)
 	header_right.position = zone_panel.position + Vector2(8, 3)
 	header_right.size = zone_panel.size - Vector2(16, 4)
 	if quest_panel != null:
@@ -261,14 +283,16 @@ func _layout_all() -> void:
 		hint_panel.size = Vector2(368, 30)
 		hint_label.position = hint_panel.position + Vector2(10, 5)
 		hint_label.size = hint_panel.size - Vector2(20, 6)
-	boss_portrait.position = Vector2(w * 0.38 - 41, 14)
-	boss_portrait.size = Vector2(38, 45)
-	boss_label.position = Vector2(w * 0.38, 18)
-	boss_label.size = Vector2(w * 0.30, 35)
-	boss_bar.position = Vector2(w * 0.39, 54)
-	boss_bar.size = Vector2(w * 0.28, 12)
-	banner.position = Vector2(w * 0.33, h * 0.15)
-	banner.size = Vector2(w * 0.34, 48)
+	var boss_w: float = minf(320.0, w * 0.28)
+	var boss_x: float = (w - boss_w) * 0.5
+	boss_portrait.position = Vector2(boss_x - 42.0, 10.0)
+	boss_portrait.size = Vector2(36.0, 36.0)
+	boss_label.position = Vector2(boss_x, 10.0)
+	boss_label.size = Vector2(boss_w, 22.0)
+	boss_bar.position = Vector2(boss_x, 34.0)
+	boss_bar.size = Vector2(boss_w, 12.0)
+	banner.position = Vector2(w * 0.30, 76.0)
+	banner.size = Vector2(w * 0.40, 36.0)
 	toast.position = Vector2(w * 0.24, h * 0.67)
 	toast.size = Vector2(w * 0.52, 44)
 	if touch_mode:
@@ -320,11 +344,12 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	var cult: Cultivation021 = game.save_data.cultivation
-	header_left.text = "PHƯƠNG NGUYÊN  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
+	var qa_tag: String = " [QA]" if game.qa_mobility_session else ""
+	header_left.text = "PHƯƠNG NGUYÊN%s  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [qa_tag, cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
 	var area_name: String = "Thanh Mao Sơn"
 	if game.area != null and is_instance_valid(game.area):
 		area_name = str(game.area.map_data.get("name", "Thanh Mao Sơn"))
-	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + area_name
+	header_right.text = area_name
 	hp_bar.max_value = float(game.save_data.max_hp)
 	hp_bar.value = float(game.save_data.hp)
 	essence_bar.max_value = maxf(1.0, cult.max_essence())
@@ -351,16 +376,23 @@ func _process(delta: float) -> void:
 		var gu_id: String = game.save_data.inventory.loadout[i]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
-		skill.text = "%.1fs" % remaining if remaining > 0 else str(i)
-		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
-		skill.disabled = false
-		var skill_tint: Color = Color(0.78, 0.89, 0.84) if remaining <= 0.0 else Color(0.51, 0.62, 0.60)
-		skill.add_theme_color_override("font_color", skill_tint)
-		skill.modulate = Color(1.0, 1.0, 1.0, 1.0) if remaining <= 0 else Color(0.68, 0.75, 0.79, 0.98)
-		if entry.has("icon") and ResourceLoader.exists(str(entry["icon"])):
+		var has_icon: bool = entry.has("icon") and ResourceLoader.exists(str(entry["icon"]))
+		if has_icon:
 			skill.icon = load(str(entry["icon"]))
+			skill.text = ""
 		else:
 			skill.icon = null
+			skill.text = ""
+		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
+		skill.disabled = false
+		skill.modulate = Color(1.0, 1.0, 1.0, 1.0) if remaining <= 0 else Color(0.68, 0.75, 0.79, 0.98)
+		var cd_badge: Label = skill_cd_labels[i]
+		if remaining > 0.0:
+			cd_badge.text = "%.1fs" % remaining
+			cd_badge.visible = true
+		else:
+			cd_badge.text = ""
+			cd_badge.visible = false
 	if toast_timer > 0:
 		toast_timer -= delta
 		if toast_timer <= 0:
@@ -369,6 +401,7 @@ func _process(delta: float) -> void:
 		banner_timer -= delta
 		if banner_timer <= 0:
 			banner.text = ""
+	banner.visible = banner_timer > 0.0 and not boss_bar.visible
 	if modal.visible and aperture_display != null and aperture_text != null:
 		aperture_text.text = "%s  ·  Tư chất Bính 44%%\nChân nguyên %.1f / %.0f\nÔn dưỡng %.1f%%\nNguyên thạch: %d" % [cult.label(), cult.essence, cult.max_essence(), cult.progress, game.save_data.inventory.count("nguyen_thach")]
 

@@ -27,6 +27,12 @@ static func _cultivation_rank(save_data) -> int:
 
 static func current_objective(save_data) -> Dictionary:
 	var qp: Dictionary = _quest_progress(save_data)
+	if bool(qp.get("qa_session", false)):
+		return {
+			"chapter": "Chế Độ QA · Tự Do Thử Nghiệm",
+			"goal": "Thử nghiệm Cổ trùng (1-9), bay Kiếm Độn / Cốt Dực & săn Boss",
+			"completed": false
+		}
 	var rank: int = _cultivation_rank(save_data)
 	if not bool(qp.get("khai_khieu", false)):
 		return {

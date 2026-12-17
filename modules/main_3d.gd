@@ -963,20 +963,26 @@ func use_gu(slot: int) -> void:
 		"heal":
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
 			player.action("cast")
-			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.1, 0.0), "+22 HP", Color(0.45, 0.96, 0.62))
+			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), "+22 HP", Color(0.45, 0.96, 0.62))
 			_notice("Thảo Mộc Cổ hồi 22 sinh lực")
+		"restore_essence":
+			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
+			player.action("cast")
+			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), "+24 Chân nguyên", Color(0.38, 0.85, 0.96))
+			_notice("Hồi Nguyên Cổ: hồi 24 chân nguyên")
 
 func start_mobility_qa() -> void:
 	qa_mobility_session = true
+	save_data.quest_progress["qa_session"] = true
 	if not save_data.cultivation.awakened:
 		save_data.cultivation.awaken()
 	save_data.cultivation.rank = maxi(save_data.cultivation.rank, 2)
 	save_data.cultivation.essence = save_data.cultivation.max_essence()
 	save_data.inventory.add("nguyen_thach", 80)
-	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang", "thao_moc", "cuong_luc", "anh_bo", "ngoc_bi", "trinh_sat"]:
+	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang", "thao_moc", "cuong_luc", "anh_bo", "ngoc_bi", "trinh_sat", "hoi_nguyen", "tuu_trung"]:
 		save_data.inventory.obtain_gu(id)
 		save_data.inventory.cooldown_until.erase(id)
-	for pair in [["nguyet_quang", 1], ["trinh_sat", 2], ["anh_bo", 3], ["kiem_don", 4], ["canh_duc", 5], ["hoa_tien", 6], ["thao_moc", 7], ["cuong_luc", 8], ["ngoc_bi", 9]]:
+	for pair in [["nguyet_quang", 1], ["trinh_sat", 2], ["anh_bo", 3], ["kiem_don", 4], ["canh_duc", 5], ["hoa_tien", 6], ["thao_moc", 7], ["cuong_luc", 8], ["ngoc_bi", 9], ["hoi_nguyen", 0]]:
 		save_data.inventory.equip(str(pair[0]), int(pair[1]), gu_system.database)
 	var qa_pos := Vector3(36.0, world.get_walkable_height(36.0, 22.0), 22.0)
 	player.global_position = qa_pos
@@ -1094,14 +1100,28 @@ func apply_stun(seconds: float) -> void:
 func get_active_boss():
 	if not is_instance_valid(player):
 		return null
+	var nearest = null
+	var best_dist: float = INF
 	for enemy in active_enemies:
-		if is_instance_valid(enemy) and enemy is Node3D and not enemy.is_queued_for_deletion() and enemy.has_method("is_boss") and enemy.is_boss() and str(enemy.get("state")) != "dead" and player.global_position.distance_to(enemy.global_position) < 32.0:
-			return enemy
-	return null
+		if not (is_instance_valid(enemy) and enemy is Node3D and not enemy.is_queued_for_deletion()):
+			continue
+		if not (enemy.has_method("is_boss") and enemy.is_boss()):
+			continue
+		var enemy_state: String = str(enemy.get("state"))
+		if enemy_state == "dead":
+			continue
+		var dist: float = player.global_position.distance_to(enemy.global_position)
+		var is_engaged: bool = float(enemy.get("hp")) < float(enemy.get("max_hp")) or enemy_state in ["chase", "attack", "charge", "telegraph", "recover"]
+		var max_range: float = 28.0 if is_engaged else 20.0
+		if dist <= max_range and dist < best_dist:
+			best_dist = dist
+			nearest = enemy
+	return nearest
 
 func show_damage_feedback(target: Vector3, power: float, boss: bool = false) -> void:
 	var col: Color = Color(1.0, 0.42, 0.32) if boss else Color(1.0, 0.90, 0.45)
-	DamagePopup3DScript.spawn(actors_root, target + Vector3(0.0, 1.9, 0.0), "-%d" % roundi(power), col)
+	var y_offset: float = 2.85 if boss else 2.35
+	DamagePopup3DScript.spawn(actors_root, target + Vector3(0.0, y_offset, 0.0), "-%d" % roundi(power), col)
 
 func _on_enemy_defeated(enemy_id: String, at: Vector3) -> void:
 	var z_at: String = str(world.get_zone_at(at).get("id", _current_zone_id))

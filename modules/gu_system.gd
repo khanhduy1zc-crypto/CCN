@@ -54,6 +54,9 @@ func tick(delta: float, save: SaveData021, now: float) -> void:
 			_end_shield(save, now)
 	else:
 		shield_cooldown = maxf(0.0, shield_cooldown - delta)
+	if save.cultivation.awakened and not save.cultivation.absorbing and save.inventory.owned_gu.has("tuu_trung"):
+		var bonus_regen: float = save.cultivation.regen_per_second() * 0.25 * delta
+		save.cultivation.essence = minf(save.cultivation.max_essence(), save.cultivation.essence + bonus_regen)
 
 func activate(slot: int, save: SaveData021, now: float) -> Dictionary:
 	last_error = ""
@@ -72,6 +75,9 @@ func activate(slot: int, save: SaveData021, now: float) -> Dictionary:
 		return {}
 	if save.cultivation.rank < int(gu.get("required_rank", 1)):
 		last_error = "Chưa đủ tu vi."
+		return {}
+	if str(gu.get("kind", "")) == "passive" or str(gu.get("effect_key", "")) == "passive_essence_regen":
+		last_error = "%s là Cổ bị động, tự động có tác dụng khi sở hữu." % str(gu.get("name", gu_id))
 		return {}
 	if gu_id == "ngoc_bi" and shield_active:
 		_end_shield(save, now)
@@ -105,6 +111,8 @@ func activate(slot: int, save: SaveData021, now: float) -> Dictionary:
 			buffs["strength"] = 16.0
 		"heal":
 			save.hp = mini(save.max_hp, save.hp + 22)
+		"restore_essence":
+			save.cultivation.essence = minf(save.cultivation.max_essence(), save.cultivation.essence + 24.0)
 	return {"effect": effect, "id": gu_id, "name": str(gu.get("name", gu_id))}
 
 func absorb_damage(incoming: float, save: SaveData021, now: float) -> Dictionary:

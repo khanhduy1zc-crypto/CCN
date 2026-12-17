@@ -354,6 +354,7 @@ func _init_materials() -> void:
 	_mats["cloth_indigo"] = _make_mat(Color(0.18, 0.32, 0.54), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
 	_mats["cloth_jade"] = _make_mat(Color(0.18, 0.52, 0.40), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
 	_mats["gold_trim"] = _make_mat(Color(0.84, 0.66, 0.20), 0.36, 0.0, Color(0.45, 0.32, 0.06), 0.14, "crystal")
+	_mats["bronze_lacquer"] = _make_mat(Color(0.44, 0.31, 0.14), 0.62, 0.0, Color.BLACK, 0.0, "wood")
 
 func _build_environment_and_lighting() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -654,8 +655,29 @@ func _build_village_zone() -> void:
 		var fa: float = float(f_ang_i) * PI * 0.5 + PI * 0.25
 		var fx: float = cos(fa) * 5.2
 		var fz: float = sin(fa) * 5.2
-		_add_box_mesh(mono, Vector3(fx, 0.22, fz), Vector3(1.5, 0.38, 0.9), _mats["wood_dark"], Vector3(0.0, -fa, 0.0))
-		_add_sphere_mesh(mono, Vector3(fx, 0.52, fz), 0.24, _mats["flower_gold"] if f_ang_i % 2 == 0 else _mats["flower_plum"])
+		var planter := Node3D.new()
+		planter.position = Vector3(fx, 0.0, fz)
+		planter.rotation.y = -fa
+		mono.add_child(planter)
+		# Low stone basin + soil bed
+		_add_cyl_mesh(planter, Vector3(0.0, 0.14, 0.0), 0.68, 0.58, 0.28, _mats["stone_dark"], Vector3.ZERO, 8)
+		_add_cyl_mesh(planter, Vector3(0.0, 0.27, 0.0), 0.72, 0.70, 0.06, _mats["stone"], Vector3.ZERO, 8)
+		_add_cyl_mesh(planter, Vector3(0.0, 0.25, 0.0), 0.54, 0.54, 0.05, _mats["wood_dark"], Vector3.ZERO, 8)
+		# Clustered green foliage tufts
+		for t_i in range(5):
+			var ta: float = float(t_i) * TAU / 5.0 + float(f_ang_i) * 0.35
+			var tr: float = 0.24 if t_i > 0 else 0.0
+			var tx: float = cos(ta) * tr
+			var tz: float = sin(ta) * tr
+			var leaf_mat: Material = _mats["broad_leaf"] if t_i % 2 == 0 else _mats["broad_leaf_dark"]
+			_add_cyl_mesh(planter, Vector3(tx, 0.38, tz), 0.04, 0.18, 0.24, leaf_mat, Vector3(sin(ta) * 0.25, ta, -cos(ta) * 0.25), 5)
+		# Multi-petal blossom clusters
+		var petal_mat: Material = _mats["flower_gold"] if f_ang_i % 2 == 0 else _mats["flower_plum"]
+		for c_off in [Vector3(0.0, 0.50, 0.0), Vector3(0.22, 0.44, 0.12), Vector3(-0.20, 0.45, -0.14)]:
+			_add_sphere_mesh(planter, c_off, 0.055, _mats["gold_trim"])
+			for p_i in range(5):
+				var pa: float = float(p_i) * TAU / 5.0
+				_add_sphere_mesh(planter, c_off + Vector3(cos(pa) * 0.075, -0.01, sin(pa) * 0.075), 0.048, petal_mat)
 	var mono_body := StaticBody3D.new()
 	mono_body.collision_layer = 1
 	mono_body.collision_mask = 0
@@ -745,8 +767,8 @@ func _build_traditional_building(parent: Node3D, b_id: String, label: String, in
 		_add_pitched_roof(root, Vector3(0.0, 0.48 + wall_h, 0.0), Vector3(size.x + 1.65, 1.88, size.z + 1.55), roof_mat)
 
 	if interact != "":
-		_add_box_mesh(root, Vector3(0.0, 2.52, size.z * 0.5 + 0.18), Vector3(1.85, 0.44, 0.12), _mats["wood_dark"])
-		_add_box_mesh(root, Vector3(0.0, 2.52, size.z * 0.5 + 0.25), Vector3(1.62, 0.28, 0.05), _mats["gold_trim"])
+		_add_box_mesh(root, Vector3(0.0, 3.15, size.z * 0.5 + 0.07), Vector3(1.65, 0.34, 0.08), _mats["wood_dark"])
+		_add_box_mesh(root, Vector3(0.0, 3.15, size.z * 0.5 + 0.11), Vector3(1.44, 0.20, 0.04), _mats["bronze_lacquer"])
 
 	# Hanging vermilion eave lanterns with caps & tassels
 	for lx in [-1.35, 1.35]:
@@ -1372,18 +1394,30 @@ func _add_bamboo_leaf_spray(parent: Node3D, pos: Vector3, yaw: float, droop: flo
 	spray.position = pos
 	spray.rotation = Vector3(0.0, -yaw, 0.0)
 	parent.add_child(spray)
-	for fan in [-0.28, 0.0, 0.28]:
+	# Thin twig stem supporting the leaf fan
+	var twig := CylinderMesh.new()
+	twig.top_radius = 0.005
+	twig.bottom_radius = 0.009
+	twig.height = 0.44 * length
+	twig.radial_segments = 4
+	var twig_inst := MeshInstance3D.new()
+	twig_inst.mesh = twig
+	twig_inst.material_override = _mats["bamboo_stalk"]
+	twig_inst.rotation = Vector3(0.0, 0.0, -PI * 0.5 + droop * 0.65)
+	twig_inst.position = Vector3(0.18 * length, -0.02, 0.0)
+	spray.add_child(twig_inst)
+	for fan in [-0.30, 0.0, 0.30]:
 		var m := CylinderMesh.new()
-		m.top_radius = 0.015
-		m.bottom_radius = 0.16 * length
-		m.height = 1.05 * length
+		m.top_radius = 0.004
+		m.bottom_radius = 0.045 * length
+		m.height = 0.52 * length
 		m.radial_segments = 4
 		var inst := MeshInstance3D.new()
 		inst.mesh = m
 		inst.material_override = mat
-		inst.scale = Vector3(1.1, 1.0, 0.18)
-		inst.rotation = Vector3(fan * 0.45, fan, -PI * 0.5 + droop + absf(fan) * 0.25)
-		inst.position = Vector3(0.32 * length, -0.05, fan * 0.28 * length)
+		inst.scale = Vector3(1.0, 1.0, 0.06)
+		inst.rotation = Vector3(fan * 0.35, fan, -PI * 0.5 + droop + 0.26 + absf(fan) * 0.28)
+		inst.position = Vector3(0.42 * length, -0.08 - absf(fan) * 0.04 * length, fan * 0.16 * length)
 		spray.add_child(inst)
 
 func _create_pine_tree(parent: Node3D, pos: Vector3, tree_scale: float, with_collider: bool = true) -> void:
@@ -1446,7 +1480,7 @@ func _create_boulder(parent: Node3D, pos: Vector3, radius: float, mossy: bool) -
 	root.rotation.y = _rng.randf_range(0.0, TAU)
 	parent.add_child(root)
 
-	var mat: Material = _mats["stone_moss"] if mossy else _mats["stone_dark"]
+	var mat: Material = _mats["stone"] if mossy else _mats["stone_dark"]
 	# Sculpted faceted wuxia rock blocks (craggy 5/6-sided tapered prisms instead of smooth spheres)
 	_add_cyl_mesh(root, Vector3(0.0, radius * 0.42, 0.0), radius * 0.48, radius * 1.08, radius * 1.05, mat, Vector3(0.14, 0.2, -0.12), 5)
 	_add_cyl_mesh(root, Vector3(radius * 0.65, radius * 0.26, radius * 0.28), radius * 0.26, radius * 0.62, radius * 0.70, _mats["stone_dark"], Vector3(-0.22, 0.8, 0.24), 5)

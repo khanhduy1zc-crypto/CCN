@@ -93,7 +93,7 @@ func _ready() -> void:
 	_stomp_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_stomp_ring)
 
-	hp_label.position = Vector3(0.0, 1.32 * _beast_scale + 0.35, 0.0)
+	hp_label.position = Vector3(0.0, 1.15 * _beast_scale + 0.25, 0.0)
 	_refresh_hp()
 	_apply_visibility()
 
@@ -112,7 +112,7 @@ func _apply_visibility() -> void:
 		if smat != null:
 			smat.albedo_color.a = 0.38 if revealed else 0.12
 	if hp_label != null:
-		hp_label.visible = revealed
+		hp_label.visible = revealed and _should_show_hp_label()
 
 func reveal_from_scout(seconds: float) -> void:
 	revealed = true
@@ -244,6 +244,8 @@ func _physics_process(delta: float) -> void:
 		warning_time = 0.76
 		revealed = true
 		_apply_visibility()
+	if hp_label != null:
+		hp_label.visible = revealed and _should_show_hp_label()
 
 func _can_notice_player(player_node: Node3D) -> bool:
 	if global_position.distance_to(player_node.global_position) > awareness:
@@ -299,3 +301,4 @@ func _refresh_hp() -> void:
 	for i in range(8):
 		bar += "█" if i < filled else "░"
 	hp_label.text = "%s\n[%s] %d/%d" % [display_title(), bar, int(hp), int(max_hp)]
+	hp_label.visible = revealed and _should_show_hp_label()

@@ -67,8 +67,11 @@ def test_gu_database_and_items_valid():
     for req_gu in [
         "nguyet_quang", "cuong_luc", "trinh_sat", "ngoc_bi",
         "thao_moc", "anh_bo", "kiem_don", "canh_duc", "hoa_tien",
+        "hoi_nguyen", "tuu_trung",
     ]:
         assert req_gu in by_id and by_id[req_gu]["implemented"] is True
+    assert by_id["hoi_nguyen"]["effect_key"] == "restore_essence"
+    assert by_id["tuu_trung"]["effect_key"] == "passive_essence_regen"
     items = json.loads((ROOT / "data" / "items.json").read_text(encoding="utf-8"))
     item_ids = {entry["id"] for entry in items}
     for req_item in ["nguyen_thach", "linh_thao", "co_lieu", "thit_lon_rung", "da_lon_rung", "nanh_lon_rung"]:

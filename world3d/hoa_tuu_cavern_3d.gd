@@ -172,14 +172,14 @@ func get_biome_color_at(x: float, z: float) -> Color:
 	var hz: float = get_terrain_height(x, z + eps) - get_terrain_height(x, z - eps)
 	var normal: Vector3 = Vector3(-hx, 2.0 * eps, -hz).normalized()
 
-	# Deep obsidian cavern floor base
-	var obsidian: Color = Color(0.11, 0.12, 0.15)
+	# Obsidian cavern floor base (lifted albedo for clear stone texture detail)
+	var obsidian: Color = Color(0.16, 0.17, 0.20)
 	var mottle: float = 0.5 + 0.5 * sin(x * 0.22) * cos(z * 0.24)
-	var col: Color = obsidian.lerp(Color(0.16, 0.18, 0.22), mottle * 0.65)
+	var col: Color = obsidian.lerp(Color(0.21, 0.23, 0.27), mottle * 0.65)
 
 	# Flagstone causeway & bridge paths
 	var walk_w: float = _get_walkway_weight(x, z)
-	col = col.lerp(Color(0.24, 0.27, 0.29), walk_w * 0.85)
+	col = col.lerp(Color(0.28, 0.31, 0.33), walk_w * 0.85)
 
 	# Jade-crystal sanctum floor (z < -16)
 	var w_sanctum: float = _smooth_step(-13.5, -18.5, z)
@@ -198,7 +198,7 @@ func get_biome_color_at(x: float, z: float) -> Color:
 		var dist_ch: float = minf(absf(x - CHANNEL_WEST_X), absf(x - CHANNEL_EAST_X))
 		var z_mask: float = _smooth_step(CHANNEL_Z_MIN - 1.2, CHANNEL_Z_MIN + 0.8, z) * (1.0 - _smooth_step(CHANNEL_Z_MAX - 0.8, CHANNEL_Z_MAX + 1.2, z))
 		var w_bank: float = (1.0 - _smooth_step(2.8, 5.2, dist_ch)) * z_mask
-		col = col.lerp(Color(0.35, 0.25, 0.14), w_bank * 0.78)
+		col = col.lerp(Color(0.42, 0.30, 0.16), w_bank * 0.82)
 		if h < WINE_LEVEL:
 			var w_bed: float = _smooth_step(WINE_LEVEL, -0.55, h)
 			col = col.lerp(Color(0.58, 0.36, 0.11), w_bed * 0.90)

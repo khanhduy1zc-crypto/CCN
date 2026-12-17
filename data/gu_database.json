@@ -151,8 +151,8 @@
       "#c2ad74",
       "#fff1b4"
     ],
-    "implemented": false,
-    "effect_key": "not_implemented",
+    "implemented": true,
+    "effect_key": "restore_essence",
     "icon": "res://assets/gu_hoi_nguyen.png",
     "feed_item": "co_lieu",
     "feed_interval_hours": 24,
@@ -184,13 +184,13 @@
     "kind": "passive",
     "mp": 0,
     "cooldown": 0,
-    "description": "Cổ hỗ trợ tinh luyện chân nguyên, tự động có tác dụng khi sở hữu.",
+    "description": "Cổ hỗ trợ tinh luyện chân nguyên, tự động tăng 25% tốc độ hồi chân nguyên khi sở hữu.",
     "colors": [
       "#c9a75f",
       "#fcdf9b"
     ],
-    "implemented": false,
-    "effect_key": "not_implemented",
+    "implemented": true,
+    "effect_key": "passive_essence_regen",
     "icon": "res://assets/gu_tuu_trung.png",
     "feed_item": "co_lieu",
     "feed_interval_hours": 24,

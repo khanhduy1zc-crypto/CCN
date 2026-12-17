@@ -139,21 +139,24 @@ func _build_herb(accent: Color) -> void:
 	_visual_root.add_child(bud)
 
 func _build_gu_material(accent: Color) -> void:
+	var core_albedo: Color = accent.lerp(Color(0.32, 0.14, 0.56), 0.55)
+	var core_emit: Color = accent.lerp(Color(0.42, 0.20, 0.68), 0.50)
 	var orb := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.20
 	sphere.height = 0.40
 	orb.mesh = sphere
-	orb.material_override = _make_mat(accent, accent, 2.2, 0.92)
+	orb.material_override = _make_mat(core_albedo, core_emit, 1.15, 0.94)
 	_visual_root.add_child(orb)
 
+	var rune_col := Color(0.34, 0.78, 0.58).lerp(Color(0.84, 0.68, 0.28), 0.45)
 	var halo := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.26
 	torus.outer_radius = 0.31
 	halo.mesh = torus
 	halo.rotation = Vector3(0.65, 0.0, 0.35)
-	halo.material_override = _make_mat(Color(0.92, 0.86, 1.0), accent, 2.0)
+	halo.material_override = _make_mat(rune_col, Color(0.28, 0.70, 0.52), 1.15)
 	_visual_root.add_child(halo)
 
 func _build_fang(accent: Color) -> void:
