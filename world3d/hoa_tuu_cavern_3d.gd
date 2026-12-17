@@ -252,8 +252,8 @@ func _build_environment_and_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.18, 0.32, 0.31)
-	env.ambient_light_energy = 0.34
+	env.ambient_light_color = Color(0.24, 0.38, 0.36)
+	env.ambient_light_energy = 0.58
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = Color(0.05, 0.11, 0.11)
@@ -274,8 +274,8 @@ func _build_environment_and_lighting() -> void:
 	# Subterranean jade-amber crystal fill light so actors and carvings remain crisp
 	var cave_fill := DirectionalLight3D.new()
 	cave_fill.name = "CavernFillLight"
-	cave_fill.light_color = Color(0.74, 0.88, 0.80)
-	cave_fill.light_energy = 0.58
+	cave_fill.light_color = Color(0.78, 0.90, 0.82)
+	cave_fill.light_energy = 0.88
 	cave_fill.shadow_enabled = true
 	cave_fill.directional_shadow_max_distance = 110.0
 	cave_fill.shadow_bias = 0.03

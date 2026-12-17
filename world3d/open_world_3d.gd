@@ -645,11 +645,10 @@ func _build_village_zone() -> void:
 	_add_cyl_mesh(mono, Vector3(0.0, 0.22, 0.0), 3.6, 4.0, 0.44, _mats["stone"])
 	_add_cyl_mesh(mono, Vector3(0.0, 0.42, 0.0), 2.9, 3.0, 0.14, _mats["cave_jade"])
 	_add_cyl_mesh(mono, Vector3(0.0, 0.65, 0.0), 1.5, 1.9, 0.48, _mats["stone_dark"])
-	_add_cyl_mesh(mono, Vector3(0.0, 1.65, 0.0), 0.42, 0.58, 1.85, _mats["stone"])
-	# Winged jade-stone spirit crest on top
-	_add_sphere_mesh(mono, Vector3(0.0, 2.75, 0.0), 0.36, _mats["cave_jade"])
-	_add_box_mesh(mono, Vector3(-0.62, 2.82, 0.0), Vector3(0.95, 0.52, 0.14), _mats["stone"], Vector3(0.0, 0.0, 0.42))
-	_add_box_mesh(mono, Vector3(0.62, 2.82, 0.0), Vector3(0.95, 0.52, 0.14), _mats["stone"], Vector3(0.0, 0.0, -0.42))
+	_add_cyl_mesh(mono, Vector3(0.0, 1.55, 0.0), 0.34, 0.52, 1.65, _mats["stone"], Vector3.ZERO, 8)
+	# Jade-gold spirit lotus spire on top of Mossback dais
+	_add_cyl_mesh(mono, Vector3(0.0, 2.48, 0.0), 0.58, 0.42, 0.24, _mats["gold_trim"], Vector3.ZERO, 8)
+	_add_sphere_mesh(mono, Vector3(0.0, 2.86, 0.0), 0.34, _mats["cave_jade"])
 	_add_omni_light(mono, Vector3(0.0, 3.3, 0.0), Color(0.55, 0.90, 0.78), 11.0, 0.56)
 	for f_ang_i in range(4):
 		var fa: float = float(f_ang_i) * PI * 0.5 + PI * 0.25
@@ -736,7 +735,7 @@ func _build_traditional_building(parent: Node3D, b_id: String, label: String, in
 	var base_w: float = float(house_spec[1])
 	var base_d: float = float(house_spec[2])
 	var house_scale := Vector3(size.x / base_w, maxf(1.05, size.y / 3.05), size.z / base_d)
-	var house_tint: Color = Color(0.84, 0.79, 0.73) if interact != "" else Color(0.78, 0.76, 0.70)
+	var house_tint: Color = Color(0.68, 0.64, 0.58) if interact != "" else Color(0.62, 0.60, 0.55)
 	if _house_atlas_tex == null and ResourceLoader.exists("res://assets/models3d/houses/House_texture_atlas.png"):
 		_house_atlas_tex = load("res://assets/models3d/houses/House_texture_atlas.png") as Texture2D
 	var spawned: Node3D = _spawn_packed_model(root, house_path, Vector3(0.0, 0.50, 0.0), 0.0, house_scale, house_tint, _house_atlas_tex)
@@ -1743,7 +1742,7 @@ func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 func _pick_house_model_spec(b_id: String) -> Array:
 	match b_id:
 		"academy":
-			return ["res://assets/models3d/houses/house_15_1.fbx", 6.0, 6.0]
+			return ["res://assets/models3d/houses/house_7_1.fbx", 6.0, 6.0]
 		"shrine":
 			return ["res://assets/models3d/houses/house_3_1.fbx", 2.14, 2.14]
 		"inn":
@@ -1756,7 +1755,7 @@ func _pick_house_model_spec(b_id: String) -> Array:
 			var hash_v: int = abs(b_id.hash()) % 2
 			if hash_v == 0:
 				return ["res://assets/models3d/houses/house_12_1.fbx", 6.0, 6.0]
-			return ["res://assets/models3d/houses/house_15_1.fbx", 6.0, 6.0]
+			return ["res://assets/models3d/houses/house_7_1.fbx", 6.0, 6.0]
 
 func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: float, scale_vec: Vector3, tint: Color = Color.WHITE, fallback_tex: Texture2D = null) -> Node3D:
 	var packed: PackedScene = _model_cache.get(path) as PackedScene

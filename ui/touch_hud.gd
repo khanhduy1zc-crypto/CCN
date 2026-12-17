@@ -155,7 +155,9 @@ func _make_ui() -> void:
 		add_child(node)
 	hp_bar = _meter(Color("c96560"))
 	essence_bar = _meter(Color("58c6ab"))
-	shield_label = _label("", 13)
+	shield_label = _label("", 12)
+	shield_label.clip_text = true
+	shield_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(shield_label)
 	quest_label = _label("", 13)
 	quest_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.84))
@@ -329,7 +331,7 @@ func _process(delta: float) -> void:
 	essence_bar.value = cult.essence
 	shield_label.text = "NGỌC BÌ  %.0f/%.0f HP  ·  %.1fs" % [game.gu_system.shield_hp, game.gu_system.shield_max_hp, game.gu_system.shield_time] if game.gu_system.shield_active else ("NGỌC BÌ · HỒI %.1fs" % game.gu_system.shield_cooldown if game.gu_system.shield_cooldown > 0 else "")
 	if game.mobility.active():
-		shield_label.text += "   ✦ %s · %.2f nguyên/giây · BẤM LẠI ĐỂ TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
+		shield_label.text += ("✦ " if shield_label.text == "" else " · ✦ ") + "%s · %.2f/s · BẤM LẠI TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
 	if quest_label != null:
 		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
 		quest_label.text = "NHIỆM VỤ · %s\n• %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
@@ -349,7 +351,7 @@ func _process(delta: float) -> void:
 		var gu_id: String = game.save_data.inventory.loadout[i]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
-		skill.text = "%d\n%.1fs" % [i, remaining] if remaining > 0 else str(i)
+		skill.text = "%.1fs" % remaining if remaining > 0 else str(i)
 		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
 		skill.disabled = false
 		var skill_tint: Color = Color(0.78, 0.89, 0.84) if remaining <= 0.0 else Color(0.51, 0.62, 0.60)

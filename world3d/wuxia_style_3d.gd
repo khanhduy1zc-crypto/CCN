@@ -159,10 +159,13 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 	return mat
 
 static func make_cavern_terrain_material() -> ShaderMaterial:
-	var key := "cavern_terrain"
+	var key := "cavern_terrain_tex_v2"
 	var lines := PackedStringArray([
 		"shader_type spatial;",
 		"render_mode blend_mix, depth_draw_opaque, cull_back;",
+		"",
+		"uniform sampler2D u_cliff_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform sampler2D u_road_tex : source_color, filter_linear_mipmap, repeat_enable;",
 		"",
 		"varying vec3 v_world_pos;",
 		"varying vec3 v_world_normal;",
@@ -186,8 +189,10 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 		"}",
 		"",
 		"void fragment() {",
-		"\tvec3 base = pow(max(COLOR.rgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec3 base = max(pow(max(COLOR.rgb, vec3(0.0001)), vec3(2.2)), vec3(0.055, 0.072, 0.070));",
 		"\tvec2 wp = v_world_pos.xz;",
+		"\tvec3 cliff_s = pow(max(texture(u_cliff_tex, wp * 0.14).rgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec3 road_s = pow(max(texture(u_road_tex, wp * 0.18).rgb, vec3(0.0001)), vec3(2.2));",
 		"\tfloat n1 = noise2(wp * 0.35);",
 		"\tfloat n2 = noise2(wp * 1.45);",
 		"\tfloat rock_mask = 1.0 - smoothstep(0.56, 0.84, clamp(v_world_normal.y, 0.0, 1.0));",
@@ -196,8 +201,8 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 		"\tvec2 tile_d = abs(tile_f - 0.5);",
 		"\tfloat tile_seam = smoothstep(0.43, 0.49, max(tile_d.x, tile_d.y));",
 		"\tfloat on_causeway = (1.0 - smoothstep(3.2, 5.2, abs(wp.x))) * step(-33.0, wp.y) * (1.0 - step(37.0, wp.y));",
-		"\tvec3 col = mix(base * 0.88, base * 1.15, n1);",
-		"\tcol = mix(col, col * mix(1.04, 0.70, tile_seam), on_causeway * 0.78);",
+		"\tvec3 col = mix(base * 1.25, base * 1.65, n1) * mix(vec3(0.85), cliff_s * 1.65, 0.55);",
+		"\tcol = mix(col, max(col, vec3(0.09, 0.11, 0.10)) * mix(vec3(0.90), road_s * 1.55, 0.55) * mix(1.04, 0.72, tile_seam), on_causeway * 0.82);",
 		"\t// Basalt horizontal striations on cavern walls",
 		"\tfloat strata = smoothstep(0.32, 0.68, sin(v_world_pos.y * 2.8 + n1 * 4.0) * 0.5 + 0.5);",
 		"\tcol = mix(col, mix(col * 0.74, col * 1.22, strata) * mix(0.88, 1.12, n2), rock_mask);",
@@ -229,6 +234,12 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 	_append_cel_light_lines(lines, 0.46, 0.42, 0.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_cached_shader(key, lines)
+	var cliff_tex: Texture2D = _load_wuxia_tex("cliff_stone_moss.png")
+	if cliff_tex != null:
+		mat.set_shader_parameter("u_cliff_tex", cliff_tex)
+	var road_tex: Texture2D = _load_wuxia_tex("dirt_cobble_road.png")
+	if road_tex != null:
+		mat.set_shader_parameter("u_road_tex", road_tex)
 	return mat
 
 static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone", rough: float = 0.78, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> ShaderMaterial:
