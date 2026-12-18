@@ -67,7 +67,7 @@ def test_script_links():
     scripts={p.relative_to(ROOT).as_posix():p.read_text(encoding='utf8') for p in GDS}
     assert len(scripts)>=12
     resources=(ROOT/'scenes'/'Main.tscn').read_text(encoding='utf8')+'\n'+"\n".join(scripts.values())
-    for res in re.findall(r'res://([\w\-./]+\.(?:gd|png|tscn|json))',resources):
+    for res in re.findall(r'res://([\w\-./]+\.(?:gdshader|gd|png|tscn|json))',resources):
         assert (ROOT/res).exists(),res
     for filename in ['modules/inventory.gd','modules/cultivation.gd','modules/save_data.gd','modules/gu_system.gd','modules/main_controller.gd','actors/player.gd','actors/npc.gd','actors/enemy.gd','world/area_view.gd','ui/touch_hud.gd']:
         assert filename in scripts
@@ -117,8 +117,8 @@ def test_scene_and_save_schema():
     project=(ROOT/'project.godot').read_text(encoding='utf8')
     scene=(ROOT/'scenes'/'Main.tscn').read_text(encoding='utf8')
     assert 'run/main_scene="res://scenes/Main.tscn"' in project
-    assert '[node name="Camera" type="Camera2D"' in scene
-    assert '[node name="ActorsAndObjects" type="Node2D"' in scene
+    assert '[node name="Camera3D" type="Camera3D"' in scene
+    assert '[node name="ActorsAndObjects" type="Node3D"' in scene
     data=(ROOT/'modules'/'save_data.gd').read_text(encoding='utf8')
     for field in ['"area_positions"','"hp"','"inventory"','"cultivation"','"quest_progress"','"collected"','"defeated"','"control_mode"']:
         assert field in data

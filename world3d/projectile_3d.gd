@@ -33,7 +33,7 @@ func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "
 	var min_y: float = _terrain_height(start.x, start.z) + 0.25
 	position = Vector3(start.x, maxf(start.y, min_y), start.z)
 	rotation.y = atan2(-direction.x, -direction.z)
-	rotation.x = asin(clampf(direction.y, -0.98, 0.98))
+	rotation.x = asin(clampf(direction.y, -1.0, 1.0))
 
 	_build_visuals()
 	GuVfx3D.spawn(_fx_parent(), position, "%s_muzzle" % kind, direction)
@@ -70,6 +70,9 @@ func _build_visuals() -> void:
 		_build_moon_mesh()
 	else:
 		_build_fire_mesh()
+	for child in _visual_root.get_children():
+		if child is MeshInstance3D:
+			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _make_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -77,6 +80,7 @@ func _make_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = color
+	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = Color(color.r, color.g, color.b)
 	mat.emission_energy_multiplier = energy
@@ -85,30 +89,15 @@ func _make_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 func _build_moon_mesh() -> void:
 	var outer_col := Color(0.55, 0.94, 1.0, 0.94)
 	var core_col := Color(0.95, 1.0, 1.0, 0.98)
-	var seg_count: int = 7
-	var arc_span: float = 2.15
-	var radius: float = 0.56
-	for i in range(seg_count):
-		var frac: float = float(i) / float(seg_count - 1)
-		var angle: float = lerpf(-arc_span * 0.5, arc_span * 0.5, frac)
-		var taper: float = 1.0 - absf(frac * 2.0 - 1.0) * 0.65
-		var seg := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.24, 0.05 * taper, 0.14 * taper)
-		seg.mesh = box
-		seg.position = Vector3(sin(angle) * radius, 0.0, -cos(angle) * radius * 0.72)
-		seg.rotation.y = -angle
-		seg.material_override = _make_glow_mat(outer_col, 2.8)
-		_visual_root.add_child(seg)
+	var blade := MeshInstance3D.new()
+	blade.mesh = GuVfx3D.crescent_mesh(0.74, 2.55, 24, 0.25)
+	blade.material_override = _make_glow_mat(outer_col, 2.8)
+	_visual_root.add_child(blade)
 
-	var core_ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.34
-	torus.outer_radius = 0.43
-	core_ring.mesh = torus
-	core_ring.scale = Vector3(1.0, 0.35, 0.85)
-	core_ring.material_override = _make_glow_mat(core_col, 3.2)
-	_visual_root.add_child(core_ring)
+	var core := MeshInstance3D.new()
+	core.mesh = GuVfx3D.crescent_mesh(0.76, 2.35, 24, 0.075)
+	core.material_override = _make_glow_mat(core_col, 3.2)
+	_visual_root.add_child(core)
 
 	_light = OmniLight3D.new()
 	_light.light_color = Color(0.55, 0.94, 1.0)
@@ -117,41 +106,36 @@ func _build_moon_mesh() -> void:
 	_visual_root.add_child(_light)
 
 func _build_fire_mesh() -> void:
-	var outer_col := Color(0.96, 0.30, 0.08, 0.92)
-	var mid_col := Color(1.0, 0.62, 0.14, 0.96)
-	var core_col := Color(1.0, 0.94, 0.54, 0.99)
-
-	var outer_cone := MeshInstance3D.new()
-	var c1 := CylinderMesh.new()
-	c1.top_radius = 0.0
-	c1.bottom_radius = 0.24
-	c1.height = 0.95
-	c1.radial_segments = 10
-	outer_cone.mesh = c1
-	outer_cone.rotation.x = PI * 0.5
-	outer_cone.material_override = _make_glow_mat(outer_col, 2.6)
-	_visual_root.add_child(outer_cone)
-
-	var core_cone := MeshInstance3D.new()
-	var c2 := CylinderMesh.new()
-	c2.top_radius = 0.0
-	c2.bottom_radius = 0.13
-	c2.height = 0.64
-	c2.radial_segments = 8
-	core_cone.mesh = c2
-	core_cone.position = Vector3(0.0, 0.0, -0.08)
-	core_cone.rotation.x = PI * 0.5
-	core_cone.material_override = _make_glow_mat(core_col, 3.4)
-	_visual_root.add_child(core_cone)
-
-	var tail := MeshInstance3D.new()
+	# The broad nose leads; three tapered flames stream along local +Z.
+	var head := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.15
-	sphere.height = 0.30
-	tail.mesh = sphere
-	tail.position = Vector3(0.0, 0.0, 0.32)
-	tail.material_override = _make_glow_mat(mid_col, 2.8)
-	_visual_root.add_child(tail)
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	sphere.radius = 0.19
+	sphere.height = 0.38
+	head.mesh = sphere
+	head.scale.z = 1.45
+	head.position.z = -0.22
+	head.material_override = _make_glow_mat(Color(1.0, 0.94, 0.54), 3.4)
+	_visual_root.add_child(head)
+
+	var flame := CylinderMesh.new()
+	flame.top_radius = 0.0
+	flame.bottom_radius = 0.22
+	flame.height = 1.0
+	flame.radial_segments = 10
+	flame.cap_bottom = false
+	for i in range(3):
+		var tongue := MeshInstance3D.new()
+		tongue.mesh = flame
+		var side := float(i - 1)
+		var center := i == 1
+		tongue.scale = Vector3.ONE if center else Vector3.ONE * 0.58
+		tongue.position = Vector3(0.15 * side, 0.0, 0.29 if center else 0.10)
+		tongue.rotation = Vector3(PI * 0.5, side * 0.22, 0.0)
+		var tint := Color(1.0, 0.49, 0.10, 0.84) if center else Color(0.98, 0.22, 0.06, 0.64)
+		tongue.material_override = _make_glow_mat(tint, 2.8)
+		_visual_root.add_child(tongue)
 
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.58, 0.18)
@@ -167,7 +151,7 @@ func _physics_process(delta: float) -> void:
 	_spin_clock += delta
 	if _visual_root != null:
 		if kind == "moon":
-			_visual_root.rotation.y += delta * 18.0
+			_visual_root.rotation.z = sin(_spin_clock * 15.0) * 0.48
 		else:
 			_visual_root.rotation.z += delta * 14.0
 			var pulse: float = 1.0 + sin(_spin_clock * 32.0) * 0.08

@@ -9,7 +9,16 @@ var radius: float = 52.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(150, 150)
-	set_process_input(true)
+	visibility_changed.connect(_reset)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_reset()
+
+func _reset() -> void:
+	active_finger = -1
+	vector = Vector2.ZERO
+	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -18,21 +27,17 @@ func _gui_input(event: InputEvent) -> void:
 			_update_vector(event.position)
 			accept_event()
 		elif not event.pressed and event.index == active_finger:
-			active_finger = -1
-			vector = Vector2.ZERO
-			queue_redraw()
+			_reset()
 			accept_event()
 	elif event is InputEventScreenDrag and event.index == active_finger:
 		_update_vector(event.position)
 		accept_event()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and active_finger < 0:
 		if event.pressed:
 			active_finger = -2
 			_update_vector(event.position)
 		else:
-			active_finger = -1
-			vector = Vector2.ZERO
-			queue_redraw()
+			_reset()
 		accept_event()
 	elif event is InputEventMouseMotion and active_finger == -2:
 		_update_vector(event.position)

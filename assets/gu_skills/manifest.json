@@ -1,0 +1,13 @@
+{
+	"anh_bo": "res://assets/gu_skills/anh_bo.svg",
+	"canh_duc": "res://assets/gu_skills/canh_duc.svg",
+	"cuong_luc": "res://assets/gu_skills/cuong_luc.svg",
+	"hoa_tien": "res://assets/gu_skills/hoa_tien.svg",
+	"hoi_nguyen": "res://assets/gu_skills/hoi_nguyen.svg",
+	"kiem_don": "res://assets/gu_skills/kiem_don.svg",
+	"ngoc_bi": "res://assets/gu_skills/ngoc_bi.svg",
+	"nguyet_quang": "res://assets/gu_skills/nguyet_quang.svg",
+	"thao_moc": "res://assets/gu_skills/thao_moc.svg",
+	"trinh_sat": "res://assets/gu_skills/trinh_sat.svg",
+	"tuu_trung": "res://assets/gu_skills/tuu_trung.svg"
+}

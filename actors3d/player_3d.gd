@@ -101,19 +101,30 @@ func _ready() -> void:
 	_collect_meshes(visual_root)
 
 func _build_aim_chevron() -> void:
-	var chevron := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(0.32, 0.42, 0.06)
-	chevron.mesh = prism
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.55, 0.96, 0.86, 0.72)
-	chevron.material_override = mat
-	chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chevron.position = Vector3(0.0, 0.08, 0.95)
-	chevron.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	visual_root.add_child(chevron)
+	# A dark silhouette behind a split jade point stays legible on paths,
+	# grass and water. Both layers face upward in the actor's local space.
+	for outer: bool in [true, false]:
+		var chevron := MeshInstance3D.new()
+		chevron.name = "AimBorder" if outer else "AimPoint"
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for side: float in [-1.0, 1.0]:
+			surface.set_color(Color("102b34") if outer else Color("c4fff1") if side < 0.0 else Color("53e7cd"))
+			surface.add_vertex(Vector3(0, 0, 0.34))
+			surface.add_vertex(Vector3(side * 0.25, 0, -0.25))
+			surface.add_vertex(Vector3(0, 0, -0.105))
+		chevron.mesh = surface.commit()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		chevron.material_override = mat
+		chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chevron.position = Vector3(0.0, 0.08 if outer else 0.086, 0.96)
+		if not outer:
+			chevron.scale = Vector3.ONE * 0.69
+		visual_root.add_child(chevron)
 
 func _collect_meshes(node: Node) -> void:
 	for child in node.get_children():
@@ -156,6 +167,18 @@ func _travel_mode() -> String:
 
 func get_air_height() -> float:
 	return maxf(0.0, global_position.y - _sample_terrain_height(global_position.x, global_position.z))
+
+func reset_motion() -> void:
+	velocity = Vector3.ZERO
+	move_input = Vector2.ZERO
+	_horizontal_vel = Vector3.ZERO
+	_lunge_vel = Vector3.ZERO
+	_lunge_timer = 0.0
+	_hover_altitude = 0.0
+	_landing_descent = false
+	_has_safe_dry_xz = false
+	has_aim_target = false
+	aim_lock = 0.0
 
 func on_mobility_landed(landing_pos: Vector2, relocated: bool) -> void:
 	_hover_altitude = 0.0
@@ -770,6 +793,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	_shin_l.rotation = _shin_l.rotation.lerp(shin_l_rot, blend)
 	_leg_r.rotation = _leg_r.rotation.lerp(leg_r_rot, blend)
 	_shin_r.rotation = _shin_r.rotation.lerp(shin_r_rot, blend)
+	RigBuilderScript.animate_silk(rig, anim_time)
 	_wing_l.rotation = _wing_l.rotation.lerp(wing_l_rot, blend)
 	_wing_r.rotation = _wing_r.rotation.lerp(wing_r_rot, blend)
 	_sword_mount.position.y = lerpf(_sword_mount.position.y, sword_y, blend)

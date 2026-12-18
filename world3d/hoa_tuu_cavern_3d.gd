@@ -1,6 +1,7 @@
 extends Node3D
 class_name HoaTuuCavern3D
 
+const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
 const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
 
 const WORLD_HALF: float = 45.0
@@ -20,6 +21,7 @@ const BRIDGE_HALF_WIDTH_Z: float = 2.6
 
 var map_id: String = "bi_dong_hoa_tuu"
 var map_data: Dictionary = {"name": "Bí Động Hoa Tửu"}
+var _terrain_grid: TerrainGrid
 var buildings_meta: Array[Dictionary] = []
 var npcs_meta: Array[Dictionary] = []
 var enemy_spawns_meta: Array[Dictionary] = []
@@ -31,6 +33,7 @@ var _relic_orb: MeshInstance3D = null
 var _relic_base_y: float = 0.0
 var _altar_motes: Array[Dictionary] = []
 var _mats: Dictionary = {}
+var _view_target := Vector3.INF
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -49,6 +52,12 @@ func _ready() -> void:
 	_populate_npcs_metadata()
 	_populate_enemies_metadata()
 	_populate_resources_metadata()
+
+func set_view_target(feet: Vector3) -> void:
+	if _view_target == feet:
+		return
+	_view_target = feet
+	WuxiaStyleScript.set_view_target(_mats, feet)
 
 func _process(delta: float) -> void:
 	_wine_time += delta
@@ -179,19 +188,22 @@ func _get_walkway_weight(x: float, z: float) -> float:
 	return clampf(maxf(maxf(w_main, w_exit_pad), maxf(w_br_south, w_br_north)), 0.0, 1.0)
 
 func get_biome_color_at(x: float, z: float) -> Color:
+	if _terrain_grid != null:
+		return _terrain_grid.sample_color(x, z)
 	var h: float = get_terrain_height(x, z)
 	var eps: float = 0.9
 	var hx: float = get_terrain_height(x + eps, z) - get_terrain_height(x - eps, z)
 	var hz: float = get_terrain_height(x, z + eps) - get_terrain_height(x, z - eps)
 	var normal: Vector3 = Vector3(-hx, 2.0 * eps, -hz).normalized()
+	return _biome_color(x, z, h, normal.y, _get_walkway_weight(x, z))
 
+func _biome_color(x: float, z: float, h: float, up: float, walk_w: float) -> Color:
 	# Obsidian cavern floor base (lifted albedo for clear stone texture detail)
 	var obsidian: Color = Color(0.16, 0.17, 0.20)
 	var mottle: float = 0.5 + 0.5 * sin(x * 0.22) * cos(z * 0.24)
 	var col: Color = obsidian.lerp(Color(0.21, 0.23, 0.27), mottle * 0.65)
 
 	# Flagstone causeway & bridge paths
-	var walk_w: float = _get_walkway_weight(x, z)
 	col = col.lerp(Color(0.28, 0.31, 0.33), walk_w * 0.85)
 
 	# Jade-crystal sanctum floor (z < -16)
@@ -217,7 +229,7 @@ func get_biome_color_at(x: float, z: float) -> Color:
 			col = col.lerp(Color(0.58, 0.36, 0.11), w_bed * 0.90)
 
 	# Steep cliff basalt blending
-	var slope_rock: float = _smooth_step(0.84, 0.56, normal.y)
+	var slope_rock: float = _smooth_step(0.84, 0.56, up)
 	col = col.lerp(Color(0.18, 0.19, 0.23), slope_rock)
 	if h > 5.0:
 		col = col.lerp(Color(0.14, 0.17, 0.21), _smooth_step(5.0, 14.0, h) * 0.65)
@@ -236,20 +248,12 @@ func _init_materials() -> void:
 	_mats["basalt"] = _make_mat(Color(0.20, 0.24, 0.28), 0.86, 0.0, Color.BLACK, 0.0, "stone")
 	_mats["stone_carved"] = _make_mat(Color(0.32, 0.36, 0.38), 0.80, 0.0, Color.BLACK, 0.0, "stone")
 	_mats["stone_jade"] = _make_mat(Color(0.15, 0.40, 0.35), 0.64, 0.0, Color.BLACK, 0.0, "stone")
-	_mats["crystal_jade"] = _make_mat(Color(0.22, 0.92, 0.72), 0.20, 0.10, Color(0.18, 0.84, 0.62), 1.85, "crystal")
-	_mats["crystal_amber"] = _make_mat(Color(0.98, 0.70, 0.22), 0.22, 0.10, Color(0.95, 0.56, 0.14), 2.05, "crystal")
-	_mats["brazier_glow"] = _make_mat(Color(1.0, 0.74, 0.28), 0.28, 0.0, Color(1.0, 0.60, 0.14), 2.35, "emissive")
-	var portal_mat := StandardMaterial3D.new()
-	portal_mat.albedo_color = Color(0.32, 0.94, 0.78, 0.62)
-	portal_mat.roughness = 0.15
-	portal_mat.emission_enabled = true
-	portal_mat.emission = Color(0.24, 0.86, 0.68)
-	portal_mat.emission_energy_multiplier = 1.65
-	portal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mats["portal_jade"] = portal_mat
-	_mats["gold_relic"] = _make_mat(Color(0.94, 0.76, 0.26), 0.26, 0.65, Color(0.88, 0.60, 0.16), 1.05, "crystal")
+	_mats["crystal_jade"] = _make_mat(Color(0.22, 0.92, 0.72), 0.20, 0.10, Color(0.13, 0.64, 0.48), 0.82, "crystal")
+	_mats["crystal_amber"] = _make_mat(Color(0.98, 0.70, 0.22), 0.22, 0.10, Color(0.90, 0.42, 0.11), 0.80, "crystal")
+	_mats["brazier_glow"] = _make_mat(Color(1.0, 0.74, 0.28), 0.28, 0.0, Color(0.95, 0.42, 0.09), 0.85, "emissive")
+	_mats["portal_jade"] = _make_mat(Color(0.09, 0.29, 0.28), 0.89, 0.0, Color(0.11, 0.74, 0.63), 0.74, "portal")
+	_mats["gold_relic"] = _make_mat(Color(0.94, 0.76, 0.26), 0.26, 0.65, Color(0.84, 0.46, 0.14), 0.50, "crystal")
 	_mats["wine_jar"] = _make_mat(Color(0.58, 0.34, 0.14), 0.38, 0.08, Color(0.85, 0.48, 0.12), 0.42, "stone")
-	_mats["void_arch"] = _make_mat(Color(0.03, 0.05, 0.06), 0.98, 0.0, Color.BLACK, 0.0, "stone")
 
 func _build_environment_and_lighting() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -277,7 +281,7 @@ func _build_environment_and_lighting() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.34
-	env.glow_bloom = 0.08
+	env.glow_bloom = 0.025
 	env.glow_hdr_threshold = 1.10
 
 	var world_env := WorldEnvironment.new()
@@ -291,7 +295,10 @@ func _build_environment_and_lighting() -> void:
 	cave_fill.light_color = Color(0.78, 0.90, 0.82)
 	cave_fill.light_energy = 0.88
 	cave_fill.shadow_enabled = true
-	cave_fill.directional_shadow_max_distance = 110.0
+	cave_fill.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	cave_fill.directional_shadow_split_1 = 0.43
+	cave_fill.directional_shadow_max_distance = 56.0
+	cave_fill.shadow_normal_bias = 0.72
 	cave_fill.shadow_bias = 0.03
 	cave_fill.rotation = Vector3(-1.05, 0.42, 0.0)
 	add_child(cave_fill)
@@ -301,56 +308,8 @@ func _build_environment_and_lighting() -> void:
 # ---------------------------------------------------------------------------
 
 func _build_terrain_mesh() -> void:
-	var n: int = int(round((MESH_HALF * 2.0) / GRID_STEP)) + 1
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-
-	verts.resize(n * n)
-	normals.resize(n * n)
-	colors.resize(n * n)
-	indices.resize((n - 1) * (n - 1) * 6)
-
-	var eps: float = 0.8
-	for iz in range(n):
-		var z: float = -MESH_HALF + float(iz) * GRID_STEP
-		for ix in range(n):
-			var x: float = -MESH_HALF + float(ix) * GRID_STEP
-			var y: float = get_terrain_height(x, z)
-			var idx: int = iz * n + ix
-			verts[idx] = Vector3(x, y, z)
-
-			var hx: float = get_terrain_height(x + eps, z) - get_terrain_height(x - eps, z)
-			var hz: float = get_terrain_height(x, z + eps) - get_terrain_height(x, z - eps)
-			normals[idx] = Vector3(-hx, 2.0 * eps, -hz).normalized()
-			colors[idx] = get_biome_color_at(x, z)
-
-	var ptr: int = 0
-	for iz in range(n - 1):
-		for ix in range(n - 1):
-			var a: int = iz * n + ix
-			var b: int = a + 1
-			var c: int = a + n
-			var d: int = c + 1
-			indices[ptr] = a
-			indices[ptr + 1] = b
-			indices[ptr + 2] = c
-			indices[ptr + 3] = b
-			indices[ptr + 4] = d
-			indices[ptr + 5] = c
-			ptr += 6
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-
+	_terrain_grid = TerrainGrid.new()
+	var mesh := _terrain_grid.build(MESH_HALF, GRID_STEP, get_terrain_height, _get_walkway_weight, _biome_color)
 	var terrain_mat: Material = WuxiaStyleScript.make_cavern_terrain_material()
 
 	var terrain_inst := MeshInstance3D.new()
@@ -478,10 +437,16 @@ func _build_south_exit_portal() -> void:
 	root.position = pos
 	add_child(root)
 
-	# Carved stone exit arch with Mossback Ruins gateway + translucent mist gateway
+	# Place the seal on the side facing the camera and leave the arch open above it.
 	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Gateway_Double.gltf", Vector3(0.0, 0.85, 0.0), 0.0, Vector3(0.54, 0.54, 0.48))
-	_add_box_mesh(root, Vector3(0.0, 2.6, 0.4), Vector3(4.4, 4.8, 0.35), _mats["portal_jade"])
-	_add_box_mesh(root, Vector3(0.0, 2.6, 1.1), Vector3(4.6, 4.9, 0.6), _mats["void_arch"])
+	var seal := MeshInstance3D.new()
+	var plane := QuadMesh.new()
+	plane.size = Vector2(4.5, 4.9)
+	seal.mesh = plane
+	seal.position = Vector3(0.0, 2.46, 0.62)
+	seal.material_override = _mats.portal_jade
+	seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(seal)
 
 	for sx in [-2.6, 2.6]:
 		_add_cyl_mesh(root, Vector3(sx, 0.75, -1.8), 0.38, 0.48, 1.5, _mats["stone_carved"])
@@ -513,22 +478,9 @@ func _build_north_inheritance_altar() -> void:
 	add_child(root)
 
 	# Stepped jade-obsidian inheritance dais with Mossback Ruins accents
-	var dais_packed: PackedScene = load("res://assets/models3d/ruins/MR_Temple_Dais.gltf") as PackedScene
-	if dais_packed != null:
-		var dais_inst: Node3D = dais_packed.instantiate() as Node3D
-		if dais_inst != null:
-			dais_inst.position = Vector3(0.0, 0.72, 0.0)
-			dais_inst.scale = Vector3(0.95, 0.42, 0.95)
-			root.add_child(dais_inst)
-	var col_packed: PackedScene = load("res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf") as PackedScene
-	if col_packed != null:
-		for cx in [-4.8, 4.8]:
-			var ci: Node3D = col_packed.instantiate() as Node3D
-			if ci != null:
-				ci.position = Vector3(cx, 0.68, -1.6)
-				ci.rotation.y = 0.35 if cx < 0.0 else -0.35
-				ci.scale = Vector3(0.55, 0.58, 0.55)
-				root.add_child(ci)
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Temple_Dais.gltf", Vector3(0, 0.72, 0), 0.0, Vector3(0.95, 0.42, 0.95))
+	for cx: float in [-4.8, 4.8]:
+		_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf", Vector3(cx, 0.68, -1.6), 0.35 if cx < 0.0 else -0.35, Vector3(0.55, 0.58, 0.55))
 	_add_cyl_mesh(root, Vector3(0.0, 0.22, 0.0), 4.6, 5.0, 0.44, _mats["basalt"])
 	_add_cyl_mesh(root, Vector3(0.0, 0.56, 0.0), 3.0, 3.3, 0.28, _mats["stone_jade"])
 	_add_box_mesh(root, Vector3(0.0, 1.35, -0.6), Vector3(1.5, 1.6, 1.2), _mats["stone_carved"])
@@ -915,6 +867,7 @@ func _add_box_mesh(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, r
 
 func _add_cyl_mesh(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, height: float, mat: Material, rot: Vector3 = Vector3.ZERO, segs: int = 8) -> void:
 	var m := CylinderMesh.new()
+	m.rings = 0
 	m.top_radius = top_r
 	m.bottom_radius = bot_r
 	m.height = height
@@ -961,6 +914,7 @@ func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: floa
 	inst.rotation.y = rot_y
 	inst.scale = scale_vec
 	parent.add_child(inst)
+	WuxiaStyleScript.style_model(inst, _mats, Color(0.61, 0.69, 0.70))
 	return inst
 
 func _create_wine_jar_cluster(parent: Node3D, pos: Vector3) -> void:

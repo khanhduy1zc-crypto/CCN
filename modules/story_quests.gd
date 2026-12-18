@@ -3,6 +3,8 @@ class_name StoryQuests025
 
 # Cổ Chân Nhân Stage 3 story progression, map boss specs, and authentic NPC/building dialogs.
 
+const BOSS_ZONES: Array[String] = ["ngoai_trai", "duoi_chan_nui", "nui_thanh_mao", "bi_dong_hoa_tuu"]
+
 static func _quest_progress(save_data) -> Dictionary:
 	if save_data == null:
 		return {}
@@ -30,25 +32,28 @@ static func current_objective(save_data) -> Dictionary:
 	if bool(qp.get("qa_session", false)):
 		return {
 			"chapter": "Chế Độ QA · Tự Do Thử Nghiệm",
-			"goal": "Thử nghiệm Cổ trùng (1-9), bay Kiếm Độn / Cốt Dực & săn Boss",
+			"goal": "Thử Cổ (0–9), tập bay và săn thủ lĩnh",
 			"completed": false
 		}
 	var rank: int = _cultivation_rank(save_data)
 	if not bool(qp.get("khai_khieu", false)):
 		return {
 			"chapter": "Chương 1 · Trọng Sinh Cổ Nguyệt",
+			"target_id": "academy",
 			"goal": "Tới Học đường gặp Gia lão làm lễ Khai Khiếu",
 			"completed": false
 		}
 	if not bool(qp.get("boss_ngoai_trai", false)):
 		return {
 			"chapter": "Chương 2 · Ngoại Trại Dã Trư",
+			"target_id": "boss_thiet_bi_tru_vuong",
 			"goal": "Ra Ngoại Trại (Đông) hạ Thiết Bì Trư Vương",
 			"completed": false
 		}
 	if not bool(qp.get("boss_duoi_chan_nui", false)):
 		return {
 			"chapter": "Chương 3 · Thương Đội Chân Núi",
+			"target_id": "boss_cuong_lang_vuong",
 			"goal": "Tới Chợ Dưới Chân Núi (Tây) diệt Cuồng Lang Vương",
 			"completed": false
 		}
@@ -61,13 +66,22 @@ static func current_objective(save_data) -> Dictionary:
 	if not bool(qp.get("boss_nui_thanh_mao", false)):
 		return {
 			"chapter": "Chương 5 · Đỉnh Thanh Mao",
+			"target_id": "boss_bach_thu_vuong",
 			"goal": "Lên Núi Thanh Mao (Bắc) hạ Bách Thú Vương",
 			"completed": false
 		}
 	if not bool(qp.get("boss_bi_dong_hoa_tuu", false)):
 		return {
 			"chapter": "Chương 6 · Bí Động Hoa Tửu",
+			"target_id": "boss_hoa_tuu_khoi_loi",
 			"goal": "Vào Hang sâu · Hoa Tửu (Bắc Thanh Mao) hạ Hoa Tửu Khôi Lỗi Vương",
+			"completed": false
+		}
+	if not bool(qp.get("hoa_tuu_claimed", false)):
+		return {
+			"chapter": "Chương 6 · Bí Động Hoa Tửu",
+			"target_id": "inheritance_altar",
+			"goal": "Đến Đài Truyền Thừa phía Bắc Bí Động để nhận Tửu Trùng",
 			"completed": false
 		}
 	return {
@@ -75,6 +89,16 @@ static func current_objective(save_data) -> Dictionary:
 		"goal": "Đã đoạt truyền thừa Hoa Tửu Hành Giả · Tự do hành tẩu giang hồ",
 		"completed": true
 	}
+
+# Both maps should point to the local portal when the objective is in the other world.
+static func map_target_id(save_data, in_cavern: bool) -> String:
+	var target := str(current_objective(save_data).get("target_id", ""))
+	if target.is_empty():
+		return ""
+	var cave_goal := target in ["boss_hoa_tuu_khoi_loi", "inheritance_altar"]
+	if cave_goal == in_cavern:
+		return target
+	return "exit_cavern" if in_cavern else "deep_cave"
 
 static func boss_spec_for_map(map_id: String) -> Dictionary:
 	match map_id:
@@ -133,6 +157,14 @@ static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_bo
 			qp = save_data["quest_progress"]
 		elif save_data.quest_progress is Dictionary:
 			qp = save_data.quest_progress
+	# Bosses can chase the player across zone boundaries.
+	if is_boss_enemy:
+		for zone in BOSS_ZONES:
+			if boss_spec_for_map(zone)["id"] == enemy_id:
+				map_id = zone
+				break
+	if bool(qp.get("boss_" + map_id, false)):
+		return {}
 	if map_id == "ngoai_trai" and enemy_id == "boss_thiet_bi_tru_vuong":
 		qp["boss_ngoai_trai"] = true
 		return {
@@ -147,14 +179,14 @@ static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_bo
 			"reward_stones": 10,
 			"grant_gu": "thao_moc"
 		}
-	if map_id == "nui_thanh_mao" and (enemy_id == "boss_bach_thu_vuong" or is_boss_enemy):
+	if map_id == "nui_thanh_mao" and enemy_id == "boss_bach_thu_vuong":
 		qp["boss_nui_thanh_mao"] = true
 		return {
 			"milestone": "Đã bình định Bách Thú Vương trên Thanh Mao Sơn! Hãy tiến vào Hang sâu · Hoa Tửu.",
 			"reward_stones": 15,
 			"grant_gu": ""
 		}
-	if map_id == "bi_dong_hoa_tuu" and (enemy_id == "boss_hoa_tuu_khoi_loi" or is_boss_enemy):
+	if map_id == "bi_dong_hoa_tuu" and enemy_id == "boss_hoa_tuu_khoi_loi":
 		qp["boss_bi_dong_hoa_tuu"] = true
 		return {
 			"milestone": "Đã hạ Hoa Tửu Khôi Lỗi Vương! Hãy tới Đài Truyền Thừa lĩnh ngộ bí mật Hoa Tửu Hành Giả!",
@@ -345,6 +377,12 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 				]
 			}
 		"inheritance_altar":
+			if bool(qp.get("hoa_tuu_claimed", false)):
+				return {
+					"title": title,
+					"lines": ["Ngươi đã tiếp nhận Truyền Thừa Hoa Tửu.", guide],
+					"options": [{"id": "close", "label": "Rời đi"}]
+				}
 			if bool(qp.get("boss_bi_dong_hoa_tuu", false)):
 				return {
 					"title": title,

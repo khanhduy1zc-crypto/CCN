@@ -14,6 +14,7 @@ var legend_bar: HFlowContainer
 var close_button: Button
 var map_canvas: Control
 var map_texture: ImageTexture
+var _terrain_maps: Dictionary = {}
 var _baked_key: String = ""
 var _baked_half: float = 105.0
 var _redraw_clock: float = 0.0
@@ -21,18 +22,18 @@ var _built: bool = false
 
 func setup(main: Node) -> void:
 	game = main
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	if not _built:
 		_build_ui()
 		_built = true
 	_layout_panel()
-	refresh_map()
+	# The HUD requests a texture when opening the map. Avoid baking it on spawn.
 
 func _build_ui() -> void:
 	backdrop = ColorRect.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.color = Color(0.01, 0.03, 0.04, 0.64)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
@@ -94,7 +95,8 @@ func _build_ui() -> void:
 	for entry in [
 		[Color("f6d687"), "Công trình"],
 		[Color("83c9ef"), "NPC"],
-		[Color("e6423d"), "Boss"],
+		[Color("e6423d"), "Thủ lĩnh"],
+		[Color("ffda67"), "Mục tiêu"],
 		[Color("66f0c8"), "Bạn"]
 	]:
 		legend_bar.add_child(_make_legend_item(entry[0], entry[1]))
@@ -238,7 +240,12 @@ func refresh_map() -> void:
 		return
 	_baked_key = key
 	if area_node.has_method("get_biome_color_at"):
-		_bake_3d_texture(area_node, half)
+		# Terrain is fixed. Moving actors and story markers are drawn separately.
+		if not _terrain_maps.has(key):
+			_bake_3d_texture(area_node, half)
+			_terrain_maps[key] = map_texture
+		else:
+			map_texture = _terrain_maps[key]
 	else:
 		_bake_2d_texture(area_node)
 	if map_canvas != null:
@@ -377,6 +384,9 @@ func _draw_map_canvas() -> void:
 		return
 
 	var label_entries: Array[Dictionary] = []
+	var objective_id: String = StoryQuestsScript.map_target_id(game.save_data, _is_cavern_area(game.area))
+	var objective_pos := Vector2.INF
+	var objective_name := ""
 
 	if _is_cavern_area(game.area):
 		var cav_pt: Vector2 = _world_to_canvas(0.0, -_baked_half * 0.78, map_rect)
@@ -404,6 +414,10 @@ func _draw_map_canvas() -> void:
 			var bpos: Vector3 = b.get("pos", Vector3.ZERO)
 			var pt: Vector2 = _world_to_canvas(bpos.x, bpos.z, map_rect)
 			_draw_building_icon(pt)
+			if not objective_id.is_empty() and b.get("id") == objective_id:
+				objective_pos = pt
+				objective_name = b_label
+				continue
 			label_entries.append({"priority": 3, "pos": pt + Vector2(0.0, -8.0), "text": b_label, "size": 10, "color": Color("f8dfa0"), "width": 140.0})
 
 	if game.get("active_npcs") is Array:
@@ -435,9 +449,18 @@ func _draw_map_canvas() -> void:
 			var pt: Vector2 = _world_to_canvas(ep.x, ep.z, map_rect)
 			_draw_boss_crown(pt)
 			var bname: String = str(enemy.call("display_title")) if enemy.has_method("display_title") else "Boss"
+			if not objective_id.is_empty() and enemy.spec.get("id") == objective_id:
+				objective_pos = pt
+				objective_name = bname
+				continue
 			label_entries.append({"priority": 0, "pos": pt + Vector2(0.0, -9.0), "text": bname, "size": 11, "color": Color("ff9e96"), "width": 170.0})
 
 	var placed_rects: Array[Rect2] = []
+	if objective_pos.is_finite():
+		map_canvas.draw_arc(objective_pos, 11.0, 0, TAU, 32, Color("211604"), 4.0, true)
+		map_canvas.draw_arc(objective_pos, 11.0, 0, TAU, 32, Color("ffda67"), 2.0, true)
+		placed_rects.append(Rect2(objective_pos - Vector2.ONE * 12, Vector2.ONE * 24))
+		label_entries.append({"priority": -1, "pos": objective_pos + Vector2(0, -17), "text": objective_name, "size": 12, "color": Color("ffe596"), "width": 198.0})
 	var compass_center: Vector2 = Vector2(map_rect.end.x - 24.0, map_rect.position.y + 24.0)
 	placed_rects.append(Rect2(compass_center - Vector2(18.0, 18.0), Vector2(36.0, 36.0)))
 
@@ -473,7 +496,7 @@ func _draw_deconflicted_labels(font: Font, map_rect: Rect2, entries: Array[Dicti
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("priority", 9)) < int(b.get("priority", 9))
 	)
-	var offsets: Array[Vector2] = [Vector2.ZERO, Vector2(0.0, -14.0), Vector2(0.0, 14.0), Vector2(-18.0, 0.0), Vector2(18.0, 0.0)]
+	var offsets: Array[Vector2] = [Vector2.ZERO, Vector2(0.0, -14.0), Vector2(0.0, 14.0), Vector2(-18.0, 0.0), Vector2(18.0, 0.0), Vector2(0.0, 46.0), Vector2(0.0, -36.0)]
 	for entry in entries:
 		var text: String = str(entry.get("text", ""))
 		if text == "":
@@ -507,10 +530,12 @@ func _draw_deconflicted_labels(font: Font, map_rect: Rect2, entries: Array[Dicti
 				placed = true
 				break
 		if not placed:
-			if priority <= 1:
-				chosen_rect = Rect2(base_pos.x - pill_w * 0.5, base_pos.y - float(font_size) - 1.0, pill_w, pill_h)
-			else:
+			if priority > 0:
 				continue
+			# A boss or gateway can be at the very edge of the map.
+			chosen_pos.x = clampf(base_pos.x, map_rect.position.x + pill_w * 0.5, map_rect.end.x - pill_w * 0.5)
+			chosen_pos.y = clampf(base_pos.y, map_rect.position.y + pill_h, map_rect.end.y - 4.0)
+			chosen_rect = Rect2(chosen_pos.x - pill_w * 0.5, chosen_pos.y - float(font_size) - 1.0, pill_w, pill_h)
 		placed_rects.append(chosen_rect)
 		map_canvas.draw_rect(chosen_rect, Color(0.015, 0.052, 0.060, 0.78), true)
 		map_canvas.draw_rect(chosen_rect, Color(0.69, 0.57, 0.33, 0.38), false, 1.0)

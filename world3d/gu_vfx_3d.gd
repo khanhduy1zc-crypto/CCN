@@ -25,6 +25,10 @@ const DURATIONS: Dictionary = {
 	"boss_stomp": 0.48
 }
 
+# Geometry is shared across repeated casts. Each instance fades independently.
+static var _blades: Dictionary[Vector4, ArrayMesh] = {}
+static var _halo: GradientTexture2D
+
 var kind: String = "moon_muzzle"
 var direction: Vector3 = Vector3.FORWARD
 var empowered: bool = false
@@ -62,7 +66,7 @@ func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_
 		flat = flat.normalized()
 		_root.rotation.y = atan2(-flat.x, -flat.z)
 	if kind in ["punch", "punch_2", "kick", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail"]:
-		_root.rotation.x = asin(clampf(direction.y, -0.95, 0.95))
+		_root.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
 	_build_effect()
 	_update_visuals(0.0)
 
@@ -97,15 +101,10 @@ func _update_visuals(t: float) -> void:
 		node.position = item["origin"] + item["vel"] * local_age
 		node.rotation = item["base_rot"] + item["spin"] * local_age
 		node.scale = (item["start_scale"] as Vector3).lerp(item["end_scale"] as Vector3, ease_out)
-		var mats: Array = item.get("mats", [])
-		for mat_entry in mats:
-			var mat: StandardMaterial3D = mat_entry["mat"]
-			if mat == null or not is_instance_valid(mat):
-				continue
-			var base_col: Color = mat_entry["color"]
-			var base_energy: float = float(mat_entry["energy"])
-			mat.albedo_color = Color(base_col.r, base_col.g, base_col.b, base_col.a * fade)
-			mat.emission_energy_multiplier = base_energy * fade
+		var mat: StandardMaterial3D = item["mat"]
+		var base_col: Color = item["color"]
+		mat.albedo_color = Color(base_col, base_col.a * fade)
+		mat.emission_energy_multiplier = float(item["energy"]) * fade
 	for l_entry in _lights:
 		var light: OmniLight3D = l_entry["light"]
 		if not is_instance_valid(light):
@@ -118,15 +117,17 @@ func _make_mat(color: Color, emission_energy: float = 2.0, unshaded: bool = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.albedo_color = color
+	mat.vertex_color_use_as_albedo = true
 	mat.emission_enabled = true
 	mat.emission = Color(color.r, color.g, color.b)
 	mat.emission_energy_multiplier = emission_energy
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if unshaded else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	return mat
 
-func _add_piece(mesh: Mesh, color: Color, origin: Vector3, base_rot: Vector3, start_scale: Vector3, end_scale: Vector3, vel: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO, energy: float = 2.2, delay: float = 0.0, unshaded: bool = true) -> void:
+func _add_piece(mesh: Mesh, color: Color, origin: Vector3, base_rot: Vector3, start_scale: Vector3, end_scale: Vector3, vel: Vector3 = Vector3.ZERO, spin: Vector3 = Vector3.ZERO, energy: float = 2.2, delay: float = 0.0, unshaded: bool = true) -> StandardMaterial3D:
 	var inst := MeshInstance3D.new()
 	inst.mesh = mesh
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := _make_mat(color, energy, unshaded)
 	inst.material_override = mat
 	_root.add_child(inst)
@@ -139,47 +140,66 @@ func _add_piece(mesh: Mesh, color: Color, origin: Vector3, base_rot: Vector3, st
 		"vel": vel,
 		"spin": spin,
 		"delay": delay,
-		"mats": [{"mat": mat, "color": color, "energy": energy}]
+		"mat": mat,
+		"color": color,
+		"energy": energy
 	})
+	return mat
 
 func _add_torus(inner_r: float, outer_r: float, color: Color, origin: Vector3, base_rot: Vector3, start_scale: Vector3, end_scale: Vector3, energy: float = 2.2, delay: float = 0.0) -> void:
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = inner_r
 	mesh.outer_radius = outer_r
-	mesh.rings = 24
-	mesh.ring_segments = 8
+	mesh.rings = 40
+	mesh.ring_segments = 5
 	_add_piece(mesh, color, origin, base_rot, start_scale, end_scale, Vector3.ZERO, Vector3.ZERO, energy, delay)
 
+# A single continuous blade with a diamond cross section stays visible edge-on.
+static func crescent_mesh(radius: float, span: float, segments: int, thickness: float) -> ArrayMesh:
+	var key := Vector4(radius, span, segments, thickness)
+	if _blades.has(key):
+		return _blades[key]
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	for i in range(segments + 1):
+		var t := float(i) / float(segments)
+		var angle := (t - 0.5) * span
+		var radial := Vector3(sin(angle), 0.0, -cos(angle))
+		var taper := maxf(0.001, sin(PI * t))
+		var width := thickness * taper
+		var edge := radial * radius
+		var ridge := edge - radial * width * 0.38
+		vertices.append(edge)
+		vertices.append(ridge + Vector3.UP * width * 0.22)
+		vertices.append(edge - radial * width)
+		vertices.append(ridge - Vector3.UP * width * 0.22)
+		for side in range(4):
+			var alpha := 0.14 if side == 2 else 1.0
+			colors.append(Color(1.0, 1.0, 1.0, alpha * minf(taper * 4.0, 1.0)))
+			if i < segments:
+				var a := i * 4 + side
+				var b := i * 4 + (side + 1) % 4
+				indices.append_array(PackedInt32Array([a, b, a + 4, b, b + 4, a + 4]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var blade := ArrayMesh.new()
+	blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_blades[key] = blade
+	return blade
+
 func _add_crescent_arc(radius: float, arc_span: float, segments: int, thickness: float, color: Color, origin: Vector3, tilt_rot: Vector3, start_scale: Vector3, end_scale: Vector3, vel: Vector3 = Vector3.ZERO, spin_y: float = 0.0, energy: float = 2.4) -> void:
-	var pivot := Node3D.new()
-	_root.add_child(pivot)
-	var mats: Array = []
-	for i in range(segments):
-		var frac: float = float(i) / maxf(float(segments - 1), 1.0)
-		var angle: float = lerpf(-arc_span * 0.5, arc_span * 0.5, frac)
-		var taper: float = 1.0 - absf(frac * 2.0 - 1.0) * 0.65
-		var seg_mesh := BoxMesh.new()
-		var seg_len: float = (arc_span * radius / float(segments)) * 1.18
-		seg_mesh.size = Vector3(seg_len, thickness * 0.42 * taper, thickness * taper)
-		var seg := MeshInstance3D.new()
-		seg.mesh = seg_mesh
-		seg.position = Vector3(sin(angle) * radius, 0.0, -cos(angle) * radius)
-		seg.rotation.y = -angle
-		var mat := _make_mat(color, energy)
-		seg.material_override = mat
-		pivot.add_child(seg)
-		mats.append({"mat": mat, "color": color, "energy": energy})
-	_pieces.append({
-		"node": pivot,
-		"origin": origin,
-		"base_rot": tilt_rot,
-		"start_scale": start_scale,
-		"end_scale": end_scale,
-		"vel": vel,
-		"spin": Vector3(0.0, spin_y, 0.0),
-		"delay": 0.0,
-		"mats": mats
-	})
+	var blade := crescent_mesh(radius, arc_span, segments * 3, thickness * 1.6)
+	_add_piece(blade, color, origin, tilt_rot, start_scale, end_scale, vel, Vector3.UP * spin_y, energy)
+
+static func _small_sphere() -> SphereMesh:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	return sphere
 
 func _add_light(color: Color, energy: float, light_range: float, local_pos: Vector3 = Vector3(0.0, 0.8, 0.0)) -> void:
 	var light := OmniLight3D.new()
@@ -233,45 +253,68 @@ func _build_effect() -> void:
 		_:
 			_build_moon_muzzle()
 
+func _add_halo(at: Vector3, tint: Color, diameter: float) -> void:
+	if _halo == null:
+		_halo = GradientTexture2D.new()
+		_halo.width = 64
+		_halo.height = 64
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(0.5, 0.5)
+		_halo.fill_to = Vector2(1.0, 0.5)
+		_halo.gradient = Gradient.new()
+		_halo.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * diameter
+	var mat := _add_piece(quad, tint, at, Vector3.ZERO, Vector3.ONE * 0.55, Vector3.ONE)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_texture = _halo
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+
+# Short crossed glints mark contact while leaving the target readable.
+func _add_flash(at: Vector3, tint: Color, reach: float) -> void:
+	var ray := _small_sphere()
+	ray.radius = 0.055
+	ray.height = reach
+	for i in range(2):
+		var tilt := Vector3(-0.68, 0.0, 0.26 + float(i) * PI * 0.5)
+		_add_piece(ray, tint, at, tilt, Vector3.ONE, Vector3.ONE * 0.08, Vector3.ZERO, Vector3.ZERO, 2.6)
+
 func _build_melee_arc() -> void:
 	var is_kick: bool = kind == "kick"
 	var flip: float = -1.0 if kind == "punch_2" else 1.0
 	var base_col: Color = Color(0.98, 0.86, 0.45, 0.90) if is_kick else (Color(0.62, 0.96, 0.95, 0.88) if kind == "punch_2" else Color(0.78, 0.96, 0.86, 0.85))
 	var reach_r: float = 1.45 if is_kick else (1.12 if kind == "punch_2" else 0.98)
-	var arc_y: float = 0.85 if is_kick else 1.1
+	var arc_y: float = 0.0 if is_kick else 0.16
 	var tilt: Vector3 = Vector3(0.12 if is_kick else 0.25 * flip, 0.0, 0.28 * flip if not is_kick else 0.08)
 	_add_crescent_arc(reach_r, 2.2 if is_kick else 1.75, 7, 0.16 if is_kick else 0.12, base_col, Vector3(0.0, arc_y, -0.35), tilt, Vector3.ONE * 0.72, Vector3.ONE * 1.38, Vector3(0.0, 0.0, -1.6), flip * 2.6, 2.4)
 	_add_crescent_arc(reach_r * 0.86, 1.85 if is_kick else 1.45, 6, 0.08, Color(0.96, 0.94, 0.82, 0.65), Vector3(0.0, arc_y - 0.06, -0.40), tilt * 0.7, Vector3.ONE * 0.68, Vector3.ONE * 1.32, Vector3(0.0, 0.0, -1.9), flip * 3.1, 2.0)
-	_add_torus(0.72, 0.86, Color(base_col.r, base_col.g, base_col.b, 0.55), Vector3(0.0, arc_y * 0.55, -0.65), tilt * 0.5, Vector3.ONE * 0.55, Vector3.ONE * (1.7 if is_kick else 1.3), 1.8)
+	_add_torus(0.79, 0.84, Color(base_col.r, base_col.g, base_col.b, 0.32), Vector3(0.0, arc_y * 0.55, -0.65), tilt * 0.5, Vector3.ONE * 0.55, Vector3.ONE * (1.7 if is_kick else 1.3), 1.8)
 	for sp_i in range(3):
 		var sp_ang: float = lerpf(-0.6, 0.6, float(sp_i) / 2.0)
 		var spark := BoxMesh.new()
 		spark.size = Vector3(0.05, 0.05, 0.24)
 		_add_piece(spark, Color(1.0, 0.94, 0.76, 0.85), Vector3(sin(sp_ang) * 0.4, arc_y, -0.85), Vector3(0.0, -sp_ang, 0.0), Vector3.ONE, Vector3.ONE * 0.25, Vector3(sin(sp_ang) * 1.8, 0.4, -2.6), Vector3.ZERO, 2.6)
-	var flash := SphereMesh.new()
-	flash.radius = 0.24
-	flash.height = 0.48
-	_add_piece(flash, Color(1.0, 0.98, 0.90, 0.8), Vector3(0.0, arc_y, -0.95), Vector3.ZERO, Vector3.ONE * 0.7, Vector3.ONE * 1.4, Vector3(0.0, 0.0, -1.8), Vector3.ZERO, 2.8)
+	_add_flash(Vector3(0, arc_y, -0.95), Color(1.0, 0.98, 0.82), 0.6)
 	_add_light(base_col, 1.8, 3.6, Vector3(0.0, arc_y, -0.8))
 	if empowered:
 		var bronze := Color(0.86, 0.44, 0.10, 0.82)
 		var gold := Color(1.0, 0.74, 0.22, 0.94)
 		_add_crescent_arc(reach_r * 1.28, 2.4, 8, 0.22, bronze, Vector3(0.0, arc_y, -0.45), tilt, Vector3.ONE * 0.78, Vector3.ONE * 1.56, Vector3(0.0, 0.0, -2.0), flip * 2.2, 2.8)
 		_add_crescent_arc(reach_r * 1.18, 2.15, 7, 0.14, gold, Vector3(0.0, arc_y + 0.05, -0.48), tilt, Vector3.ONE * 0.80, Vector3.ONE * 1.50, Vector3(0.0, 0.0, -2.0), flip * 2.2, 3.2)
-		_add_torus(0.88, 1.04, gold, Vector3(0.0, 0.25, -0.55), Vector3.ZERO, Vector3.ONE * 0.65, Vector3.ONE * 1.95, 2.5)
+		_add_torus(0.97, 1.02, Color(gold, 0.48), Vector3(0.0, 0.25, -0.55), Vector3.ZERO, Vector3.ONE * 0.65, Vector3.ONE * 1.95, 2.5)
 		_add_light(gold, 2.6, 4.8, Vector3(0.0, arc_y, -1.0))
 
 func _build_moon_muzzle() -> void:
 	var cyan := Color(0.45, 0.92, 0.99, 0.90)
 	var ice := Color(0.92, 1.0, 1.0, 0.95)
 	_add_crescent_arc(0.55, 2.1, 6, 0.11, cyan, Vector3(0.0, 0.0, -0.15), Vector3.ZERO, Vector3.ONE * 0.65, Vector3.ONE * 1.55, Vector3(0.0, 0.0, -1.8), 0.0, 2.8)
-	var core := SphereMesh.new()
+	var core := _small_sphere()
 	core.radius = 0.22
 	core.height = 0.44
 	_add_piece(core, ice, Vector3(0.0, 0.0, -0.1), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.25, Vector3.ZERO, Vector3.ZERO, 3.2)
 	for i in range(4):
 		var a: float = lerpf(-0.75, 0.75, float(i) / 3.0)
-		var mote := SphereMesh.new()
+		var mote := _small_sphere()
 		mote.radius = 0.06
 		mote.height = 0.12
 		var v := Vector3(sin(a), randf_range(-0.25, 0.35), -cos(a)) * randf_range(2.2, 3.8)
@@ -281,66 +324,65 @@ func _build_moon_muzzle() -> void:
 func _build_moon_impact() -> void:
 	var cyan := Color(0.48, 0.93, 0.99, 0.92)
 	var ice := Color(0.94, 1.0, 1.0, 0.96)
-	_add_torus(0.42, 0.56, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
-	_add_torus(0.68, 0.78, Color(0.72, 0.94, 0.86, 0.48), Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE * 0.35, Vector3.ONE * 2.75, 1.9, 0.04)
-	_add_torus(0.30, 0.38, ice, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.45, Vector3.ONE * 1.9, 3.0)
-	_add_crescent_arc(0.70, 2.4, 6, 0.12, ice, Vector3.ZERO, Vector3(0.0, PI, 0.0), Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
+	_add_torus(0.52, 0.56, Color(cyan, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
+	_add_halo(Vector3.ZERO, Color(cyan, 0.55), 2.0)
+	_add_flash(Vector3.ZERO, ice, 1.6)
+	for side in [-1.0, 1.0]:
+		var tilt := Vector3(0.18, side * PI * 0.5, 0.0)
+		_add_crescent_arc(0.70, 2.4, 6, 0.12, ice, Vector3.ZERO, tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
+	var shard := _small_sphere()
+	shard.radius = 0.045
+	shard.height = 0.44
 	for i in range(6):
 		var a: float = float(i) * (TAU / 6.0) + randf_range(-0.2, 0.2)
-		var shard := BoxMesh.new()
-		shard.size = Vector3(0.09, 0.09, 0.34)
 		var vel := Vector3(cos(a), randf_range(0.15, 0.55), sin(a)) * randf_range(2.8, 4.8)
 		var col: Color = ice if i % 2 == 0 else cyan
-		_add_piece(shard, col, Vector3(cos(a), 0.0, sin(a)) * 0.15, Vector3(0.0, -a, 0.0), Vector3.ONE, Vector3.ONE * 0.3, vel, Vector3(randf_range(-5, 5), randf_range(-5, 5), 0.0), 2.8)
+		_add_piece(shard, col, Vector3(cos(a), 0.0, sin(a)) * 0.15, Vector3(PI * 0.5, PI * 0.5 - a, 0.0), Vector3.ONE, Vector3.ONE * 0.3, vel, Vector3(randf_range(-5, 5), randf_range(-5, 5), 0.0), 2.8)
 	_add_light(cyan, 2.5, 4.8, Vector3(0.0, 0.2, 0.0))
 
 func _build_moon_trail() -> void:
-	var cyan := Color(0.45, 0.90, 0.98, 0.68)
+	var cyan := Color(0.45, 0.90, 0.98, 0.45)
 	_add_crescent_arc(0.36, 1.8, 5, 0.07, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.9, Vector3.ONE * 0.45, Vector3(0.0, 0.0, 0.8), 0.0, 2.0)
 
 func _build_fire_muzzle() -> void:
-	var orange := Color(1.0, 0.52, 0.12, 0.92)
+	var orange := Color(1.0, 0.52, 0.12, 0.34)
 	var gold := Color(1.0, 0.92, 0.50, 0.96)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
 	cone.bottom_radius = 0.26
 	cone.height = 0.90
 	cone.radial_segments = 10
-	_add_piece(cone, orange, Vector3(0.0, 0.0, -0.45), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.8, Vector3(0.55, 1.35, 0.55), Vector3(0.0, 0.0, -1.2), Vector3.ZERO, 2.8)
+	_add_piece(cone, orange, Vector3(0.0, 0.0, -0.45), Vector3(-PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.8, Vector3(0.55, 1.35, 0.55), Vector3(0.0, 0.0, -1.2), Vector3.ZERO, 2.8)
 	var inner := CylinderMesh.new()
 	inner.top_radius = 0.0
 	inner.bottom_radius = 0.14
 	inner.height = 0.60
 	inner.radial_segments = 8
-	_add_piece(inner, gold, Vector3(0.0, 0.0, -0.35), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.9, Vector3(0.45, 1.25, 0.45), Vector3(0.0, 0.0, -1.4), Vector3.ZERO, 3.4)
+	_add_piece(inner, gold, Vector3(0.0, 0.0, -0.35), Vector3(-PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.9, Vector3(0.45, 1.25, 0.45), Vector3(0.0, 0.0, -1.4), Vector3.ZERO, 3.4)
 	_add_light(orange, 2.0, 4.0, Vector3(0.0, 0.1, -0.3))
 
 func _build_fire_impact() -> void:
 	var red_orange := Color(0.96, 0.28, 0.08, 0.86)
 	var gold := Color(1.0, 0.78, 0.24, 0.95)
-	var core := SphereMesh.new()
-	core.radius = 0.42
-	core.height = 0.84
-	_add_piece(core, red_orange, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.1, Vector3.ZERO, Vector3.ZERO, 2.6)
-	var hot := SphereMesh.new()
-	hot.radius = 0.25
-	hot.height = 0.50
-	_add_piece(hot, gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.5, Vector3.ONE * 1.5, Vector3.ZERO, Vector3.ZERO, 3.4)
-	_add_torus(0.42, 0.56, gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.3, 2.6)
+	_add_halo(Vector3.ZERO, Color(1.0, 0.34, 0.07, 0.95), 2.8)
+	_add_flash(Vector3.ZERO, Color(1, 0.96, 0.65), 2.0)
+	_add_torus(0.52, 0.56, Color(gold, 0.65), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.3, 2.6)
+	var ember := _small_sphere()
+	ember.radius = 0.075
+	ember.height = 0.55
 	for i in range(8):
 		var a: float = float(i) * (TAU / 8.0) + randf_range(-0.22, 0.22)
-		var ember := SphereMesh.new()
-		ember.radius = 0.09
-		ember.height = 0.18
-		var vel := Vector3(cos(a) * randf_range(1.6, 3.4), randf_range(1.8, 3.8), sin(a) * randf_range(1.6, 3.4))
-		_add_piece(ember, gold if i % 2 == 0 else red_orange, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.2, vel, Vector3.ZERO, 3.0)
+		var radial := Vector3(cos(a), 0.0, sin(a))
+		var vel := radial * randf_range(2.4, 4.8) + Vector3.UP * randf_range(1.8, 4.4)
+		var tilt := Vector3(vel.angle_to(Vector3.UP), PI * 0.5 - a, 0)
+		_add_piece(ember, gold if i % 2 == 0 else red_orange, radial * 0.16, tilt, Vector3.ONE, Vector3.ONE * 0.2, vel, Vector3.ZERO, 3.0)
 	_add_light(gold, 3.2, 5.5, Vector3(0.0, 0.25, 0.0))
 
 func _build_fire_trail() -> void:
 	var orange := Color(0.98, 0.42, 0.12, 0.78)
 	var gold := Color(1.0, 0.82, 0.30, 0.88)
 	for i in range(2):
-		var ember := SphereMesh.new()
+		var ember := _small_sphere()
 		ember.radius = 0.09 if i == 0 else 0.055
 		ember.height = ember.radius * 2.0
 		_add_piece(ember, orange if i == 0 else gold, Vector3(randf_range(-0.08, 0.08), 0.0, 0.08 * float(i)), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.25, Vector3(randf_range(-0.3, 0.3), randf_range(0.7, 1.4), 0.6), Vector3.ZERO, 2.6)
@@ -418,12 +460,12 @@ func _build_speed_burst() -> void:
 func _build_speed_afterimage() -> void:
 	var sky := Color(0.44, 0.80, 0.98, 0.42)
 	var violet := Color(0.66, 0.58, 1.0, 0.58)
-	var body := CylinderMesh.new()
-	body.top_radius = 0.24
-	body.bottom_radius = 0.30
-	body.height = 1.45
-	_add_piece(body, sky, Vector3(0.0, 0.85, 0.0), Vector3.ZERO, Vector3.ONE, Vector3(0.75, 1.04, 0.75), Vector3.ZERO, Vector3.ZERO, 1.8)
-	_add_torus(0.38, 0.48, violet, Vector3(0.0, 0.12, 0.0), Vector3.ZERO, Vector3.ONE * 0.7, Vector3.ONE * 1.35, 1.9)
+	# The controller supplies the backward direction for movement trails.
+	for side in [-1.0, 1.0]:
+		var at := Vector3(side * 0.31, 0.25, -0.2)
+		var tilt := Vector3(0.04, side * PI * 0.5, side * 0.52)
+		var tint := sky if side < 0 else violet
+		_add_crescent_arc(0.46, 2.8, 6, 0.09, tint, at, tilt, Vector3(0.85, 1.0, 0.68), Vector3(1.4, 0.5, 0.4), Vector3(0, 0.5, -1.7))
 
 func _build_scout_pulse() -> void:
 	var emerald := Color(0.36, 0.96, 0.64, 0.88)
@@ -466,15 +508,15 @@ func _build_flight_trail() -> void:
 	var trail := Color(0.84, 0.96, 0.98, 0.62)
 	for i in range(2):
 		var side_x: float = -0.25 if i == 0 else 0.25
-		var mote := SphereMesh.new()
+		var mote := _small_sphere()
 		mote.radius = 0.08
 		mote.height = 0.16
-		_add_piece(mote, trail, Vector3(side_x, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, Vector3(0.0, 0.35, 1.4), Vector3.ZERO, 1.8)
+		_add_piece(mote, trail, Vector3(side_x, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, Vector3(0.0, 0.35, -1.4), Vector3.ZERO, 1.8)
 
 func _build_foot_dust() -> void:
 	var dust_col := Color(0.78, 0.74, 0.62, 0.44)
 	for i in range(3):
-		var puff := SphereMesh.new()
+		var puff := _small_sphere()
 		puff.radius = randf_range(0.11, 0.17)
 		puff.height = puff.radius * 1.5
 		var orig := Vector3(randf_range(-0.22, 0.22), 0.08, randf_range(-0.15, 0.15))

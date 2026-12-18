@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def test_dialogue_layout_not_single_character_columns():
     t=(ROOT/'ui/touch_hud.gd').read_text()
-    for s in ('modal_body.custom_minimum_size.x = modal_width - 46.0',
+    for s in ('modal_body.custom_minimum_size.x = modal_width - 60.0',
               'RichTextLabel.new()', 'AUTOWRAP_WORD_SMART',
               'dialog_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL',
               'dialog_choices = VBoxContainer.new()', '_clear_modal(person_name, false)'):

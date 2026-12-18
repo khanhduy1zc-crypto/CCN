@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="aura" r="58%">
+<stop stop-color="#155e52"/><stop offset=".58" stop-color="#155e52"/><stop offset="1" stop-color="#091727"/>
+</radialGradient>
+<linearGradient id="enamel" x1="0" y1="1" x2=".4" y2="0">
+<stop stop-color="#28d988"/><stop offset="1" stop-color="#bdff9b"/>
+</linearGradient>
+</defs>
+<rect x="1" y="1" width="62" height="62" rx="12" fill="url(#aura)"/>
+<path stroke="#f8d99a" stroke-width="1.5" fill="none" d="M42 3H51Q61 3 61 13V22M3 42V51Q3 61 13 61H22"/>
+<path fill="#e9be71" d="M4 18L6 21L4 24L2 21ZM60 40L62 43L60 46L58 43Z"/>
+
+<path fill="url(#enamel)" d="M5 34Q34 3 59 31Q32 64 5 34Z"/>
+<path fill="#083034" d="M11 34Q32 15 53 31Q33 51 11 34Z"/>
+<circle cx="32" cy="32" r="11" fill="url(#enamel)"/>
+<path fill="#07242e" d="M32 22Q40 32 32 42Q24 32 32 22Z"/>
+<circle cx="37" cy="28" r="3" fill="white"/>
+<path fill="#fff4bd" d="M6 27Q16 15 26 14L31 6L37 13Q48 13 57 21Q31 10 6 27M6 41Q31 54 56 39L43 50L34 52L31 58L26 52Q15 51 6 41"/>
+</svg>

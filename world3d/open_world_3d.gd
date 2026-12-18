@@ -1,6 +1,9 @@
 extends Node3D
 class_name OpenWorld3D
 
+const SceneryBatch = preload("res://world3d/scenery_batch_3d.gd")
+const ClanHouse = preload("res://world3d/clan_house_3d.gd")
+const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
 const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
 
 const WORLD_HALF: float = 105.0
@@ -14,6 +17,7 @@ const BRIDGE_Z_SOUTH: float = 22.0
 const BRIDGE_HALF_LEN_X: float = 8.5
 const BRIDGE_HALF_WIDTH_Z: float = 2.6
 
+var _terrain_grid: TerrainGrid
 var buildings_meta: Array[Dictionary] = []
 var npcs_meta: Array[Dictionary] = []
 var enemy_spawns_meta: Array[Dictionary] = []
@@ -25,8 +29,10 @@ var _water_material: Material = null
 var _water_time: float = 0.0
 var _mist_nodes: Array[Node3D] = []
 var _mats: Dictionary = {}
+var _view_target := Vector3.INF
 var _model_cache: Dictionary = {}
-var _house_atlas_tex: Texture2D = null
+var _pine_mesh: ArrayMesh
+var _broadleaf_mesh: ArrayMesh
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -47,6 +53,12 @@ func _ready() -> void:
 	_populate_npcs_metadata()
 	_populate_enemies_metadata()
 	_populate_resources_metadata()
+
+func set_view_target(feet: Vector3) -> void:
+	if _view_target == feet:
+		return
+	_view_target = feet
+	WuxiaStyleScript.set_view_target(_mats, feet)
 
 func _process(delta: float) -> void:
 	_water_time += delta
@@ -254,22 +266,26 @@ func _get_road_weight(x: float, z: float) -> float:
 	return clampf(maxf(maxf(w_plaza, w_ring), maxf(maxf(w_ns_ave, w_ew_ave), maxf(maxf(w_east_br1, w_east_join), maxf(maxf(w_west_road, w_west_link), maxf(w_mtn_trail, w_summit_ring))))), 0.0, 1.0)
 
 func get_biome_color_at(x: float, z: float) -> Color:
+	if _terrain_grid != null:
+		return _terrain_grid.sample_color(x, z)
 	var h: float = get_terrain_height(x, z)
 	var eps: float = 1.0
 	var hx: float = get_terrain_height(x + eps, z) - get_terrain_height(x - eps, z)
 	var hz: float = get_terrain_height(x, z + eps) - get_terrain_height(x, z - eps)
 	var normal: Vector3 = Vector3(-hx, 2.0 * eps, -hz).normalized()
+	return _biome_color(x, z, h, normal.y, _get_road_weight(x, z))
 
+func _biome_color(x: float, z: float, h: float, up: float, road_w: float) -> Color:
 	var zone_id: String = str(get_zone_at(Vector3(x, h, z)).get("id", "co_nguyet_trai"))
 	var grass_col: Color = Color(0.27, 0.45, 0.24)
 	var road_col: Color = Color(0.55, 0.52, 0.46)
 
 	match zone_id:
 		"co_nguyet_trai":
-			grass_col = Color(0.22, 0.44, 0.21)
+			grass_col = Color(0.255, 0.435, 0.25)
 			road_col = Color(0.50, 0.46, 0.39)
 		"ngoai_trai":
-			grass_col = Color(0.18, 0.42, 0.20)
+			grass_col = Color(0.215, 0.41, 0.245)
 			road_col = Color(0.46, 0.40, 0.30)
 		"duoi_chan_nui":
 			var north_pine_t: float = _smooth_step(12.0, -8.0, z)
@@ -287,7 +303,6 @@ func get_biome_color_at(x: float, z: float) -> Color:
 	col = col.lerp(col.darkened(0.14), patch * 0.35)
 
 	# Roads & stone plazas
-	var road_w: float = _get_road_weight(x, z)
 	col = col.lerp(road_col, road_w)
 
 	# Boar boss mud-stone clearing
@@ -305,7 +320,7 @@ func get_biome_color_at(x: float, z: float) -> Color:
 			col = col.lerp(Color(0.15, 0.29, 0.27), w_bed * 0.88)
 
 	# Steep cliff rock blending
-	var slope_rock: float = _smooth_step(0.86, 0.62, normal.y)
+	var slope_rock: float = _smooth_step(0.86, 0.62, up)
 	col = col.lerp(Color(0.35, 0.36, 0.38), slope_rock)
 
 	# High misty ridge granite
@@ -346,15 +361,16 @@ func _init_materials() -> void:
 	_mats["grass_tuft"] = _make_mat(Color(0.22, 0.46, 0.19), 0.84, 0.0, Color.BLACK, 0.0, "foliage")
 	_mats["flower_gold"] = _make_mat(Color(0.95, 0.78, 0.22), 0.78, 0.0, Color(0.65, 0.48, 0.10), 0.12, "foliage")
 	_mats["flower_plum"] = _make_mat(Color(0.90, 0.34, 0.44), 0.78, 0.0, Color(0.58, 0.18, 0.24), 0.10, "foliage")
-	_mats["lantern_glow"] = _make_mat(Color(1.0, 0.82, 0.40), 0.30, 0.0, Color(1.0, 0.64, 0.18), 1.85, "emissive")
-	_mats["window_warm"] = _make_mat(Color(0.98, 0.84, 0.52), 0.42, 0.0, Color(0.96, 0.72, 0.30), 0.65, "emissive")
+	_mats["lantern_glow"] = _make_mat(Color(0.92, 0.25, 0.09), 0.30, 0.0, Color(1.0, 0.35, 0.08), 0.70, "emissive")
+	_mats["window_warm"] = _make_mat(Color(0.74, 0.5, 0.245), 0.42, 0.0, Color(0.98, 0.65, 0.26), 0.17, "emissive")
 	_mats["fire_glow"] = _make_mat(Color(1.0, 0.54, 0.16), 0.35, 0.0, Color(1.0, 0.40, 0.08), 2.1, "emissive")
-	_mats["cave_jade"] = _make_mat(Color(0.20, 0.82, 0.62), 0.26, 0.0, Color(0.16, 0.68, 0.50), 1.05, "crystal")
+	_mats["pool_jade"] = _make_mat(Color(0.10, 0.50, 0.46), 0.45, 0.0, Color(0.05, 0.47, 0.39), 0.24, "crystal")
+	_mats["cave_jade"] = _make_mat(Color(0.20, 0.82, 0.62), 0.26, 0.0, Color(0.12, 0.52, 0.41), 0.64, "crystal")
 	_mats["cloth_red"] = _make_mat(Color(0.74, 0.18, 0.14), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
 	_mats["cloth_ochre"] = _make_mat(Color(0.84, 0.58, 0.18), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
 	_mats["cloth_indigo"] = _make_mat(Color(0.18, 0.32, 0.54), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
 	_mats["cloth_jade"] = _make_mat(Color(0.18, 0.52, 0.40), 0.84, 0.0, Color.BLACK, 0.0, "plaster")
-	_mats["gold_trim"] = _make_mat(Color(0.84, 0.66, 0.20), 0.36, 0.0, Color(0.45, 0.32, 0.06), 0.14, "crystal")
+	_mats["gold_trim"] = _make_mat(Color(0.82, 0.59, 0.19), 0.36, 0.0, Color(0.42, 0.27, 0.05), 0.08, "crystal")
 	_mats["bronze_lacquer"] = _make_mat(Color(0.44, 0.31, 0.14), 0.62, 0.0, Color.BLACK, 0.0, "wood")
 
 func _build_environment_and_lighting() -> void:
@@ -372,18 +388,19 @@ func _build_environment_and_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.42
-	env.ambient_light_energy = 0.38
+	env.ambient_light_sky_contribution = 0.74
+	env.ambient_light_color = Color(0.66, 0.78, 0.90)
+	env.ambient_light_energy = 0.36
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = Color(0.76, 0.80, 0.74)
 	env.fog_light_energy = 0.74
-	env.fog_density = 0.0042
+	env.fog_density = 0.0028
 	env.fog_sky_affect = 0.40
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.28
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.18
+	env.glow_bloom = 0.015
 	env.glow_hdr_threshold = 1.15
 
 	var world_env := WorldEnvironment.new()
@@ -394,11 +411,15 @@ func _build_environment_and_lighting() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.light_color = Color(1.0, 0.90, 0.72)
-	sun.light_energy = 1.25
+	sun.light_energy = 0.75
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 175.0
-	sun.shadow_bias = 0.03
-	sun.rotation = Vector3(-0.88, 0.58, 0.0)
+	# At the furthest camera zoom, visible ground ends around 50 metres.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.43
+	sun.directional_shadow_max_distance = 56.0
+	sun.shadow_bias = 0.024
+	sun.shadow_normal_bias = 0.72
+	sun.rotation = Vector3(-0.87, -0.82, 0.0)
 	add_child(sun)
 
 # ---------------------------------------------------------------------------
@@ -406,56 +427,8 @@ func _build_environment_and_lighting() -> void:
 # ---------------------------------------------------------------------------
 
 func _build_terrain_mesh() -> void:
-	var n: int = int(round((MESH_HALF * 2.0) / GRID_STEP)) + 1
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-
-	verts.resize(n * n)
-	normals.resize(n * n)
-	colors.resize(n * n)
-	indices.resize((n - 1) * (n - 1) * 6)
-
-	var eps: float = 1.0
-	for iz in range(n):
-		var z: float = -MESH_HALF + float(iz) * GRID_STEP
-		for ix in range(n):
-			var x: float = -MESH_HALF + float(ix) * GRID_STEP
-			var y: float = get_terrain_height(x, z)
-			var idx: int = iz * n + ix
-			verts[idx] = Vector3(x, y, z)
-
-			var hx: float = get_terrain_height(x + eps, z) - get_terrain_height(x - eps, z)
-			var hz: float = get_terrain_height(x, z + eps) - get_terrain_height(x, z - eps)
-			normals[idx] = Vector3(-hx, 2.0 * eps, -hz).normalized()
-			colors[idx] = get_biome_color_at(x, z)
-
-	var ptr: int = 0
-	for iz in range(n - 1):
-		for ix in range(n - 1):
-			var a: int = iz * n + ix
-			var b: int = a + 1
-			var c: int = a + n
-			var d: int = c + 1
-			indices[ptr] = a
-			indices[ptr + 1] = b
-			indices[ptr + 2] = c
-			indices[ptr + 3] = b
-			indices[ptr + 4] = d
-			indices[ptr + 5] = c
-			ptr += 6
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-
+	_terrain_grid = TerrainGrid.new()
+	var mesh := _terrain_grid.build(MESH_HALF, GRID_STEP, get_terrain_height, _get_road_weight, _biome_color)
 	var terrain_mat: Material = WuxiaStyleScript.make_open_world_terrain_material()
 
 	var terrain_inst := MeshInstance3D.new()
@@ -634,56 +607,8 @@ func _build_village_zone() -> void:
 	holder.name = "CoNguyetSonTrai"
 	add_child(holder)
 
-	# Central Wuxia Spirit Fountain & Winged Statue at (0, 42)
-	var plaza_y: float = get_terrain_height(0.0, 42.0)
-	var mono := Node3D.new()
-	mono.name = "ClanPlazaMonument"
-	mono.position = Vector3(0.0, plaza_y, 42.0)
-	holder.add_child(mono)
-	_spawn_packed_model(mono, "res://assets/models3d/ruins/MR_Temple_Dais.gltf", Vector3(0.0, 0.72, 0.0), 0.0, Vector3(0.78, 0.42, 0.78), Color(0.78, 0.82, 0.78))
-	for col_ang_i in range(4):
-		var ca: float = float(col_ang_i) * PI * 0.5 + PI * 0.25
-		_spawn_packed_model(mono, "res://assets/models3d/ruins/MR_Column_Whole.gltf", Vector3(cos(ca) * 6.4, 0.68, sin(ca) * 6.4), ca, Vector3(0.46, 0.48, 0.46), Color(0.76, 0.80, 0.76))
-	_add_cyl_mesh(mono, Vector3(0.0, 0.22, 0.0), 3.6, 4.0, 0.44, _mats["stone"])
-	_add_cyl_mesh(mono, Vector3(0.0, 0.42, 0.0), 2.9, 3.0, 0.14, _mats["cave_jade"])
-	_add_cyl_mesh(mono, Vector3(0.0, 0.65, 0.0), 1.5, 1.9, 0.48, _mats["stone_dark"])
-	_add_cyl_mesh(mono, Vector3(0.0, 1.55, 0.0), 0.34, 0.52, 1.65, _mats["stone"], Vector3.ZERO, 8)
-	# Jade-gold spirit lotus spire on top of Mossback dais
-	_add_cyl_mesh(mono, Vector3(0.0, 2.48, 0.0), 0.58, 0.42, 0.24, _mats["gold_trim"], Vector3.ZERO, 8)
-	_add_sphere_mesh(mono, Vector3(0.0, 2.86, 0.0), 0.34, _mats["cave_jade"])
-	_add_omni_light(mono, Vector3(0.0, 3.3, 0.0), Color(0.55, 0.90, 0.78), 11.0, 0.56)
-	for f_ang_i in range(4):
-		var fa: float = float(f_ang_i) * PI * 0.5 + PI * 0.25
-		var fx: float = cos(fa) * 5.2
-		var fz: float = sin(fa) * 5.2
-		var planter := Node3D.new()
-		planter.position = Vector3(fx, 0.0, fz)
-		planter.rotation.y = -fa
-		mono.add_child(planter)
-		# Low stone basin + soil bed
-		_add_cyl_mesh(planter, Vector3(0.0, 0.14, 0.0), 0.68, 0.58, 0.28, _mats["stone_dark"], Vector3.ZERO, 8)
-		_add_cyl_mesh(planter, Vector3(0.0, 0.27, 0.0), 0.72, 0.70, 0.06, _mats["stone"], Vector3.ZERO, 8)
-		_add_cyl_mesh(planter, Vector3(0.0, 0.25, 0.0), 0.54, 0.54, 0.05, _mats["wood_dark"], Vector3.ZERO, 8)
-		# Clustered green foliage tufts
-		for t_i in range(5):
-			var ta: float = float(t_i) * TAU / 5.0 + float(f_ang_i) * 0.35
-			var tr: float = 0.24 if t_i > 0 else 0.0
-			var tx: float = cos(ta) * tr
-			var tz: float = sin(ta) * tr
-			var leaf_mat: Material = _mats["broad_leaf"] if t_i % 2 == 0 else _mats["broad_leaf_dark"]
-			_add_cyl_mesh(planter, Vector3(tx, 0.38, tz), 0.04, 0.18, 0.24, leaf_mat, Vector3(sin(ta) * 0.25, ta, -cos(ta) * 0.25), 5)
-		# Multi-petal blossom clusters
-		var petal_mat: Material = _mats["flower_gold"] if f_ang_i % 2 == 0 else _mats["flower_plum"]
-		for c_off in [Vector3(0.0, 0.50, 0.0), Vector3(0.22, 0.44, 0.12), Vector3(-0.20, 0.45, -0.14)]:
-			_add_sphere_mesh(planter, c_off, 0.055, _mats["gold_trim"])
-			for p_i in range(5):
-				var pa: float = float(p_i) * TAU / 5.0
-				_add_sphere_mesh(planter, c_off + Vector3(cos(pa) * 0.075, -0.01, sin(pa) * 0.075), 0.048, petal_mat)
-	var mono_body := StaticBody3D.new()
-	mono_body.collision_layer = 1
-	mono_body.collision_mask = 0
-	mono.add_child(mono_body)
-	_add_cyl_collider(mono_body, Vector3(0.0, 1.5, 0.0), 2.2, 3.4)
+	_build_plaza_monument(holder)
+	_build_plaza_flowers(holder)
 
 	# 6 Named Interactive Clan Buildings
 	_build_traditional_building(holder, "academy", "Học đường", "academy", Vector3(0.0, get_terrain_height(0.0, 22.0), 22.0), Vector3(9.4, 4.2, 7.0), 0.0, _mats["roof_jade"], true, true, 4.8)
@@ -716,7 +641,7 @@ func _build_village_zone() -> void:
 	var lantern_coords: Array[Vector2] = [
 		Vector2(-4.5, 16.0), Vector2(4.5, 16.0),
 		Vector2(-9.5, 34.0), Vector2(9.5, 34.0),
-		Vector2(-9.5, 50.0), Vector2(9.5, 50.0),
+		Vector2(-8.2, 50.0), Vector2(8.2, 50.0),
 		Vector2(-4.5, 66.0), Vector2(4.5, 66.0),
 		Vector2(27.0, 44.0), Vector2(-27.0, 44.0)
 	]
@@ -740,6 +665,88 @@ func _build_village_zone() -> void:
 	_create_stone_gate(holder, Vector3(-29.0, get_terrain_height(-29.0, 48.0), 48.0), PI * 0.5, 5.8)
 	_build_herb_garden_and_signposts(holder)
 
+func _build_plaza_monument(holder: Node3D) -> void:
+	var mono := Node3D.new()
+	mono.name = "ClanPlazaMonument"
+	mono.position = Vector3(0.0, get_terrain_height(0.0, 42.0), 42.0)
+	holder.add_child(mono)
+	# Keep the posts clear of the students on the northern and southern paths.
+	for i in range(4):
+		var angle := i * PI * 0.5 + PI * 0.25
+		var foot := Vector3(cos(angle) * 9.6, 0.18, sin(angle) * 6.6)
+		_spawn_packed_model(mono, "res://assets/models3d/ruins/MR_Column_Whole.gltf", foot, angle, Vector3(0.43, 0.40, 0.43), Color(0.66, 0.72, 0.68))
+
+	var batch := SceneryBatch.new()
+	# A shallow outer step, raised rim and jade pool around the carved pedestal.
+	batch.cylinder(Vector3(0, 0.055, 0), 3.45, 3.68, 0.11, _mats.stone, Vector3.ZERO, 24)
+	batch.cylinder(Vector3(0, 0.24, 0), 2.55, 2.75, 0.34, _mats.stone_dark, Vector3.ZERO, 24)
+	batch.cylinder(Vector3(0, 0.43, 0), 2.60, 2.58, 0.11, _mats.stone, Vector3.ZERO, 24)
+	batch.cylinder(Vector3(0, 0.49, 0), 2.32, 2.32, 0.03, _mats.pool_jade, Vector3.ZERO, 24)
+	_spawn_packed_model(mono, "res://assets/models3d/ruins/MR_Temple_Dais.gltf", Vector3(0, 0.54, 0), 0.0, Vector3(0.44, 0.32, 0.44), Color(0.68, 0.74, 0.68))
+	batch.cylinder(Vector3(0, 1.45, 0), 0.38, 0.55, 1.05, _mats.stone)
+	batch.cylinder(Vector3(0, 2.02, 0), 0.6, 0.43, 0.18, _mats.bronze_lacquer)
+
+	# Two staggered whorls of folded petals meet at the spirit pearl.
+	for i in range(16):
+		var inner := i % 2 == 1
+		var angle := i * TAU / 16.0
+		var dir := Vector3(cos(angle), 0, sin(angle))
+		var base := Vector3.UP * 2.06 + dir * 0.16
+		var tip := Vector3.UP * (2.91 if inner else 2.56) + dir * (0.76 if inner else 1.30)
+		var mid := base.lerp(tip, 0.55) - Vector3.UP * 0.14
+		var side := dir.cross(Vector3.UP) * (0.26 if inner else 0.33)
+		var fold := mid + Vector3.UP * 0.15
+		var petal: Material = _mats.gold_trim if inner else _mats.pool_jade
+		batch.triangle(base, mid - side, fold, petal)
+		batch.triangle(base, fold, mid + side, petal)
+		batch.triangle(fold, mid - side, tip, petal)
+		batch.triangle(fold, tip, mid + side, petal)
+	batch.commit(mono)
+	_add_sphere_mesh(mono, Vector3(0, 2.72, 0), 0.39, _mats.cave_jade)
+	_add_omni_light(mono, Vector3(0, 3.3, 0), Color(0.55, 0.90, 0.78), 7.0, 0.38)
+
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	mono.add_child(body)
+	_add_cyl_collider(body, Vector3(0.0, 1.5, 0.0), 2.2, 3.4)
+
+func _build_plaza_flowers(holder: Node3D) -> void:
+	var batch := SceneryBatch.new()
+	for i in range(4):
+		var angle := i * PI * 0.5 + PI * 0.25
+		var pot := Vector3(cos(angle) * 5.2, 1.4, 42.0 + sin(angle) * 5.2)
+		batch.cylinder(pot + Vector3.UP * 0.15, 0.68, 0.58, 0.30, _mats.stone_dark)
+		batch.cylinder(pot + Vector3.UP * 0.29, 0.72, 0.70, 0.06, _mats.stone)
+		batch.cylinder(pot + Vector3.UP * 0.32, 0.60, 0.60, 0.03, _mats.wood_dark)
+		_flower_clump(batch, pot + Vector3.UP * 0.34, i)
+	# Low sprays frame the academy entrance without obstructing the main road.
+	for side: float in [-1.0, 1.0]:
+		for i in range(6):
+			var x := side * (5.0 + 0.89 * i)
+			var z := 28.7 + 0.36 * sin(i * 1.81)
+			_flower_clump(batch, Vector3(x, get_terrain_height(x, z), z), i)
+	batch.commit(holder)
+
+func _flower_clump(batch: SceneryBatch, center: Vector3, variation: int) -> void:
+	var petals: Material = _mats.flower_gold if variation % 3 == 0 else _mats.flower_plum
+	for i in range(9):
+		var angle := i * TAU / 9.0 + variation
+		var dir := Vector3(cos(angle), 0.0, sin(angle))
+		var width := dir.cross(Vector3.UP) * 0.16
+		var tip := center + dir * (0.5 + 0.08 * sin(i)) + Vector3.UP * (0.19 + 0.16 * cos(i + variation))
+		var mid := center + dir * 0.23 + Vector3.UP * 0.26
+		var leaf: Material = _mats.broad_leaf if i % 2 == 0 else _mats.broad_leaf_bright
+		batch.triangle(center, mid - width, tip, leaf)
+		batch.triangle(center, tip, mid + width, leaf)
+		if i % 3 == 0:
+			var flower := mid + Vector3.UP * (0.09 + 0.075 * cos(angle))
+			batch.cylinder(flower, 0.051, 0.06, 0.1, _mats.gold_trim, Vector3.ZERO, 5)
+			for p in range(5):
+				var a := p * TAU / 5.0
+				var offset := Vector3(cos(a), 0.0, sin(a)) * 0.088
+				batch.cylinder(flower + offset, 0.074, 0.04, 0.076, petals, Vector3.ZERO, 5)
+
 func _build_traditional_building(parent: Node3D, b_id: String, label: String, interact: String, pos: Vector3, size: Vector3, rot_y: float, roof_mat: Material, two_tier: bool, add_light: bool, interact_rad: float) -> void:
 	var root := Node3D.new()
 	root.name = "Building_" + b_id
@@ -752,35 +759,11 @@ func _build_traditional_building(parent: Node3D, b_id: String, label: String, in
 	_add_box_mesh(root, Vector3(0.0, 0.38, 0.0), Vector3(size.x + 0.85, 0.28, size.z + 0.85), _mats["stone"])
 	_add_box_mesh(root, Vector3(0.0, 0.16, size.z * 0.5 + 0.72), Vector3(2.2, 0.24, 0.58), _mats["stone"])
 
-	# Curated 3D house model from pack (with Co Phong timber/slate tint)
-	var house_spec: Array = _pick_house_model_spec(b_id)
-	var house_path: String = str(house_spec[0])
-	var base_w: float = float(house_spec[1])
-	var base_d: float = float(house_spec[2])
-	var house_scale := Vector3(size.x / base_w, maxf(1.05, size.y / 3.05), size.z / base_d)
-	var house_tint: Color = Color(0.68, 0.64, 0.58) if interact != "" else Color(0.62, 0.60, 0.55)
-	if _house_atlas_tex == null and ResourceLoader.exists("res://assets/models3d/houses/House_texture_atlas.png"):
-		_house_atlas_tex = load("res://assets/models3d/houses/House_texture_atlas.png") as Texture2D
-	var spawned: Node3D = _spawn_packed_model(root, house_path, Vector3(0.0, 0.50, 0.0), 0.0, house_scale, house_tint, _house_atlas_tex)
-	if spawned == null:
-		var wall_h: float = size.y * (0.58 if two_tier else 0.92)
-		_add_box_mesh(root, Vector3(0.0, 0.48 + wall_h * 0.5, 0.0), Vector3(size.x, wall_h, size.z), _mats["plaster"])
-		_add_pitched_roof(root, Vector3(0.0, 0.48 + wall_h, 0.0), Vector3(size.x + 1.65, 1.88, size.z + 1.55), roof_mat)
-
-	if interact != "":
-		_add_box_mesh(root, Vector3(0.0, 3.15, size.z * 0.5 + 0.07), Vector3(1.65, 0.34, 0.08), _mats["wood_dark"])
-		_add_box_mesh(root, Vector3(0.0, 3.15, size.z * 0.5 + 0.11), Vector3(1.44, 0.20, 0.04), _mats["bronze_lacquer"])
-
-	# Hanging vermilion eave lanterns with caps & tassels
-	for lx in [-1.35, 1.35]:
-		_add_box_mesh(root, Vector3(lx, 2.52, size.z * 0.5 + 0.28), Vector3(0.08, 0.08, 0.42), _mats["wood_dark"])
-		_add_cyl_mesh(root, Vector3(lx, 2.26, size.z * 0.5 + 0.44), 0.16, 0.16, 0.34, _mats["lantern_glow"])
-		_add_box_mesh(root, Vector3(lx, 2.44, size.z * 0.5 + 0.44), Vector3(0.24, 0.06, 0.24), _mats["wood_dark"])
-		_add_box_mesh(root, Vector3(lx, 2.07, size.z * 0.5 + 0.44), Vector3(0.18, 0.05, 0.18), _mats["gold_trim"])
-		_add_cyl_mesh(root, Vector3(lx, 1.93, size.z * 0.5 + 0.44), 0.02, 0.05, 0.22, _mats["cloth_red"])
+	# Fit the timbers, shutters and curved eaves to the actual footprint.
+	ClanHouse.build(root, size, _mats, roof_mat, two_tier, interact != "")
 
 	if add_light:
-		_add_omni_light(root, Vector3(0.0, 2.8, size.z * 0.5 + 1.2), Color(1.0, 0.73, 0.36), 14.0, 1.1)
+		_add_omni_light(root, Vector3(0.0, 2.8, size.z * 0.5 + 1.2), Color(1.0, 0.70, 0.35), 6.0, 0.38)
 
 	# Tall 10.0m StaticBody3D collider covering full footprint (ground + aerial blocking)
 	var collider_body := StaticBody3D.new()
@@ -798,32 +781,6 @@ func _build_traditional_building(parent: Node3D, b_id: String, label: String, in
 			"pos": pos,
 			"radius": interact_rad
 		})
-
-func _add_pitched_roof(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
-	var prism := PrismMesh.new()
-	prism.size = Vector3(size.z, size.y, size.x)
-	var inst := MeshInstance3D.new()
-	inst.mesh = prism
-	inst.material_override = mat
-	inst.position = pos + Vector3(0.0, size.y * 0.5 - 0.05, 0.0)
-	inst.rotation.y = PI * 0.5
-	parent.add_child(inst)
-	# Timber eave fascia collar & projecting rafter tails
-	_add_box_mesh(parent, pos + Vector3(0.0, -0.02, 0.0), Vector3(size.x + 0.24, 0.14, size.z + 0.24), _mats["wood_dark"])
-	var rafter_count: int = maxi(3, int(floor(size.x * 0.75)))
-	for r_i in range(rafter_count):
-		var rt: float = (float(r_i) + 0.5) / float(rafter_count) - 0.5
-		_add_box_mesh(parent, pos + Vector3(rt * (size.x - 0.5), -0.06, 0.0), Vector3(0.11, 0.10, size.z + 0.34), _mats["wood"])
-	# Main ridge beam & upturned Chiwen horn finials
-	_add_box_mesh(parent, pos + Vector3(0.0, size.y - 0.02, 0.0), Vector3(size.x + 0.38, 0.20, 0.24), _mats["wood_dark"])
-	for sx in [-1.0, 1.0]:
-		_add_box_mesh(parent, pos + Vector3(sx * (size.x * 0.5 + 0.22), size.y + 0.12, 0.0), Vector3(0.32, 0.28, 0.20), _mats["gold_trim"], Vector3(0.0, 0.0, sx * 0.45))
-	# Upturned flying wuxia corner eaves (Phi Diem)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var corner_pos := pos + Vector3(sx * (size.x * 0.5 + 0.18), 0.10, sz * (size.z * 0.5 + 0.18))
-			_add_box_mesh(parent, corner_pos, Vector3(0.68, 0.14, 0.62), mat, Vector3(-sz * 0.28, 0.0, sx * 0.34))
-			_add_box_mesh(parent, corner_pos + Vector3(sx * 0.24, 0.10, sz * 0.20), Vector3(0.26, 0.12, 0.22), _mats["gold_trim"], Vector3(-sz * 0.36, 0.0, sx * 0.46))
 
 # ---------------------------------------------------------------------------
 # Zone 2: Ngoai Trai (Outpost, Bamboo Valley, River, Boar Boss Clearing)
@@ -870,12 +827,10 @@ func _build_outpost_watch(parent: Node3D, pos: Vector3) -> void:
 	root.rotation.y = 0.65
 	parent.add_child(root)
 
-	_add_box_mesh(root, Vector3(0.0, 0.2, 0.0), Vector3(6.2, 0.48, 5.4), _mats["stone_moss"])
-	if _house_atlas_tex == null and ResourceLoader.exists("res://assets/models3d/houses/House_texture_atlas.png"):
-		_house_atlas_tex = load("res://assets/models3d/houses/House_texture_atlas.png") as Texture2D
-	_spawn_packed_model(root, "res://assets/models3d/houses/house_10_1.fbx", Vector3(0.0, 0.42, 0.0), 0.0, Vector3(0.95, 1.25, 0.90), Color(0.74, 0.73, 0.67), _house_atlas_tex)
-	_add_cyl_mesh(root, Vector3(-2.4, 2.6, 2.2), 0.07, 0.09, 5.2, _mats["wood_dark"])
-	_add_box_mesh(root, Vector3(-1.85, 4.4, 2.2), Vector3(1.1, 1.4, 0.06), _mats["cloth_red"], Vector3(0.0, 0.0, -0.05))
+	_add_box_mesh(root, Vector3(0.0, 0.23, 0.0), Vector3(6.2, 0.56, 5.4), _mats.stone_moss)
+	ClanHouse.build(root, Vector3(5.3, 5.0, 4.6), _mats, _mats.roof_slate, true, true)
+	_add_cyl_mesh(root, Vector3(-3.6, 2.6, 2.2), 0.07, 0.09, 5.2, _mats.wood_dark)
+	_add_box_mesh(root, Vector3(-4.17, 4.4, 2.2), Vector3(1.1, 1.4, 0.06), _mats.cloth_red)
 	_create_campfire(root, Vector3(0.0, 0.0, 4.2), true)
 
 	var body := StaticBody3D.new()
@@ -1395,37 +1350,28 @@ func _create_bamboo_clump(parent: Node3D, pos: Vector3) -> void:
 	root.position = pos
 	parent.add_child(root)
 
+	# Keep one independently culled mesh per clump. Stems, nodes and leaf
+	# fans all follow the same leaning axis, with no detached rings.
+	var batch := SceneryBatch.new()
 	for i in range(4):
-		var ang: float = float(i) * TAU / 4.0 + _rng.randf_range(-0.35, 0.35)
-		var ox: float = cos(ang) * 0.36
-		var oz: float = sin(ang) * 0.36
-		var bh: float = _rng.randf_range(5.0, 7.6)
-		var lean_x: float = sin(ang) * 0.06
-		var lean_z: float = -cos(ang) * 0.06
-		_add_cyl_mesh(root, Vector3(ox, bh * 0.5, oz), 0.09, 0.13, bh, _mats["bamboo_stalk"], Vector3(lean_x, 0.0, lean_z), 7)
-		for n_i in range(1, 5):
-			var ny: float = bh * (float(n_i) * 0.21)
-			_add_cyl_mesh(root, Vector3(ox, ny, oz), 0.135, 0.135, 0.08, _mats["bamboo_node"], Vector3(lean_x, 0.0, lean_z), 7)
-		# Layered angled bamboo leaf-spray fans (wedge blades in 3 jade tones, no spheres)
-		var spray_levels: Array[Array] = [
-			[bh + 0.05, 4, 1.05, 0.55, 0.0],
-			[bh * 0.80, 3, 0.88, 0.68, 0.85],
-			[bh * 0.62, 3, 0.72, 0.76, 1.95]
-		]
-		for lv_idx in range(spray_levels.size()):
-			var lv: Array = spray_levels[lv_idx]
-			var ly: float = float(lv[0])
-			var count: int = int(lv[1])
-			var reach: float = float(lv[2])
-			var droop: float = float(lv[3])
-			var yaw_off: float = float(lv[4]) + ang
-			for b_i in range(count):
-				var b_ang: float = yaw_off + float(b_i) * TAU / float(count)
-				var l_mat: Material = _mats["bamboo_leaf"] if (b_i + lv_idx) % 3 != 0 else _mats["bamboo_leaf_dark"]
-				if lv_idx == 0 and b_i == 0:
-					l_mat = _mats["bamboo_stalk"]
-				var blade_pos := Vector3(ox + cos(b_ang) * reach * 0.42, ly - droop * 0.12, oz + sin(b_ang) * reach * 0.42)
-				_add_bamboo_leaf_spray(root, blade_pos, b_ang, droop, reach, l_mat)
+		var angle := float(i) * TAU / 4.0 + _rng.randf_range(-0.35, 0.35)
+		var foot := Vector3(cos(angle), 0.0, sin(angle)) * 0.27
+		var height := _rng.randf_range(5.0, 7.6)
+		var lean := Vector3(sin(angle), 0.0, -cos(angle)) * 0.085
+		var stem := Basis.from_euler(lean) * Vector3.UP * height
+		batch.cylinder(foot + stem * 0.5, 0.07, 0.12, height, _mats.bamboo_stalk, lean, 7)
+		for j in range(1, 6):
+			var t := float(j) / 6.0
+			var radius := lerpf(0.14, 0.09, t)
+			batch.cylinder(foot + stem * t, radius, radius, 0.065, _mats.bamboo_node, lean, 7)
+		for level in range(3):
+			var pivot := foot + stem * (1.0 - level / 6.0)
+			var count := 4 if level == 0 else 3
+			for k in range(count):
+				var yaw := angle + level * 1.31 + k * TAU / count
+				var mat: Material = _mats.bamboo_leaf_dark if (level + k) % 3 == 0 else _mats.bamboo_leaf
+				_add_bamboo_leaf_spray(batch, pivot, yaw, 1.24 - level * 0.12, mat)
+	batch.commit(root)
 
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -1433,90 +1379,78 @@ func _create_bamboo_clump(parent: Node3D, pos: Vector3) -> void:
 	root.add_child(body)
 	_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), 0.55, 5.0)
 
-func _add_bamboo_leaf_spray(parent: Node3D, pos: Vector3, yaw: float, droop: float, length: float, mat: Material) -> void:
-	var spray := Node3D.new()
-	spray.position = pos
-	spray.rotation = Vector3(0.0, -yaw, 0.0)
-	parent.add_child(spray)
-	# Thin twig stem supporting the leaf fan
-	var twig := CylinderMesh.new()
-	twig.top_radius = 0.005
-	twig.bottom_radius = 0.009
-	twig.height = 0.44 * length
-	twig.radial_segments = 4
-	var twig_inst := MeshInstance3D.new()
-	twig_inst.mesh = twig
-	twig_inst.material_override = _mats["bamboo_stalk"]
-	twig_inst.rotation = Vector3(0.0, 0.0, -PI * 0.5 + droop * 0.65)
-	twig_inst.position = Vector3(0.18 * length, -0.02, 0.0)
-	spray.add_child(twig_inst)
-	for fan in [-0.30, 0.0, 0.30]:
-		var m := CylinderMesh.new()
-		m.top_radius = 0.004
-		m.bottom_radius = 0.045 * length
-		m.height = 0.52 * length
-		m.radial_segments = 4
-		var inst := MeshInstance3D.new()
-		inst.mesh = m
-		inst.material_override = mat
-		inst.scale = Vector3(1.0, 1.0, 0.06)
-		inst.rotation = Vector3(fan * 0.35, fan, -PI * 0.5 + droop + 0.26 + absf(fan) * 0.28)
-		inst.position = Vector3(0.42 * length, -0.08 - absf(fan) * 0.04 * length, fan * 0.16 * length)
-		spray.add_child(inst)
+func _add_bamboo_leaf_spray(batch: SceneryBatch, pivot: Vector3, yaw: float, reach: float, mat: Material) -> void:
+	var axis := Vector3(cos(yaw), 0.0, sin(yaw))
+	var side := axis.cross(Vector3.UP)
+	var twig := axis * reach * 0.48
+	batch.cylinder(pivot + twig * 0.5, 0.012, 0.025, twig.length(), _mats.bamboo_stalk, Vector3(0.0, -yaw, -PI * 0.5), 4)
+	for fan in range(-2, 3):
+		var spread := absf(float(fan)) * 0.41
+		var base := pivot + twig * (1.0 - spread * 0.8)
+		var along := axis * (0.66 - 0.2 * spread) + side * fan * 0.16
+		var tip := base + (along - Vector3.UP * (0.40 + spread * 0.14)) * reach
+		var mid := base + (along * 0.42 - Vector3.UP * 0.09) * reach
+		var width := along.cross(Vector3.UP).normalized() * 0.084 * reach
+		batch.triangle(base, mid - width, tip, mat)
+		batch.triangle(base, tip, mid + width, mat)
 
 func _create_pine_tree(parent: Node3D, pos: Vector3, tree_scale: float, with_collider: bool = true) -> void:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = Vector3.ONE * tree_scale
-	root.rotation.y = _rng.randf_range(0.0, TAU)
-	parent.add_child(root)
+	if _pine_mesh == null:
+		var batch := SceneryBatch.new()
+		batch.cylinder(Vector3(0.0, 2.0, 0.0), 0.18, 0.36, 4.2, _mats.wood_dark, Vector3(0.03, 0.0, -0.04), 7)
+		# Stagger the tips on each successive whorl of branches.
+		for level in range(4):
+			var center := Vector3(0.0, 2.12 + level * 1.18, 0.0)
+			var radius := 1.95 - level * 0.39
+			var tip := center + Vector3.UP * (2.36 - level * 0.28)
+			var ring := PackedVector3Array()
+			for i in range(16):
+				var angle := i * TAU / 16 + level * 0.42
+				var edge := Vector3(cos(angle), 0.0, sin(angle)) * radius
+				if i % 2 == 1:
+					edge = edge * 0.72 + Vector3.UP * 0.29
+				ring.append(center + edge)
+			for i in range(16):
+				batch.triangle(tip, ring[i], ring[(i + 1) % 16], _mats.pine_leaf)
+				batch.triangle(center, ring[(i + 1) % 16], ring[i], _mats.pine_leaf)
+		_pine_mesh = batch.build()
+	_place_tree(parent, pos, tree_scale, _pine_mesh, 0.48 if with_collider else 0.0)
 
-	_add_cyl_mesh(root, Vector3(0.0, 1.65, 0.0), 0.21, 0.36, 3.3, _mats["wood_dark"], Vector3(0.03, 0.0, -0.04), 7)
-	_add_cone_mesh(root, Vector3(0.10, 3.25, 0.05), 1.95, 2.35, _mats["pine_leaf"], 7)
-	_add_cone_mesh(root, Vector3(-0.08, 4.45, -0.05), 1.55, 2.15, _mats["pine_leaf"], 7)
-	_add_cone_mesh(root, Vector3(0.06, 5.55, 0.04), 1.12, 1.85, _mats["pine_leaf"], 6)
-	_add_cone_mesh(root, Vector3(0.0, 6.45, 0.0), 0.72, 1.40, _mats["pine_leaf"], 6)
+func _create_broadleaf_tree(parent: Node3D, pos: Vector3, tree_scale: float) -> void:
+	if _broadleaf_mesh == null:
+		var batch := SceneryBatch.new()
+		batch.cylinder(Vector3(0, 1.4, 0), 0.22, 0.40, 2.8, _mats.wood, Vector3.ZERO, 7)
+		batch.cylinder(Vector3(0.45, 2.35, 0.22), 0.08, 0.14, 1.15, _mats.wood_dark, Vector3(0.25, 0, -0.58), 6)
+		batch.cylinder(Vector3(-0.42, 2.40, -0.20), 0.08, 0.14, 1.10, _mats.wood_dark, Vector3(-0.22, 0, 0.56), 6)
+		_add_foliage_cluster_puff(batch, Vector3(0, 2.85, 0), 1.85, 1.35, _mats.broad_leaf_dark)
+		_add_foliage_cluster_puff(batch, Vector3(0.95, 2.95, 0.48), 1.25, 1.05, _mats.broad_leaf_dark)
+		_add_foliage_cluster_puff(batch, Vector3(-0.88, 3.00, -0.42), 1.22, 1.05, _mats.broad_leaf_dark)
+		_add_foliage_cluster_puff(batch, Vector3(-0.35, 3.55, 0.78), 1.32, 1.18, _mats.broad_leaf)
+		_add_foliage_cluster_puff(batch, Vector3(0.55, 3.62, -0.62), 1.28, 1.15, _mats.broad_leaf)
+		_add_foliage_cluster_puff(batch, Vector3(0.05, 4.18, 0.02), 1.38, 1.30, _mats.broad_leaf_bright)
+		_add_foliage_cluster_puff(batch, Vector3(-0.25, 4.72, -0.12), 0.85, 0.92, _mats.broad_leaf_bright)
+		_broadleaf_mesh = batch.build()
+	_place_tree(parent, pos, tree_scale, _broadleaf_mesh, 0.50)
 
-	if with_collider:
+func _add_foliage_cluster_puff(batch: SceneryBatch, pos: Vector3, radius: float, height: float, mat: Material) -> void:
+	var rot := Vector3(pos.z * 0.16, pos.y, -pos.x * 0.14)
+	var axis := Basis.from_euler(rot) * Vector3.UP * height
+	batch.cylinder(pos + axis * 0.25, radius * 0.24, radius, height * 0.5, mat, rot, 6)
+	batch.cylinder(pos - axis * 0.19, radius, radius * 0.35, height * 0.38, mat, rot, 6)
+
+func _place_tree(parent: Node3D, pos: Vector3, tree_scale: float, mesh: Mesh, trunk_radius: float) -> void:
+	var tree := MeshInstance3D.new()
+	tree.mesh = mesh
+	tree.position = pos
+	tree.scale = Vector3.ONE * tree_scale
+	tree.rotation.y = _rng.randf_range(0.0, TAU)
+	parent.add_child(tree)
+	if trunk_radius > 0.0:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
 		body.collision_mask = 0
-		root.add_child(body)
-		_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), 0.48, 5.0)
-
-func _create_broadleaf_tree(parent: Node3D, pos: Vector3, tree_scale: float) -> void:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = Vector3.ONE * tree_scale
-	root.rotation.y = _rng.randf_range(0.0, TAU)
-	parent.add_child(root)
-
-	_add_cyl_mesh(root, Vector3(0.0, 1.4, 0.0), 0.22, 0.40, 2.8, _mats["wood"], Vector3.ZERO, 7)
-	_add_cyl_mesh(root, Vector3(0.45, 2.35, 0.22), 0.08, 0.14, 1.15, _mats["wood_dark"], Vector3(0.25, 0.0, -0.58), 6)
-	_add_cyl_mesh(root, Vector3(-0.42, 2.40, -0.20), 0.08, 0.14, 1.10, _mats["wood_dark"], Vector3(-0.22, 0.0, 0.56), 6)
-
-	# Clustered multi-layered faceted diamond-cone foliage puffs (dark lower shadow skirt -> bright crown)
-	_add_foliage_cluster_puff(root, Vector3(0.0, 2.85, 0.0), 1.85, 1.35, _mats["broad_leaf_dark"], Vector3(0.0, 0.2, 0.0), 6)
-	_add_foliage_cluster_puff(root, Vector3(0.95, 2.95, 0.48), 1.25, 1.05, _mats["broad_leaf_dark"], Vector3(0.12, 0.7, -0.14), 5)
-	_add_foliage_cluster_puff(root, Vector3(-0.88, 3.00, -0.42), 1.22, 1.05, _mats["broad_leaf_dark"], Vector3(-0.10, 1.4, 0.12), 5)
-	_add_foliage_cluster_puff(root, Vector3(-0.35, 3.55, 0.78), 1.32, 1.18, _mats["broad_leaf"], Vector3(0.14, 0.4, 0.08), 6)
-	_add_foliage_cluster_puff(root, Vector3(0.55, 3.62, -0.62), 1.28, 1.15, _mats["broad_leaf"], Vector3(-0.12, 1.1, -0.10), 6)
-	_add_foliage_cluster_puff(root, Vector3(0.05, 4.18, 0.02), 1.38, 1.30, _mats["broad_leaf_bright"], Vector3(0.04, 0.6, -0.05), 6)
-	_add_foliage_cluster_puff(root, Vector3(-0.25, 4.72, -0.12), 0.85, 0.92, _mats["broad_leaf_bright"], Vector3(-0.08, 1.9, 0.06), 5)
-
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	root.add_child(body)
-	_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), 0.50, 5.0)
-
-func _add_foliage_cluster_puff(parent: Node3D, pos: Vector3, radius: float, height: float, mat: Material, rot: Vector3, segs: int = 6) -> void:
-	var puff := Node3D.new()
-	puff.position = pos
-	puff.rotation = rot
-	parent.add_child(puff)
-	_add_cyl_mesh(puff, Vector3(0.0, height * 0.22, 0.0), radius * 0.24, radius, height * 0.58, mat, Vector3.ZERO, segs)
-	_add_cyl_mesh(puff, Vector3(0.0, -height * 0.16, 0.0), radius, radius * 0.35, height * 0.36, mat, Vector3(0.0, 0.25, 0.0), segs)
+		tree.add_child(body)
+		_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), trunk_radius, 5.0)
 
 func _create_boulder(parent: Node3D, pos: Vector3, radius: float, mossy: bool) -> void:
 	var root := Node3D.new()
@@ -1558,7 +1492,7 @@ func _add_lantern_head(parent: Node3D, pos: Vector3, add_omni: bool) -> void:
 	_add_cone_mesh(parent, pos + Vector3(0.0, 0.30, 0.0), 0.28, 0.20, _mats["wood_dark"])
 	_add_cyl_mesh(parent, pos + Vector3(0.0, -0.26, 0.0), 0.02, 0.05, 0.18, _mats["cloth_red"])
 	if add_omni:
-		_add_omni_light(parent, pos, Color(1.0, 0.72, 0.32), 13.0, 0.95)
+		_add_omni_light(parent, pos, Color(1.0, 0.67, 0.29), 6.8, 0.52)
 
 func _create_campfire(parent: Node3D, pos: Vector3, add_omni: bool) -> void:
 	var root := Node3D.new()
@@ -1593,19 +1527,15 @@ func _create_stone_gate(parent: Node3D, pos: Vector3, rot_y: float, span: float)
 	root.rotation.y = rot_y
 	parent.add_child(root)
 
-	var gw_sx: float = maxf(0.45, (span / 10.4) * 1.18)
-	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Gateway_Small.gltf", Vector3(0.0, 0.80, 0.0), 0.0, Vector3(gw_sx, 0.46, 0.48), Color(0.75, 0.79, 0.75))
+	ClanHouse.build_gate(root, span, _mats)
 	var half_s: float = span * 0.5
 	for sx in [-half_s, half_s]:
-		_add_lantern_head(root, Vector3(sx, 2.95, 0.72), false)
+		_add_lantern_head(root, Vector3(sx, 3.05, 0.72), false)
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
 		body.collision_mask = 0
 		root.add_child(body)
 		_add_box_collider(body, Vector3(sx, 2.0, 0.0), Vector3(1.05, 4.2, 1.05), Vector3.ZERO)
-	_add_box_mesh(root, Vector3(0.0, 3.72, 0.55), Vector3(1.75, 0.52, 0.14), _mats["gold_trim"])
-	for sx in [-1.0, 1.0]:
-		_add_box_mesh(root, Vector3(sx * (span * 0.5 + 1.15), 4.28, 0.0), Vector3(0.65, 0.22, 1.15), _mats["roof_jade"], Vector3(0.0, 0.0, sx * 0.38))
 
 func _add_box_mesh(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> void:
 	var m := BoxMesh.new()
@@ -1619,6 +1549,7 @@ func _add_box_mesh(parent: Node3D, pos: Vector3, size: Vector3, mat: Material, r
 
 func _add_cyl_mesh(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, height: float, mat: Material, rot: Vector3 = Vector3.ZERO, segs: int = 10) -> void:
 	var m := CylinderMesh.new()
+	m.rings = 0
 	m.top_radius = top_r
 	m.bottom_radius = bot_r
 	m.height = height
@@ -1830,25 +1761,7 @@ func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 	_add_box_mesh(wf, Vector3(-0.18, 1.90, 0.15), Vector3(0.20, 3.4, 1.15), _mats["plaster"], Vector3(0.0, 0.0, 0.30))
 	_add_cyl_mesh(wf, Vector3(-0.95, 0.08, 0.0), 1.4, 1.85, 0.14, _mats["plaster"])
 
-func _pick_house_model_spec(b_id: String) -> Array:
-	match b_id:
-		"academy":
-			return ["res://assets/models3d/houses/house_7_1.fbx", 6.0, 6.0]
-		"shrine":
-			return ["res://assets/models3d/houses/house_3_1.fbx", 2.14, 2.14]
-		"inn":
-			return ["res://assets/models3d/houses/house_5_1.fbx", 4.5, 6.0]
-		"shop", "craft":
-			return ["res://assets/models3d/houses/house_7_1.fbx", 6.0, 6.0]
-		"tea":
-			return ["res://assets/models3d/houses/house_10_1.fbx", 6.0, 6.0]
-		_:
-			var hash_v: int = abs(b_id.hash()) % 2
-			if hash_v == 0:
-				return ["res://assets/models3d/houses/house_12_1.fbx", 6.0, 6.0]
-			return ["res://assets/models3d/houses/house_7_1.fbx", 6.0, 6.0]
-
-func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: float, scale_vec: Vector3, tint: Color = Color.WHITE, fallback_tex: Texture2D = null) -> Node3D:
+func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: float, scale_vec: Vector3, tint: Color = Color.WHITE) -> Node3D:
 	var packed: PackedScene = _model_cache.get(path) as PackedScene
 	if packed == null:
 		if not ResourceLoader.exists(path):
@@ -1864,30 +1777,5 @@ func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: floa
 	inst.rotation.y = rot_y
 	inst.scale = scale_vec
 	parent.add_child(inst)
-	_tint_model_recursive(inst, tint, fallback_tex)
+	WuxiaStyleScript.style_model(inst, _mats, tint)
 	return inst
-
-func _tint_model_recursive(node: Node, tint: Color, fallback_tex: Texture2D) -> void:
-	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		if mi.mesh != null:
-			for s_idx in range(mi.mesh.get_surface_count()):
-				var src_mat: Material = mi.get_active_material(s_idx)
-				if src_mat is StandardMaterial3D:
-					var dup: StandardMaterial3D = (src_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-					dup.albedo_color = dup.albedo_color * tint
-					dup.roughness = maxf(dup.roughness, 0.84)
-					if fallback_tex != null:
-						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
-					if dup.albedo_texture == null and fallback_tex != null:
-						dup.albedo_texture = fallback_tex
-					mi.set_surface_override_material(s_idx, dup)
-				elif fallback_tex != null and src_mat == null:
-					var std := StandardMaterial3D.new()
-					std.albedo_texture = fallback_tex
-					std.albedo_color = tint
-					std.roughness = 0.88
-					mi.set_surface_override_material(s_idx, std)
-	for child in node.get_children():
-		_tint_model_recursive(child, tint, fallback_tex)

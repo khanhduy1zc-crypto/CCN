@@ -10,6 +10,7 @@ var rank: int = 1
 var stage: int = 0
 var progress: float = 0.0
 var essence: float = 0.0
+const ABSORB_DURATION: float = 2.8
 var absorbing: bool = false
 var absorb_timer: float = 0.0
 var nurturing: bool = false
@@ -39,11 +40,11 @@ func start_absorption(inv: GuInventory021) -> bool:
 	if not inv.spend("nguyen_thach", 1):
 		return false
 	absorbing = true
-	absorb_timer = 2.8
+	absorb_timer = ABSORB_DURATION
 	nurturing = false
 	return true
 
-func tick(delta: float) -> void:
+func tick(delta: float, hold_nurture: bool = false) -> void:
 	if not awakened:
 		return
 	if absorbing:
@@ -54,7 +55,7 @@ func tick(delta: float) -> void:
 			essence = minf(max_essence(), essence + 14.0)
 		return
 	essence = minf(max_essence(), essence + regen_per_second() * delta)
-	if nurturing and progress < 100.0 and essence >= delta * 1.8:
+	if (nurturing or hold_nurture) and progress < 100.0 and essence >= delta * 1.8:
 		essence -= delta * 1.8
 		progress = minf(100.0, progress + delta * (1.1 + aptitude / 85.0))
 
@@ -98,7 +99,7 @@ func label() -> String:
 	return "%s chuyển · %s" % [["Nhất", "Nhị", "Tam"][clampi(rank - 1, 0, 2)], STAGES[clampi(stage, 0, 3)]]
 
 func serialize() -> Dictionary:
-	return {"awakened": awakened, "aptitude": aptitude, "rank": rank, "stage": stage, "progress": progress, "essence": essence}
+	return {"awakened": awakened, "aptitude": aptitude, "rank": rank, "stage": stage, "progress": progress, "essence": essence, "absorb_timer": absorb_timer if absorbing else 0.0}
 
 func restore(data: Dictionary) -> void:
 	awakened = bool(data.get("awakened", awakened))
@@ -107,6 +108,6 @@ func restore(data: Dictionary) -> void:
 	stage = clampi(int(data.get("stage", stage)), 0, 3)
 	progress = clampf(float(data.get("progress", progress)), 0.0, 100.0)
 	essence = clampf(float(data.get("essence", essence)), 0.0, max_essence())
-	absorbing = false
-	absorb_timer = 0.0
+	absorb_timer = clampf(float(data.get("absorb_timer", 0.0)), 0.0, ABSORB_DURATION) if awakened else 0.0
+	absorbing = absorb_timer > 0.0
 	nurturing = false

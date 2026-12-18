@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="aura" r="58%">
+<stop stop-color="#883019"/><stop offset=".58" stop-color="#883019"/><stop offset="1" stop-color="#091727"/>
+</radialGradient>
+<linearGradient id="enamel" x1="0" y1="1" x2=".4" y2="0">
+<stop stop-color="#ed6d18"/><stop offset="1" stop-color="#ffce53"/>
+</linearGradient>
+</defs>
+<rect x="1" y="1" width="62" height="62" rx="12" fill="url(#aura)"/>
+<path stroke="#f8d99a" stroke-width="1.5" fill="none" d="M42 3H51Q61 3 61 13V22M3 42V51Q3 61 13 61H22"/>
+<path fill="#e9be71" d="M4 18L6 21L4 24L2 21ZM60 40L62 43L60 46L58 43Z"/>
+
+<g transform="rotate(-12 32 32)">
+<path fill="url(#enamel)" stroke="#ffdd91" stroke-width="2" d="M13 31V17L20 14L23 16V11L30 10L33 13L40 12L43 17H49L52 21V35L44 45V52H21V43Z"/>
+<path fill="#822413" d="M21 14L25 19V29L22 31ZM32 11L35 16V29H32ZM42 16L45 20L44 29H41ZM21 44L45 42L44 46H21Z"/>
+<path fill="#fff0b5" d="M14 30V19L20 18L21 26H35L39 30L36 34H26L30 41L18 36Z"/>
+<path fill="#ffda78" d="M19 47H46V53H19Z"/>
+<path fill="#fff4cc" d="M24 12L30 11L31 17L25 19ZM34 14L39 13L41 18L35 19ZM44 19H49L51 23L45 24Z"/>
+</g>
+<path fill="#ffe588" d="M5 26L10 30L13 39L6 34ZM47 6L49 12L56 15L52 8ZM48 46L58 34L56 42Z"/>
+</svg>

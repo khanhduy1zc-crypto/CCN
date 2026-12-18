@@ -7,6 +7,7 @@ const MAP_INSET: float = 11.0
 
 var game: Node
 var backing: ImageTexture
+var _terrain_maps: Dictionary = {}
 var previous_area: String = ""
 var map_render_key: String = ""
 var _half_extent: float = 105.0
@@ -77,6 +78,16 @@ func _refresh_area_3d() -> void:
 	map_render_key = _render_key_for(w3d)
 	var half: float = float(w3d.get_map_half_extent()) if w3d.has_method("get_map_half_extent") else 105.0
 	_half_extent = maxf(10.0, half)
+	if not _terrain_maps.has(map_render_key):
+		_terrain_maps[map_render_key] = _bake_terrain(w3d)
+	backing = _terrain_maps[map_render_key]
+	landmarks.clear()
+	for building in w3d.buildings_meta:
+		if str(building.get("label", "")) != "" and str(building.get("interact", "")) != "":
+			landmarks.append(building)
+	queue_redraw()
+
+func _bake_terrain(w3d: Node) -> ImageTexture:
 	var has_water: bool = w3d.has_method("is_water_blocked")
 	var res: int = 96
 	var img: Image = Image.create(res, res, false, Image.FORMAT_RGBA8)
@@ -88,14 +99,7 @@ func _refresh_area_3d() -> void:
 			if has_water and w3d.is_water_blocked(wx, wz, false):
 				col = Color("31697c")
 			img.set_pixel(px, py, col)
-	backing = ImageTexture.create_from_image(img)
-	landmarks.clear()
-	var b_meta: Variant = w3d.get("buildings_meta")
-	if b_meta is Array:
-		for b in b_meta:
-			if str(b.get("label", "")) != "" and str(b.get("interact", "")) != "":
-				landmarks.append(b)
-	queue_redraw()
+	return ImageTexture.create_from_image(img)
 
 func _point_for_xz(wx: float, wz: float) -> Vector2:
 	var usable_w: float = size.x - MAP_INSET * 2.0
@@ -171,10 +175,14 @@ func _draw_north_compass() -> void:
 	draw_string(font, Vector2(cx - 9.0, 11.0), "B", HORIZONTAL_ALIGNMENT_CENTER, 18.0, 10, Color("f2d78f"))
 
 func _draw_3d_overlay() -> void:
+	var objective_id: String = StoryQuests025.map_target_id(game.save_data, map_render_key == "cavern")
+	var objective_pos := Vector2.INF
 	for building in landmarks:
 		var bpos: Vector3 = building.get("pos", Vector3.ZERO)
 		var center: Vector2 = _point_for_xz(bpos.x, bpos.z)
 		draw_rect(Rect2(center - Vector2.ONE * 2.5, Vector2.ONE * 5.0), Color("e3ba6b"), true)
+		if not objective_id.is_empty() and building.get("id") == objective_id:
+			objective_pos = center
 	for npc_actor in game.active_npcs:
 		if not is_instance_valid(npc_actor):
 			continue
@@ -197,6 +205,8 @@ func _draw_3d_overlay() -> void:
 				continue
 			var ep: Vector3 = enemy.global_position
 			var bp: Vector2 = _point_for_xz(ep.x, ep.z)
+			if not objective_id.is_empty() and enemy.spec.get("id") == objective_id:
+				objective_pos = bp
 			var r: float = 4.2
 			var diamond: PackedVector2Array = PackedVector2Array([
 				bp + Vector2(0.0, -r),
@@ -206,6 +216,9 @@ func _draw_3d_overlay() -> void:
 			])
 			draw_colored_polygon(diamond, Color("e84540"))
 			draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color("ffd8ce"), 1.0)
+	if objective_pos.is_finite():
+		draw_arc(objective_pos, 7, 0, TAU, 26, Color("251d0a"), 4.0, true)
+		draw_arc(objective_pos, 7, 0, TAU, 26, Color("ffda67"), 2.0, true)
 	if game.player != null:
 		var pp: Vector3 = game.player.global_position
 		var pointer: Vector2 = _point_for_xz(pp.x, pp.z)

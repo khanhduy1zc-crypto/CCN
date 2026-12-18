@@ -85,8 +85,8 @@ def test_boar_attack_and_persistent_loot_source():
 
 def test_baseline_systems_kept():
     from hashlib import sha256
-    # Portable SHA-256 of unchanged v0.22 files (does not need old source folder).
-    expected = {'scenes/Main.tscn': '77efcdb2fbf2cb291038aed1bbb7041de5816c5efcdbc5b3182a4bf107da04ae', 'world/moon_projectile.gd': 'db33ce46c63bdeb9cd281d767eb638d571ca410149287ffc1e4ae17aad7ad4ea', 'actors/player.gd': '4a1648d61fb787732db52b025f5b93a9aad5ce30cdc2360e3cf52e6163b3a62c', 'world/area_view.gd': '285ab48dce30887437b194088e8664a84b5ebed43c6e52b51a237b8b6bd15a8c'}
+    # Main.tscn is the 3D entry point as of the open-world rebuild. Pin the unmodified 3D scene.
+    expected = {'scenes/Main.tscn': '42d33f0f9603e09cb310b0b1d06d40c22f874c19913bdb17cb3f7c9d51dd002f', 'world/moon_projectile.gd': 'db33ce46c63bdeb9cd281d767eb638d571ca410149287ffc1e4ae17aad7ad4ea', 'actors/player.gd': '4a1648d61fb787732db52b025f5b93a9aad5ce30cdc2360e3cf52e6163b3a62c', 'world/area_view.gd': '285ab48dce30887437b194088e8664a84b5ebed43c6e52b51a237b8b6bd15a8c'}
     for relative, digest in expected.items():
         if relative in ['actors/player.gd', 'world/area_view.gd', 'world/moon_projectile.gd']:
             continue  # These modules are intentionally extended for traversal and Gu VFX.

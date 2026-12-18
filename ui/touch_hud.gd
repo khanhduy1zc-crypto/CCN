@@ -12,6 +12,14 @@ var skill_buttons: Array[Button] = []
 var skill_key_labels: Array[Label] = []
 var skill_cd_labels: Array[Label] = []
 var header_left: Label
+var player_name: Label
+var player_stats: Label
+var quest_goal: Label
+var modal_backdrop: ColorRect
+var inventory_open := false
+var inventory_detail: Label
+var nurture_button: Button
+var _slot_ids: Array[String] = []
 var header_right: Label
 var boss_label: Label
 var quest_label: Label
@@ -46,10 +54,11 @@ var shield_label: Label
 var hero_portrait: TextureRect
 var boss_portrait: TextureRect
 var boss_portrait_id: String = ""
+var _toggle_markers: Array[ColorRect] = []
 
 func setup(main: Node) -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	game = main
-	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_make_ui()
 	mode = game.save_data.control_mode
@@ -92,6 +101,7 @@ func _meter(fill: Color) -> ProgressBar:
 func _label(text: String, font_size: int = 17) -> Label:
 	var node: Label = Label.new()
 	node.text = text
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	node.add_theme_font_size_override("font_size", font_size)
 	node.add_theme_color_override("font_color", Color(0.96, 0.93, 0.85))
 	node.add_theme_color_override("font_outline_color", Color(0.02, 0.07, 0.08, 0.9))
@@ -102,6 +112,7 @@ func _button(text: String, call: Callable) -> Button:
 	var node: Button = Button.new()
 	node.text = text
 	node.focus_mode = Control.FOCUS_NONE
+	node.custom_minimum_size.y = 36
 	node.pressed.connect(call)
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.14, 0.15, 0.95)
@@ -133,11 +144,17 @@ func _make_ui() -> void:
 	header_panel = _panel()
 	bottom_panel = _panel()
 	zone_panel = _panel()
-	quest_panel = _panel( )
+	quest_panel = _panel()
 	hint_panel = _panel()
+	player_name = _label("", 16)
+	player_name.add_theme_color_override("font_color", Color("f3d498"))
 	header_left = _label("", 14)
-	header_right = _label("", 13)
-	header_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	player_stats = _label("", 13)
+	for label in [player_name, header_left, player_stats]:
+		label.clip_text = true
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header_right = _label("", 12)
+	header_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header_right.clip_text = true
 	header_right.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hero_portrait = _portrait_widget(ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.PLAYER_ID))
@@ -153,7 +170,13 @@ func _make_ui() -> void:
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast = _label("", 17)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for node in [header_left, header_right, boss_label, banner, toast]:
+	for notice in [banner, toast]:
+		notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		notice.add_theme_constant_override("outline_size", 5)
+		notice.add_theme_color_override("font_outline_color", Color("071919"))
+	banner.add_theme_color_override("font_color", Color("ffe2a5"))
+	for node in [player_name, player_stats, header_left, header_right, boss_label, banner, toast]:
 		add_child(node)
 	hp_bar = _meter(Color("c96560"))
 	essence_bar = _meter(Color("58c6ab"))
@@ -162,11 +185,16 @@ func _make_ui() -> void:
 	shield_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(shield_label)
 	quest_label = _label("", 13)
-	quest_label.add_theme_color_override("font_color", Color(0.84, 0.94, 0.84))
+	quest_label.add_theme_color_override("font_color", Color("f3d498"))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_label.clip_text = true
 	quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(quest_label)
+	quest_goal = _label("", 14)
+	quest_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_goal.clip_text = true
+	quest_goal.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	add_child(quest_goal)
 	hint_label = _label("[K] Túi Cổ  [C] Không Khiếu  [B] Đột phá  [M] Bản đồ  [E] Tương tác", 13)
 	hint_label.add_theme_color_override("font_color", Color(0.88, 0.85, 0.75))
 	add_child(hint_label)
@@ -188,8 +216,9 @@ func _make_ui() -> void:
 		var skill: Button = _button("", _on_skill_pressed.bind(i))
 		skill.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		skill.expand_icon = true
-		skill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		var key_badge: Label = _label(str(i), 10)
+		skill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		skill.tooltip_text = "%d · Chưa gán Cổ" % i
+		var key_badge: Label = _label(str(i), 11)
 		key_badge.position = Vector2(3, 1)
 		key_badge.size = Vector2(16, 14)
 		key_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -197,7 +226,6 @@ func _make_ui() -> void:
 		skill.add_child(key_badge)
 		skill_key_labels.append(key_badge)
 		var cd_badge: Label = _label("", 12)
-		cd_badge.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cd_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cd_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -208,9 +236,22 @@ func _make_ui() -> void:
 		cd_badge.add_theme_stylebox_override("normal", cd_bg)
 		cd_badge.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
 		skill.add_child(cd_badge)
+		cd_badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		skill_cd_labels.append(cd_badge)
 		add_child(skill)
+		var marker := ColorRect.new()
+		skill.add_child(marker)
+		marker.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		marker.offset_left = 4
+		marker.offset_right = -4
+		marker.offset_top = -4
+		marker.offset_bottom = -1
+		marker.color = Color("8cffe0")
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.hide()
+		_toggle_markers.append(marker)
 		skill_buttons.append(skill)
+		_slot_ids.append("")
 	var menu: Button = _button("☰", _on_action.bind("settings"))
 	add_child(menu)
 	buttons["Menu"] = menu
@@ -221,8 +262,16 @@ func _make_ui() -> void:
 	var save_button: Button = _button("Lưu", _on_action.bind("save"))
 	add_child(save_button)
 	buttons["Save"] = save_button
+	modal_backdrop = ColorRect.new()
+	modal_backdrop.color = Color(0.005, 0.028, 0.036, 0.64)
+	modal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_backdrop.hide()
+	add_child(modal_backdrop)
+	modal_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal = PanelContainer.new()
-	modal.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.10, 0.12, 0.98)))
+	var modal_style := _panel_style(Color(0.027, 0.085, 0.096, 0.99))
+	modal_style.set_content_margin_all(18)
+	modal.add_theme_stylebox_override("panel", modal_style)
 	modal.visible = false
 	modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(modal)
@@ -235,12 +284,21 @@ func _make_ui() -> void:
 	modal_body = VBoxContainer.new()
 	modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_body.custom_minimum_size.x = 450.0 # updated by _layout_all after viewport is measured
-	modal_body.add_theme_constant_override("separation", 13)
+	modal_body.add_theme_constant_override("separation", 10)
 	scroll.add_child(modal_body)
 	modal_title = _label("", 22)
-	modal_body.add_child(modal_title)
-	var close_button: Button = _button("Đóng", close_modal)
-	modal_body.add_child(close_button)
+	modal_title.add_theme_color_override("font_color", Color("f3d498"))
+	modal_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var heading_row := HBoxContainer.new()
+	heading_row.name = "Heading"
+	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	modal_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading_row.add_child(modal_title)
+	var close := _button("Đóng", close_modal)
+	close.name = "Close"
+	close.custom_minimum_size.x = 94
+	heading_row.add_child(close)
+	modal_body.add_child(heading_row)
 	world_map = WorldMapScript.new()
 	add_child(world_map)
 	world_map.setup(game)
@@ -255,11 +313,14 @@ func _layout_all() -> void:
 	var h: float = get_viewport_rect().size.y
 	touch_mode = mode == "mobile" or (mode == "auto" and OS.has_feature("mobile"))
 	header_panel.position = Vector2(14, 12)
-	header_panel.size = Vector2(minf(316.0, w * 0.30), 114)
+	header_panel.size = Vector2(332, 121)
 	hero_portrait.position = header_panel.position + Vector2(8, 8)
 	hero_portrait.size = Vector2(58, 62)
-	header_left.position = header_panel.position + Vector2(72, 6)
-	header_left.size = Vector2(header_panel.size.x - 80, 62)
+	for row in [player_name, header_left, player_stats]:
+		row.size = Vector2(header_panel.size.x - 82, 22)
+	player_name.position = header_panel.position + Vector2(72, 4)
+	header_left.position = header_panel.position + Vector2(72, 28)
+	player_stats.position = header_panel.position + Vector2(72, 50)
 	hp_bar.position = header_panel.position + Vector2(12, 74)
 	hp_bar.size = Vector2(header_panel.size.x - 24.0, 9)
 	essence_bar.position = header_panel.position + Vector2(12, 87)
@@ -268,16 +329,17 @@ func _layout_all() -> void:
 	shield_label.size = Vector2(header_panel.size.x - 24, 16)
 	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 12)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
-	zone_panel.position = Vector2(w - 246, 156)
-	zone_panel.size = Vector2(232, 30)
+	zone_panel.position = Vector2(w - 246, 158)
+	zone_panel.size = Vector2(232, 28)
 	header_right.position = zone_panel.position + Vector2(8, 3)
 	header_right.size = zone_panel.size - Vector2(16, 4)
-	if quest_panel != null:
-		quest_panel.position = Vector2(w - 246, 228)
-		quest_panel.size = Vector2(232, 94)
-	if quest_label != null:
-		quest_label.position = Vector2(w - 236, 234)
-		quest_label.size = Vector2(212, 82)
+	quest_panel.position = Vector2(w - 246, 234)
+	quest_panel.size = Vector2(232, 132)
+	quest_label.position = quest_panel.position + Vector2(12, 7)
+	quest_label.size = Vector2(208, 42)
+	quest_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	quest_goal.position = quest_panel.position + Vector2(12, 50)
+	quest_goal.size = Vector2(208, 76)
 	if hint_panel != null and hint_label != null:
 		hint_panel.visible = not touch_mode
 		hint_label.visible = not touch_mode
@@ -298,8 +360,8 @@ func _layout_all() -> void:
 	boss_bar.size = Vector2(boss_w, 12.0)
 	banner.position = Vector2(w * 0.30, 76.0)
 	banner.size = Vector2(w * 0.40, 36.0)
-	toast.position = Vector2(w * 0.24, h * 0.67)
-	toast.size = Vector2(w * 0.52, 44)
+	toast.position = Vector2(w * 0.18, h * 0.62)
+	toast.size = Vector2(w * 0.64, 70)
 	if touch_mode:
 		bottom_panel.position = Vector2(w * 0.5 - 132.0, h - 125.0)
 		bottom_panel.size = Vector2(264.0, 110.0)
@@ -316,12 +378,12 @@ func _layout_all() -> void:
 		button.size = button_size
 	for item in mobile_controls:
 		item.visible = touch_mode
-	buttons["Menu"].position = Vector2(w - 232, 190)
-	buttons["Menu"].size = Vector2(40, 32)
-	buttons["Map"].position = Vector2(w - 188, 190)
-	buttons["Map"].size = Vector2(115, 32)
-	buttons["Save"].position = Vector2(w - 69, 190)
-	buttons["Save"].size = Vector2(50, 32)
+	buttons["Menu"].position = Vector2(w - 246, 191)
+	buttons["Menu"].size = Vector2(46, 36)
+	buttons["Map"].position = Vector2(w - 194, 191)
+	buttons["Map"].size = Vector2(116, 36)
+	buttons["Save"].position = Vector2(w - 72, 191)
+	buttons["Save"].size = Vector2(58, 36)
 	var slot_w: float = 49 if not touch_mode else 48
 	var slot_h: float = 40 if not touch_mode else 44
 	for index in range(10):
@@ -341,7 +403,7 @@ func _layout_all() -> void:
 	if modal_body != null:
 		# Crucial: ScrollContainer children must have a real text width, otherwise
 		# Vietnamese dialogue can wrap to a single character per line.
-		modal_body.custom_minimum_size.x = modal_width - 46.0
+		modal_body.custom_minimum_size.x = modal_width - 60.0
 	if dialog_text != null and is_instance_valid(dialog_text):
 		dialog_text.custom_minimum_size.x = maxf(200.0, modal_width - 196.0)
 
@@ -350,7 +412,9 @@ func _process(delta: float) -> void:
 		return
 	var cult: Cultivation021 = game.save_data.cultivation
 	var qa_tag: String = " [QA]" if game.qa_mobility_session else ""
-	header_left.text = "PHƯƠNG NGUYÊN%s  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [qa_tag, cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
+	player_name.text = "PHƯƠNG NGUYÊN%s" % qa_tag
+	header_left.text = cult.label()
+	player_stats.text = "HP %d/%d   ·   Chân nguyên %.0f/%.0f" % [game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
 	var area_name: String = "Thanh Mao Sơn"
 	if game.area != null and is_instance_valid(game.area):
 		area_name = str(game.area.map_data.get("name", "Thanh Mao Sơn"))
@@ -361,10 +425,23 @@ func _process(delta: float) -> void:
 	essence_bar.value = cult.essence
 	shield_label.text = "NGỌC BÌ  %.0f/%.0f HP  ·  %.1fs" % [game.gu_system.shield_hp, game.gu_system.shield_max_hp, game.gu_system.shield_time] if game.gu_system.shield_active else ("NGỌC BÌ · HỒI %.1fs" % game.gu_system.shield_cooldown if game.gu_system.shield_cooldown > 0 else "")
 	if game.mobility.active():
-		shield_label.text += ("✦ " if shield_label.text == "" else " · ✦ ") + "%s · %.2f/s · BẤM LẠI TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
+		var flight_slot: int = game.save_data.inventory.loadout.find(game.mobility.gu_id())
+		var landing_hint := "Ô %d hạ cánh" % flight_slot if flight_slot >= 0 else "Gán Cổ bay để hạ cánh"
+		if shield_label.text.is_empty():
+			shield_label.text = "%s · %.2f/s · %s" % ["Kiếm Độn" if game.mobility.mode == "sword" else "Cốt Dực", game.mobility.flight_upkeep, landing_hint]
+		else:
+			shield_label.text += " · " + landing_hint
+	if shield_label.text.is_empty():
+		if cult.absorbing:
+			shield_label.text = "Hấp thu nguyên thạch  ·  %.1f s" % cult.absorb_timer
+		elif cult.nurturing or (not game.dialog_open and Input.is_key_pressed(KEY_T) and cult.awakened):
+			shield_label.text = "Ôn dưỡng  ·  %.1f%%" % cult.progress
+		else:
+			shield_label.text = "Tư chất Bính %.0f%%   ·   %d nguyên thạch" % [cult.aptitude, game.save_data.inventory.count("nguyen_thach")]
 	if quest_label != null:
 		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
-		quest_label.text = "NHIỆM VỤ · %s\n• %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
+		quest_label.text = str(obj.get("chapter", ""))
+		quest_goal.text = str(obj.get("goal", ""))
 	var boss = game.get_active_boss()
 	boss_label.text = "%s  %d / %d HP" % [boss.display_title().to_upper(), int(boss.hp), int(boss.max_hp)] if boss != null else ""
 	boss_bar.visible = boss != null
@@ -381,19 +458,18 @@ func _process(delta: float) -> void:
 		var gu_id: String = game.save_data.inventory.loadout[i]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
-		var has_icon: bool = entry.has("icon") and ResourceLoader.exists(str(entry["icon"]))
-		if has_icon:
-			skill.icon = load(str(entry["icon"]))
-			skill.text = ""
-		else:
-			skill.icon = null
-			skill.text = ""
-		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
-		skill.disabled = false
+		var toggled: bool = (game.mobility.active() and gu_id == game.mobility.gu_id()) or (gu_id == "ngoc_bi" and game.gu_system.shield_active)
+		_toggle_markers[i].visible = toggled
+		if toggled:
+			remaining = 0.0 # Manual landing or shield release is available even during cooldown.
+		if _slot_ids[i] != gu_id:
+			_slot_ids[i] = gu_id
+			skill.icon = _gu_icon(entry)
+			skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
 		skill.modulate = Color(1.0, 1.0, 1.0, 1.0) if remaining <= 0 else Color(0.68, 0.75, 0.79, 0.98)
 		var cd_badge: Label = skill_cd_labels[i]
 		if remaining > 0.0:
-			cd_badge.text = "%.1fs" % remaining
+			cd_badge.text = "%.1fs" % maxf(0.1, remaining)
 			cd_badge.visible = true
 		else:
 			cd_badge.text = ""
@@ -408,7 +484,12 @@ func _process(delta: float) -> void:
 			banner.text = ""
 	banner.visible = banner_timer > 0.0 and not boss_bar.visible
 	if modal.visible and aperture_display != null and aperture_text != null:
+		nurture_button.text = "Dừng ôn dưỡng" if cult.nurturing else "Bắt đầu ôn dưỡng"
 		aperture_text.text = "%s  ·  Tư chất Bính 44%%\nChân nguyên %.1f / %.0f\nÔn dưỡng %.1f%%\nNguyên thạch: %d" % [cult.label(), cult.essence, cult.max_essence(), cult.progress, game.save_data.inventory.count("nguyen_thach")]
+
+func _gu_icon(entry: Dictionary) -> Texture2D:
+	var path := str(entry.get("icon", ""))
+	return load(path) as Texture2D if not path.is_empty() and ResourceLoader.exists(path) else null
 
 func show_message(message: String) -> void:
 	# Defensive guard: a notification during initialization may arrive
@@ -416,6 +497,9 @@ func show_message(message: String) -> void:
 	if toast == null or not is_instance_valid(toast):
 		return
 	toast.text = message
+	# Keep action feedback legible above the panel that triggered it.
+	toast.z_index = 1 if modal.visible else 0
+	toast.position.y = modal.position.y + modal.size.y - 70.0 if modal.visible else get_viewport_rect().size.y * 0.62
 	toast_timer = 3.0
 
 func show_area(name: String) -> void:
@@ -433,24 +517,35 @@ func _on_action(action_id: String) -> void:
 		"save": game.save_now()
 
 func _on_skill_pressed(slot: int) -> void:
-	if modal.visible and selected_gu != "":
+	if modal.visible:
+		if not inventory_open or selected_gu.is_empty():
+			return
+		var current: String = game.save_data.inventory.loadout[slot]
+		if current != selected_gu and game.mobility.active() and current == game.mobility.gu_id():
+			inventory_detail.text = "Hãy hạ cánh trước khi thay Cổ đang dùng để bay."
+			return
+		if current != selected_gu and game.gu_system.shield_active and current == "ngoc_bi":
+			inventory_detail.text = "Hãy tắt Ngọc Bì trước khi thay Cổ ở ô này."
+			return
 		if game.save_data.inventory.equip(selected_gu, slot, game.gu_system.database):
-			show_message("Đã gán Cổ vào ô %d" % slot)
-			game.save_now()
-			show_inventory()
+			game.save_now(false)
+			show_inventory(false)
 		else:
-			show_message("Không thể gán Cổ này")
-	else:
+			inventory_detail.text = "Cổ này không thể gán vào ô kỹ năng."
+	elif not is_world_map_open():
 		game.use_gu(slot)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_M:
+	if modal.visible and event.keycode >= KEY_0 and event.keycode <= KEY_9:
+		_on_skill_pressed(event.keycode - KEY_0)
+		get_viewport().set_input_as_handled()
+	elif event.keycode == KEY_M:
 		if is_world_map_open() or (modal == null or not modal.visible):
 			toggle_world_map()
 			get_viewport().set_input_as_handled()
-	elif event.keycode == KEY_ESCAPE and is_world_map_open():
+	elif event.keycode == KEY_ESCAPE and (is_world_map_open() or modal.visible):
 		close_modal()
 		get_viewport().set_input_as_handled()
 
@@ -467,6 +562,7 @@ func toggle_world_map() -> void:
 	else:
 		if modal != null and modal.visible:
 			close_modal()
+		joystick._reset()
 		world_map.refresh_map()
 		world_map.visible = true
 		if game != null:
@@ -476,6 +572,10 @@ func close_modal() -> void:
 	if modal_scroll != null:
 		modal_scroll.scroll_vertical = 0
 	modal.visible = false
+	modal_backdrop.hide()
+	selected_gu = ""
+	inventory_open = false
+	inventory_detail = null
 	if world_map != null and is_instance_valid(world_map):
 		world_map.visible = false
 	aperture_display = null
@@ -483,8 +583,16 @@ func close_modal() -> void:
 	game.dialog_open = false
 
 func _clear_modal(heading: String, include_close: bool = true) -> void:
+	inventory_open = false
+	inventory_detail = null
+	selected_gu = ""
+	joystick._reset()
+	toast_timer = 0.0
+	toast.text = ""
+	modal_backdrop.show()
+	modal_scroll.scroll_vertical = 0
 	for child in modal_body.get_children():
-		if child != modal_title:
+		if child != modal_title.get_parent():
 			modal_body.remove_child(child)
 			child.queue_free()
 	modal_title.text = heading
@@ -495,14 +603,13 @@ func _clear_modal(heading: String, include_close: bool = true) -> void:
 	aperture_display = null
 	aperture_text = null
 	game.dialog_open = true
-	if include_close:
-		var close: Button = _button("✕ Đóng", close_modal)
-		modal_body.add_child(close)
+	modal_title.get_parent().get_node("Close").visible = include_close
 
 func show_inventory(reset_selection: bool = true) -> void:
-	if reset_selection:
-		selected_gu = ""
-	_clear_modal("TÚI CỔ  ·  Chạm Cổ rồi chọn phím 0–9")
+	var selection := "" if reset_selection else selected_gu
+	_clear_modal("TÚI CỔ")
+	inventory_open = true
+	selected_gu = selection
 	var counts: Label = _label("Đá %d   ·   Thảo %d   ·   Cổ liệu %d   ·   Nanh %d   ·   Da %d   ·   Thịt %d" % [game.save_data.inventory.count("nguyen_thach"), game.save_data.inventory.count("linh_thao"), game.save_data.inventory.count("co_lieu"), game.save_data.inventory.count("nanh_soi"), game.save_data.inventory.count("da_thu"), game.save_data.inventory.count("thit_rung")], 16)
 	counts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(counts)
@@ -510,7 +617,9 @@ func show_inventory(reset_selection: bool = true) -> void:
 	boar_goods.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(boar_goods)
 	var grid: GridContainer = GridContainer.new()
-	grid.columns = clampi(int((modal_body.custom_minimum_size.x + 8.0) / 118.0), 3, 5)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	modal_body.add_child(grid)
 	var equipped_slot: Dictionary = {}
 	for slot_idx in range(game.save_data.inventory.loadout.size()):
@@ -526,18 +635,52 @@ func show_inventory(reset_selection: bool = true) -> void:
 			badge = " [Nội tại]"
 		elif equipped_slot.has(gu_id):
 			badge = " [%d]" % int(equipped_slot[gu_id])
-		var button: Button = _button("%s\n%s chuyển%s" % [str(data.get("name", gu_id)), str(data.get("rank", 1)), badge], _select_gu.bind(gu_id))
-		button.custom_minimum_size = Vector2(108, 65)
+		var button: Button = _button("%s\n%d chuyển%s" % [str(data.get("name", gu_id)), int(data.get("rank", 1)), badge], _select_gu.bind(gu_id))
+		button.custom_minimum_size = Vector2(0, 58)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_constant_override("icon_max_width", 38)
+		button.expand_icon = true
 		button.clip_text = true
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		button.icon = _gu_icon(data)
 		if gu_id == selected_gu:
 			_apply_active_button_style(button)
-		if ResourceLoader.exists(str(data.get("icon", ""))):
-			button.icon = load(str(data["icon"]))
 		grid.add_child(button)
-	var note: Label = _label("Chỉ Cổ có công năng đã triển khai mới gán được. Cổ chưa hoàn thiện có nhãn riêng trong dữ liệu.", 15)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	modal_body.add_child(note)
+	if selected_gu.is_empty():
+		var hint := "Chọn một Cổ để xem công dụng và gán vào ô kỹ năng." if grid.get_child_count() > 0 else "Chưa sở hữu Cổ. Hãy đến Học đường làm lễ Khai Khiếu."
+		modal_body.add_child(_label(hint, 15))
+		return
+	var entry: Dictionary = game.gu_system.database.get(selected_gu, {})
+	var detail := _label("%s  ·  %s" % [entry.get("name", ""), entry.get("description", "")], 15)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inventory_detail = detail
+	modal_body.add_child(detail)
+	if entry.get("kind") == "passive" or not entry.get("implemented", false):
+		return
+	detail.text += "\nTốn %s chân nguyên  ·  Hồi chiêu %s giây  ·  Chọn ô 0–9 để gán" % [entry.get("mp", 0), entry.get("cooldown", 0)]
+	var slots := HBoxContainer.new()
+	modal_body.add_child(slots)
+	for i in range(10):
+		var id: String = game.save_data.inventory.loadout[i]
+		var item: Dictionary = game.gu_system.database.get(id, {})
+		var slot := _button(str(i), _on_skill_pressed.bind(i))
+		slot.expand_icon = true
+		slot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		slot.icon = _gu_icon(item)
+		slot.tooltip_text = str(item.get("name", "Ô trống"))
+		slot.custom_minimum_size.y = 46
+		slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if id == selected_gu:
+			_apply_active_button_style(slot)
+		slots.add_child(slot)
+	_reveal_slots.call_deferred(slots)
+
+func _reveal_slots(slots: HBoxContainer) -> void:
+	# Key presses can replace the whole grid before the deferred layout runs.
+	if is_instance_valid(slots) and modal_scroll.is_ancestor_of(slots):
+		modal_scroll.ensure_control_visible(slots)
 
 func _apply_active_button_style(button: Button) -> void:
 	var active_style: StyleBoxFlat = StyleBoxFlat.new()
@@ -554,28 +697,44 @@ func _apply_active_button_style(button: Button) -> void:
 
 func _select_gu(gu_id: String) -> void:
 	selected_gu = gu_id
-	var data: Dictionary = game.gu_system.database.get(gu_id, {})
 	show_inventory(false)
-	show_message("Đã chọn %s — bấm ô hotbar bên dưới" % str(data.get("name", gu_id)))
 
 func show_aperture() -> void:
-	_clear_modal("KHÔNG KHIẾU  ·  Ôn dưỡng không phải EXP")
-	var info: Label = _label("", 17)
-	modal_body.add_child(info)
-	aperture_text = info
+	_clear_modal("KHÔNG KHIẾU")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 30)
+	modal_body.add_child(row)
 	var diagram: Aperture021 = Aperture021.new()
 	diagram.cultivation = game.save_data.cultivation
-	diagram.custom_minimum_size = Vector2(200, 205)
-	modal_body.add_child(diagram)
+	diagram.custom_minimum_size = Vector2(310, 310)
+	row.add_child(diagram)
+	aperture_text = _label("", 18)
+	aperture_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aperture_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	aperture_text.add_theme_constant_override("line_spacing", 12)
+	row.add_child(aperture_text)
 	aperture_display = diagram
 	var controls: HFlowContainer = HFlowContainer.new()
+	controls.alignment = FlowContainer.ALIGNMENT_CENTER
 	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_theme_constant_override("h_separation", 8)
 	controls.add_theme_constant_override("v_separation", 8)
 	modal_body.add_child(controls)
 	controls.add_child(_button("Hấp thu 1 nguyên thạch", _on_action.bind("absorb")))
-	controls.add_child(_button("Ôn dưỡng Bật/Tắt", game.toggle_nurturing))
+	nurture_button = _button("Ôn dưỡng", game.toggle_nurturing)
+	controls.add_child(nurture_button)
 	controls.add_child(_button("Đột phá", game.try_breakthrough))
+	if game.has_method("can_cultivate_in_aperture") and not game.can_cultivate_in_aperture():
+		for button in controls.get_children():
+			button.disabled = true
+		var hint := _label("Hãy hạ cánh, chờ hết choáng và tránh xa địch để tu luyện.", 15)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.add_theme_color_override("font_color", Color("f3d498"))
+		modal_body.add_child(hint)
+
+func _start_qa() -> void:
+	close_modal()
+	game.start_mobility_qa()
 
 func show_settings() -> void:
 	_clear_modal("CÀI ĐẶT ĐIỀU KHIỂN")
@@ -587,7 +746,7 @@ func show_settings() -> void:
 			_apply_active_button_style(mode_btn)
 		modal_body.add_child(mode_btn)
 	modal_body.add_child(_button("Thư viện 11 model đã duyệt", show_model_gallery))
-	modal_body.add_child(_button("F8 · QA thử Kiếm Độn / Cánh Dực / Hỏa Tiễn (không lưu)", game.start_mobility_qa))
+	modal_body.add_child(_button("F8 · QA thử Kiếm Độn / Cánh Dực / Hỏa Tiễn (không lưu)", _start_qa))
 	var help_label: Label = _label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · P: lưu · O: cài đặt", 15)
 	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(help_label)

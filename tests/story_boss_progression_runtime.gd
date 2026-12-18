@@ -57,34 +57,60 @@ func _run() -> void:
 	if not _check(hud != null and hud.quest_label != null, "HUD quest_label missing"):
 		failures += 1
 
-	# 1) StoryQuestsScript.current_objective advances across all 5 chapters -> completed.
+	# 1) StoryQuestsScript.current_objective advances across all 6 chapters -> completed.
 	var mock_save: SaveData021 = SaveData021.new()
 	var c1: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, true) == "exit_cavern", "Wrong cavern marker at c1"):
+		failures += 1
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "academy", "Wrong overworld marker at c1"):
+		failures += 1
 	if not _check(str(c1.get("chapter", "")).begins_with("Chương 1") and not bool(c1.get("completed", true)), "Chapter 1 mismatch"):
 		failures += 1
 	mock_save.quest_progress["khai_khieu"] = true
 	var c2: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "boss_thiet_bi_tru_vuong", "Wrong overworld marker at c2"):
+		failures += 1
 	if not _check(str(c2.get("chapter", "")).begins_with("Chương 2") and not bool(c2.get("completed", true)), "Chapter 2 mismatch"):
 		failures += 1
 	mock_save.quest_progress["boss_ngoai_trai"] = true
 	var c3: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "boss_cuong_lang_vuong", "Wrong overworld marker at c3"):
+		failures += 1
 	if not _check(str(c3.get("chapter", "")).begins_with("Chương 3") and not bool(c3.get("completed", true)), "Chapter 3 mismatch"):
 		failures += 1
 	mock_save.quest_progress["boss_duoi_chan_nui"] = true
 	mock_save.cultivation.rank = 1
 	var c4: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "", "Wrong overworld marker at c4"):
+		failures += 1
 	if not _check(str(c4.get("chapter", "")).begins_with("Chương 4") and not bool(c4.get("completed", true)), "Chapter 4 mismatch"):
 		failures += 1
 	mock_save.cultivation.rank = 2
 	var c5: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "boss_bach_thu_vuong", "Wrong overworld marker at c5"):
+		failures += 1
 	if not _check(str(c5.get("chapter", "")).begins_with("Chương 5") and not bool(c5.get("completed", true)), "Chapter 5 mismatch"):
 		failures += 1
 	mock_save.quest_progress["boss_nui_thanh_mao"] = true
 	var c6: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, true) == "boss_hoa_tuu_khoi_loi", "Wrong cavern marker at c6"):
+		failures += 1
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "deep_cave", "Wrong overworld marker at c6"):
+		failures += 1
 	if not _check(str(c6.get("chapter", "")).begins_with("Chương 6") and not bool(c6.get("completed", true)), "Chapter 6 mismatch"):
 		failures += 1
 	mock_save.quest_progress["boss_bi_dong_hoa_tuu"] = true
+	var altar: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, true) == "inheritance_altar", "Wrong cavern marker at altar"):
+		failures += 1
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "deep_cave", "Wrong overworld marker at altar"):
+		failures += 1
+	if not _check(not altar.get("completed", true) and "truyền thừa" in str(altar.get("goal", "")).to_lower(), "Chapter 6 should direct the player to the inheritance altar"):
+		failures += 1
+	mock_save.quest_progress["hoa_tuu_claimed"] = true
 	var done: Dictionary = StoryQuestsScript.current_objective(mock_save)
+	if not _check(StoryQuestsScript.map_target_id(mock_save, false) == "", "Wrong overworld marker at done"):
+		failures += 1
 	if not _check(bool(done.get("completed", false)), "Completed chapter mismatch"):
 		failures += 1
 
@@ -168,5 +194,5 @@ func _run() -> void:
 	main.queue_free()
 	await process_frame
 	if failures == 0:
-		print("PASS story_boss_progression_runtime: 5 chapters, 3 map bosses, HUD tracker, NPCs/buildings, choices")
+		print("PASS story_boss_progression_runtime: 6 chapters, 3 map bosses, HUD tracker, NPCs/buildings, choices")
 	quit(0 if failures == 0 else 1)

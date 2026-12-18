@@ -35,7 +35,16 @@ var active_pickups: Array = []
 var elapsed: float = 0.0
 var toast_throttle: float = 0.0
 var stun_timer: float = 0.0
-var dialog_open: bool = false
+var dialog_open: bool = false:
+	set(value):
+		dialog_open = value
+		# All actors and projectiles inherit this mode. HUD and menus stay live.
+		if actors_root != null:
+			actors_root.process_mode = Node.PROCESS_MODE_DISABLED if value else Node.PROCESS_MODE_INHERIT
+		if value and is_instance_valid(player):
+			player.move_input = Vector2.ZERO
+			player.has_aim_target = false
+			player.mouse_aim_enabled = false
 var qa_mobility_session: bool = false
 var melee_combo_step: int = 0
 var melee_combo_timer: float = 0.0
@@ -45,7 +54,7 @@ var _shake_intensity: float = 0.0
 var _trail_fx_timer: float = 0.0
 var _absorb_fx_timer: float = 0.0
 var _was_shield_active: bool = false
-var _camera_zoom: float = 1.0
+var _camera_zoom: float = 1.16
 var _last_aim_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 var _current_zone_id: String = "co_nguyet_trai"
 var _portal_prompt_cooldown: float = 0.0
@@ -63,6 +72,11 @@ func _ready() -> void:
 	if not existing:
 		save_data.area_id = "co_nguyet_trai"
 	gu_system.load_database()
+	# Older versions allowed passive Gu to occupy an unusable skill slot.
+	for slot in save_data.inventory.loadout.size():
+		var gu_spec: Dictionary = gu_system.database.get(save_data.inventory.loadout[slot], {})
+		if gu_spec.get("kind", "") == "passive":
+			save_data.inventory.loadout[slot] = ""
 	gu_system.restore_defense_state(save_data.defense_state, save_data, elapsed)
 	_was_shield_active = gu_system.shield_active
 	for gu_id in save_data.cooldowns_remaining.keys():
@@ -100,8 +114,13 @@ func _ready() -> void:
 		var saved_pos: Variant = save_data.area_positions[pos_key]
 		if saved_pos is Dictionary:
 			var restored := Vector3(float(saved_pos.get("x", initial.x)), float(saved_pos.get("y", initial.y)), float(saved_pos.get("z", initial.z)))
-			if world.is_walkable_world(restored, "ground"):
-				restored.y = world.get_walkable_height(restored.x, restored.z)
+			var flight_mode: String = str(save_data.mobility_state.get("mode", "ground"))
+			var airborne: bool = flight_mode in ["wings", "sword"] and world.allows_aerial()
+			if world.is_walkable_world(restored, flight_mode if airborne else "ground"):
+				var ground_y: float = world.get_walkable_height(restored.x, restored.z)
+				if airborne:
+					player._hover_altitude = clampf(restored.y - ground_y, 0.0, 8.0)
+				restored.y = ground_y + player._hover_altitude
 				initial = restored
 	player.global_position = initial
 	var start_zone: Dictionary = world.get_zone_at(initial)
@@ -111,13 +130,26 @@ func _ready() -> void:
 	save_data.area_id = _current_zone_id
 
 	mobility.restore(save_data.mobility_state, world, Vector2(initial.x, initial.z))
+	for buff in ["strength", "speed"]:
+		gu_system.buffs[buff] = maxf(0.0, save_data.buffs_remaining.get(buff, 0.0))
+	gu_system.scout_timer = maxf(0.0, save_data.buffs_remaining.get("scout", 0.0))
+	if gu_system.scout_timer > 0.0:
+		scout_tracker.begin(self, gu_system.scout_timer)
+	# Older saves may record a defeated boss outside its home zone without credit.
+	for zone in StoryQuestsScript.BOSS_ZONES:
+		var boss_id: String = StoryQuestsScript.boss_spec_for_map(zone)["id"]
+		var defeated: bool = save_data.defeated.has("open_world_3d/" + boss_id) or save_data.defeated.has(zone + "/" + boss_id)
+		if defeated and not save_data.quest_progress.get("boss_" + zone, false):
+			_award_boss_progress(boss_id, zone, initial)
 	_snap_camera_to_player()
 
 	hud = HudScript.new()
 	$Canvas.add_child(hud)
 	hud.setup(self)
 	hud.show_area(str(start_zone.get("name", "Cổ Nguyệt Sơn Trại")))
-	if not existing:
+	if save_data.needs_backup:
+		hud.show_message("Không đọc được bản lưu. Bản gốc sẽ được sao lưu trước khi ghi mới.")
+	elif not existing:
 		hud.show_message("Sương sớm Thanh Mao Sơn phủ Cổ Nguyệt Sơn Trại. Dùng WASD tới Học đường dự lễ Khai Khiếu.")
 
 func _build_player_aura_meshes() -> void:
@@ -208,7 +240,7 @@ func _spawn_world_actors() -> void:
 		pickup.configure(item, raw_res.get("pos", Vector3.ZERO))
 		active_pickups.append(pickup)
 
-	var active_map_id: String = "bi_dong_hoa_tuu" if _current_zone_id == "bi_dong_hoa_tuu" or world.map_id == "bi_dong_hoa_tuu" else "co_nguyet_trai"
+	var active_map_id: String = world.map_id
 	for saved_id in save_data.pending_loot.keys():
 		var payload: Dictionary = save_data.pending_loot[saved_id]
 		var loot_map: String = str(payload.get("map_id", "co_nguyet_trai"))
@@ -234,9 +266,30 @@ func _resource_info(raw: Dictionary) -> Dictionary:
 		return {"item_id": "linh_thao", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Linh thảo"}
 	return {"item_id": "co_lieu", "amount": 1, "label": "Dấu Cổ liệu"}
 
+func can_cultivate_in_aperture() -> bool:
+	if mobility.active() or stun_timer > 0.0 or player.get_air_height() > 0.35:
+		return false
+	for enemy in active_enemies:
+		if not is_instance_valid(enemy) or enemy.hp <= 0.0:
+			continue
+		var offset: Vector3 = enemy.global_position - player.global_position
+		var danger_radius: float = enemy.awareness
+		if enemy.state == "chase":
+			danger_radius *= 2.3
+		if Vector2(offset.x, offset.z).length() <= danger_radius:
+			return false
+	return true
+
+func _aperture_active() -> bool:
+	return hud.aperture_display != null and can_cultivate_in_aperture()
+
 func _process(delta: float) -> void:
-	elapsed += delta
 	toast_throttle = maxf(0.0, toast_throttle - delta)
+	if dialog_open:
+		if _aperture_active():
+			save_data.cultivation.tick(delta)
+		return
+	elapsed += delta
 	stun_timer = maxf(0.0, stun_timer - delta)
 	melee_cooldown = maxf(0.0, melee_cooldown - delta)
 	if melee_combo_timer > 0.0:
@@ -245,7 +298,7 @@ func _process(delta: float) -> void:
 			melee_combo_step = 0
 
 	gu_system.tick(delta, save_data, elapsed)
-	save_data.cultivation.tick(delta)
+	save_data.cultivation.tick(delta, Input.is_key_pressed(KEY_T))
 
 	if _was_shield_active and not gu_system.shield_active and is_instance_valid(player):
 		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "jade_shatter")
@@ -257,7 +310,7 @@ func _process(delta: float) -> void:
 		if bool(flying.get("ended", false)):
 			var lp: Variant = flying.get("landing", p2)
 			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
-			var relocated: bool = p2.distance_to(land_v2) > 1.2
+			var relocated: bool = not p2.is_equal_approx(land_v2)
 			player.on_mobility_landed(land_v2, relocated)
 			_notice("Cổ di chuyển đã kết thúc (%s) — hạ xuống nơi an toàn" % str(flying.get("reason", "")))
 
@@ -267,24 +320,23 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player):
 		return
 
+	var nearby := _nearest_pickup()
+	if hud.touch_mode:
+		hud.buttons["Nói"].text = "Nhặt" if nearby != null else "Nói"
 	for dropped in active_pickups:
-		if is_instance_valid(dropped) and dropped is Node3D and not dropped.is_queued_for_deletion():
-			dropped.show_near_player(dropped.global_position.distance_to(player.global_position) <= 3.8)
+		if is_instance_valid(dropped) and not dropped.is_queued_for_deletion():
+			dropped.show_near_player(dropped == nearby, hud.touch_mode)
 
 	player.move_input = _read_move_input()
 	player.running = Input.is_key_pressed(KEY_SHIFT)
-	player.mouse_aim_enabled = (hud == null or not hud.touch_mode) and not dialog_open and stun_timer <= 0.0
+	player.mouse_aim_enabled = (hud == null or not hud.touch_mode) and stun_timer <= 0.0
 	if player.mouse_aim_enabled:
 		_update_mouse_aim_3d()
 	else:
 		player.has_aim_target = false
 
-	if dialog_open or stun_timer > 0.0:
+	if stun_timer > 0.0:
 		player.move_input = Vector2.ZERO
-	if Input.is_key_pressed(KEY_T) and not dialog_open:
-		save_data.cultivation.nurturing = true
-	elif not dialog_open and hud != null and hud.mode != "mobile":
-		save_data.cultivation.nurturing = false
 
 	_update_player_auras(delta)
 	_update_zone_banner()
@@ -453,6 +505,8 @@ func _snap_camera_to_player() -> void:
 	cam_pos = _clamp_camera_pos(cam_pos)
 	camera.global_position = cam_pos
 	camera.look_at(target + Vector3(0.0, look_y, 0.0), Vector3.UP)
+	if world != null and world.has_method("set_view_target"):
+		world.set_view_target(player.global_position)
 
 func _update_camera(delta: float) -> void:
 	if camera == null or player == null:
@@ -473,6 +527,8 @@ func _update_camera(delta: float) -> void:
 	var desired_pos: Vector3 = _clamp_camera_pos(focus + cam_offset * _camera_zoom + shake_offset)
 	camera.global_position = camera.global_position.lerp(desired_pos, minf(1.0, delta * 9.5))
 	camera.look_at(focus + Vector3(0.0, look_y, 0.0) + shake_offset * 0.35, Vector3.UP)
+	if world != null and world.has_method("set_view_target"):
+		world.set_view_target(player.global_position)
 
 func _clamp_camera_pos(cam_pos: Vector3) -> Vector3:
 	var out: Vector3 = cam_pos
@@ -501,6 +557,8 @@ func _read_move_input() -> Vector2:
 	return desired.limit_length(1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if dialog_open:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_camera_zoom = clampf(_camera_zoom - 0.08, 0.72, 1.48)
@@ -509,7 +567,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_camera_zoom = clampf(_camera_zoom + 0.08, 0.72, 1.48)
 			return
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if dialog_open or stun_timer > 0.0:
+			if stun_timer > 0.0:
 				return
 			if hud != null and (hud.touch_mode or (hud.modal != null and hud.modal.visible)):
 				return
@@ -521,6 +579,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if dialog_open:
+		if event.keycode == KEY_ESCAPE or (event.keycode == KEY_M and hud.is_world_map_open()):
+			hud.close_modal()
 		return
 	match event.keycode:
 		KEY_J: perform_melee_combo()
@@ -553,6 +615,8 @@ func save_now(show_notice: bool = true) -> void:
 	_record_position()
 	save_data.defense_state = gu_system.export_defense_state()
 	save_data.mobility_state = mobility.serialize()
+	save_data.buffs_remaining = gu_system.buffs.duplicate()
+	save_data.buffs_remaining["scout"] = scout_tracker.remaining
 	save_data.cooldowns_remaining.clear()
 	for gu_id in save_data.inventory.cooldown_until.keys():
 		var time_left: float = maxf(0.0, float(save_data.inventory.cooldown_until[gu_id]) - elapsed)
@@ -647,13 +711,16 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 		_shake_timer = SHAKE_DURATION
 
 func perform_action(action_id: String) -> void:
-	if dialog_open and action_id != "absorb":
+	if dialog_open and (action_id != "absorb" or not _aperture_active()):
 		return
 	match action_id:
 		"punch", "kick":
 			if save_data.cultivation.absorbing:
 				_notice("Đang hấp thu nguyên thạch")
 				return
+			if stun_timer > 0.0 or melee_cooldown > 0.0:
+				return
+			melee_cooldown = 0.34 if action_id == "kick" else 0.24
 			player.action(action_id)
 			var power: float = 11.0 if action_id == "kick" else 7.0
 			var reach: float = 3.6 if action_id == "kick" else 2.6
@@ -669,18 +736,32 @@ func perform_action(action_id: String) -> void:
 			else:
 				_notice("Cần Không Khiếu, nguyên thạch và chân nguyên chưa đầy")
 
-func _interact() -> void:
+# Use the same selection for the pickup prompt and the interaction itself.
+func _nearest_pickup() -> Pickup3D:
+	var nearest: Pickup3D = null
+	var distance_sq := Pickup3D.PROMPT_RADIUS * Pickup3D.PROMPT_RADIUS
 	for pickup in active_pickups:
-		if is_instance_valid(pickup) and pickup is Node3D and not pickup.is_queued_for_deletion() and player.global_position.distance_to(pickup.global_position) < 3.8:
-			save_data.inventory.add(pickup.item_id, pickup.amount)
-			save_data.collected["open_world_3d/" + pickup.pickup_id] = true
-			save_data.pending_loot.erase(pickup.pickup_id)
-			if scout_tracker.active():
-				scout_tracker.refresh(self)
-			_notice("Nhặt %s x%d" % [pickup.item_id, pickup.amount])
-			pickup.queue_free()
-			save_now(false)
-			return
+		if not is_instance_valid(pickup) or pickup.is_queued_for_deletion():
+			continue
+		var d: float = player.global_position.distance_squared_to(pickup.global_position)
+		if d <= distance_sq:
+			nearest = pickup
+			distance_sq = d
+	return nearest
+
+func _interact() -> void:
+	var pickup := _nearest_pickup()
+	if pickup != null:
+		save_data.inventory.add(pickup.item_id, pickup.amount)
+		save_data.collected["open_world_3d/" + pickup.pickup_id] = true
+		save_data.pending_loot.erase(pickup.pickup_id)
+		active_pickups.erase(pickup)
+		if scout_tracker.active():
+			scout_tracker.refresh(self)
+		_notice("Nhặt %s ×%d" % [pickup.label_name, pickup.amount])
+		pickup.queue_free()
+		save_now(false)
+		return
 	var closest = null
 	var nearest: float = 4.4
 	for npc in active_npcs:
@@ -894,6 +975,9 @@ func apply_dialog_choice(action_id: String) -> void:
 			_switch_world_3d("co_nguyet_trai", "from_cavern")
 			_notice("Đã trở lại đỉnh Thanh Mao Sơn.")
 		"claim_hoa_tuu":
+			if not bool(save_data.quest_progress.get("boss_bi_dong_hoa_tuu", false)):
+				_notice("Cần hạ Hoa Tửu Khôi Lỗi Vương trước.")
+				return
 			if bool(save_data.quest_progress.get("hoa_tuu_claimed", false)):
 				_notice("Đã tiếp nhận Truyền Thừa Hoa Tửu từ trước.")
 				hud.close_modal()
@@ -946,7 +1030,7 @@ func use_gu(slot: int) -> void:
 			var ended: Dictionary = mobility.end("manual", world, p2)
 			var lp: Variant = ended.get("landing", p2)
 			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
-			var relocated: bool = p2.distance_to(land_v2) > 1.2
+			var relocated: bool = not p2.is_equal_approx(land_v2)
 			player.on_mobility_landed(land_v2, relocated)
 			_notice("Đã thu hồi %s" % str(spec.get("name", gu_id)))
 			return
@@ -956,6 +1040,14 @@ func use_gu(slot: int) -> void:
 		if not world.allows_aerial():
 			_notice("Trong sơn động chật hẹp không thể thi triển %s" % str(spec.get("name", gu_id)))
 			return
+	var prior_hp: int = save_data.hp
+	var prior_essence: float = save_data.cultivation.essence
+	if effect_key == "heal" and prior_hp >= save_data.max_hp:
+		_notice("Sinh lực đã đầy")
+		return
+	if effect_key == "restore_essence" and prior_essence >= save_data.cultivation.max_essence():
+		_notice("Chân nguyên đã đầy")
+		return
 	var result: Dictionary = gu_system.activate(slot, save_data, elapsed)
 	if result.is_empty():
 		_notice(gu_system.last_error if gu_system.last_error != "" else "Không thể kích hoạt Cổ")
@@ -994,19 +1086,18 @@ func use_gu(slot: int) -> void:
 			GuVfx3DScript.spawn(actors_root, fx_pos, "strength_burst")
 			player.action("cast")
 			_notice("Cường Lực Cổ: tăng sức đánh 16s")
-		"heal":
+		"heal", "restore_essence":
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
 			player.action("cast")
-			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), "+22 HP", Color(0.45, 0.96, 0.62))
-			_notice("Thảo Mộc Cổ hồi 22 sinh lực")
-		"restore_essence":
-			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
-			player.action("cast")
-			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), "+24 Chân nguyên", Color(0.38, 0.85, 0.96))
-			_notice("Hồi Nguyên Cổ: hồi 24 chân nguyên")
+			var heal := effect_key == "heal"
+			var gain := "+%d HP" % (save_data.hp - prior_hp) if heal else "+%.1f chân nguyên" % (save_data.cultivation.essence - prior_essence)
+			var ink := Color(0.45, 0.96, 0.62) if heal else Color(0.38, 0.85, 0.96)
+			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), gain, ink)
+			_notice("%s  ·  %s" % [result.name, gain])
 
 func start_mobility_qa() -> void:
 	qa_mobility_session = true
+	gu_system.shield_cooldown = 0.0
 	save_data.quest_progress["qa_session"] = true
 	if not save_data.cultivation.awakened:
 		save_data.cultivation.awaken()
@@ -1021,7 +1112,7 @@ func start_mobility_qa() -> void:
 	var qa_pos := Vector3(36.0, world.get_walkable_height(36.0, 22.0), 22.0)
 	player.global_position = qa_pos
 	_snap_camera_to_player()
-	_notice("QA 3D · 1-9 đủ Cổ trùng · Bay qua khe suối & cầu ở Ngoại Trại!")
+	_notice("Thử Cổ bằng phím 0–9. Dùng ô 4 hoặc 5 để bay và hạ cánh.")
 
 func get_skill_aim_vector() -> Vector3:
 	if not is_instance_valid(player):
@@ -1093,6 +1184,8 @@ func _fire_flame() -> void:
 	fire.configure(self, player.global_position + Vector3(0.0, 0.95, 0.0) + aim * 0.7, aim, "fire", 17.0)
 
 func toggle_nurturing() -> void:
+	if dialog_open and not _aperture_active():
+		return
 	if not save_data.cultivation.awakened:
 		_notice("Cần Khai Khiếu trước")
 		return
@@ -1100,6 +1193,8 @@ func toggle_nurturing() -> void:
 	_notice("Bắt đầu ôn dưỡng" if save_data.cultivation.nurturing else "Dừng ôn dưỡng")
 
 func try_breakthrough() -> void:
+	if dialog_open and not _aperture_active():
+		return
 	if save_data.cultivation.breakthrough(save_data.inventory):
 		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
 		_notice("Đột phá thành công: %s" % save_data.cultivation.label())
@@ -1128,9 +1223,15 @@ func damage_player(amount: int, attack_reach: String = "ground") -> void:
 		show_damage_feedback(player.global_position, float(taken), false)
 	if save_data.hp == 0:
 		save_data.hp = save_data.max_hp
+		if mobility.active():
+			mobility.end("defeat", world, Vector2(player.global_position.x, player.global_position.z))
+		player.reset_motion()
 		player.global_position = world.spawn_point("start")
+		stun_timer = 0.0
+		hud.close_modal()
+		_update_zone_banner()
 		_snap_camera_to_player()
-		_notice("Thất bại — được đưa về Cổ Nguyệt Sơn Trại")
+		hud.show_message("Thất bại — được đưa về cửa Bí Động" if world.map_id == "bi_dong_hoa_tuu" else "Thất bại — được đưa về Cổ Nguyệt Sơn Trại")
 		save_now(false)
 
 func apply_stun(seconds: float) -> void:
@@ -1163,6 +1264,8 @@ func show_damage_feedback(target: Vector3, power: float, boss: bool = false) -> 
 	DamagePopup3DScript.spawn(actors_root, target + Vector3(0.0, y_offset, 0.0), "-%d" % roundi(power), col)
 
 func _on_enemy_defeated(enemy_id: String, at: Vector3) -> void:
+	if save_data.defeated.has("open_world_3d/" + enemy_id):
+		return
 	var z_at: String = str(world.get_zone_at(at).get("id", _current_zone_id))
 	save_data.defeated["%s/%s" % [z_at, enemy_id]] = true
 	save_data.defeated["open_world_3d/" + enemy_id] = true
@@ -1200,6 +1303,11 @@ func _on_enemy_defeated(enemy_id: String, at: Vector3) -> void:
 		actors_root.add_child(pickup)
 		pickup.configure(item, drop_pos)
 		active_pickups.append(pickup)
+	_award_boss_progress(enemy_id, z_at, at)
+	save_now(false)
+
+func _award_boss_progress(enemy_id: String, z_at: String, at: Vector3) -> void:
+	var is_boss_enemy: bool = enemy_id.begins_with("boss_")
 	var story_reward: Dictionary = StoryQuestsScript.on_enemy_defeated(save_data, z_at, enemy_id, is_boss_enemy)
 	if not story_reward.is_empty():
 		var stones: int = int(story_reward.get("reward_stones", 0))
@@ -1217,7 +1325,6 @@ func _on_enemy_defeated(enemy_id: String, at: Vector3) -> void:
 		_notice(str(story_reward.get("milestone", "")))
 	elif is_boss_enemy:
 		_notice("Đã hạ Boss %s!" % enemy_id)
-	save_now(false)
 
 func _notice(message: String) -> void:
 	if hud == null or toast_throttle > 0.0:
@@ -1238,6 +1345,7 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 			_scout_rings_root.remove_child(ring)
 			ring.queue_free()
 	_scout_ring_pool.clear()
+	scout_tracker.clear()
 	if world != null:
 		remove_child(world)
 		world.queue_free()
@@ -1254,9 +1362,7 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 	if not entering_cavern and entry_key == "from_cavern":
 		target_pos = Vector3(0.0, world.get_walkable_height(0.0, -89.0), -89.0)
 	if player != null:
-		player._hover_altitude = 0.0
-		player._landing_descent = false
-		player.velocity.y = 0.0
+		player.reset_motion()
 		player.global_position = target_pos
 	var zone_info: Dictionary = world.get_zone_at(target_pos)
 	_current_zone_id = str(zone_info.get("id", target_world_id))

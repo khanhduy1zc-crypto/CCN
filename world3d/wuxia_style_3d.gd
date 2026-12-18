@@ -4,6 +4,20 @@ class_name WuxiaStyle3D
 # GL Compatibility (OpenGL 3.3) safe stylized wuxia shader & material library
 # inspired by Hero's Adventure (Dai Hiep Lap Chi Truyen).
 
+# Screen-space cutout shared by procedural geometry and imported ruins.
+# Project both onto a plane at the actor's depth so the opening tracks zoom.
+const FOREGROUND_CUTOUT := '''
+	if (!IN_SHADOW_PASS && u_view_target.w > 0.0) {
+		vec3 target = (VIEW_MATRIX * u_view_target).xyz;
+		if (VERTEX.z > target.z + 0.45) {
+			vec2 offset = VERTEX.xy * (target.z / VERTEX.z) - target.xy;
+			float cutout = 1.0 - smoothstep(1.25, 2.10, length(offset));
+			float pattern = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))));
+			if (cutout > pattern) discard;
+		}
+	}
+'''
+
 static var _shader_cache: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 
@@ -88,7 +102,7 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"",
 		"void fragment() {",
 		"\tvec3 base_srgb = COLOR.rgb;",
-		"\tvec3 base = pow(max(base_srgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec3 base = mix(base_srgb * base_srgb, base_srgb, 0.085);",
 		"\tvec2 wp = v_world_pos.xz;",
 		"\tfloat n_macro = noise2(wp * 0.14);",
 		"\tfloat n_brush = noise2(wp * 0.85 + vec2(n_macro * 1.4, -n_macro * 1.1));",
@@ -96,8 +110,7 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"\tfloat slope_up = clamp(v_world_normal.y, 0.0, 1.0);",
 		"\tfloat rock_mask = 1.0 - smoothstep(0.60, 0.84, slope_up);",
 		"\tfloat green_dom = clamp((base_srgb.g - max(base_srgb.r, base_srgb.b) * 0.90) * 6.5, 0.0, 1.0);",
-		"\tfloat sat = max(max(base_srgb.r, base_srgb.g), base_srgb.b) - min(min(base_srgb.r, base_srgb.g), base_srgb.b);",
-		"\tfloat road_mask = (1.0 - smoothstep(0.05, 0.16, sat)) * smoothstep(0.34, 0.46, base_srgb.r) * (1.0 - rock_mask);",
+		"\tfloat road_mask = smoothstep(0.12, 0.88, UV.x) * (1.0 - rock_mask);",
 		"\t// Painterly grass brush strokes & sunlit meadow highlights + AI grass texture",
 		"\tvec3 meadow_tint = mix(base * vec3(0.86, 0.94, 0.88), base * vec3(1.16, 1.14, 0.88), smoothstep(0.35, 0.72, n_brush));",
 		"\tmeadow_tint = mix(meadow_tint, meadow_tint * 1.10, smoothstep(0.55, 0.85, n_macro) * 0.45);",
@@ -123,7 +136,7 @@ static func make_open_world_terrain_material() -> ShaderMaterial:
 		"\tfloat seam = smoothstep(0.42, 0.49, max(st.x, st.y));",
 		"\tfloat stone_var = mix(0.92, 1.08, hash21(cell_id + 13.7));",
 		"\tvec3 flagstone = col * stone_var * mix(1.0, 0.72, seam * 0.85);",
-		"\tflagstone = mix(flagstone, road_sample * 0.88, u_use_tex * 0.58);",
+		"\tflagstone = mix(flagstone, road_sample * 0.81, u_use_tex * 0.58);",
 		"\tcol = mix(col, flagstone, road_mask * 0.85);",
 		"\t// Chiseled granite cliff strata on steep slopes + AI cliff moss texture",
 		"\tfloat strata = sin(v_world_pos.y * 2.4 + n_macro * 3.5) * 0.5 + 0.5;",
@@ -189,10 +202,10 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 		"}",
 		"",
 		"void fragment() {",
-		"\tvec3 base = max(pow(max(COLOR.rgb, vec3(0.0001)), vec3(2.2)), vec3(0.15, 0.16, 0.18));",
+		"\tvec3 base = COLOR.rgb * vec3(0.88, 1.02, 1.09);",
 		"\tvec2 wp = v_world_pos.xz;",
-		"\tvec3 cliff_s = pow(max(texture(u_cliff_tex, wp * 0.14).rgb, vec3(0.0001)), vec3(2.2));",
-		"\tvec3 road_s = pow(max(texture(u_road_tex, wp * 0.18).rgb, vec3(0.0001)), vec3(2.2));",
+		"\tvec3 cliff_s = texture(u_cliff_tex, wp * 0.14).rgb;",
+		"\tvec3 road_s = texture(u_road_tex, wp * 0.18).rgb;",
 		"\tfloat n1 = noise2(wp * 0.35);",
 		"\tfloat n2 = noise2(wp * 1.45);",
 		"\tfloat rock_mask = 1.0 - smoothstep(0.56, 0.84, clamp(v_world_normal.y, 0.0, 1.0));",
@@ -200,10 +213,10 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 		"\tvec2 tile_f = fract(wp * 0.65);",
 		"\tvec2 tile_d = abs(tile_f - 0.5);",
 		"\tfloat tile_seam = smoothstep(0.43, 0.49, max(tile_d.x, tile_d.y));",
-		"\tfloat on_causeway = (1.0 - smoothstep(3.2, 5.2, abs(wp.x))) * step(-33.0, wp.y) * (1.0 - step(37.0, wp.y));",
-		"\tvec3 col = mix(base * 1.18, base * 1.48, n1) * mix(vec3(0.88), cliff_s * 1.75, 0.62);",
-		"\tcol = max(col, vec3(0.16, 0.17, 0.20));",
-		"\tcol = mix(col, max(col, vec3(0.19, 0.21, 0.22)) * mix(vec3(0.92), road_s * 1.65, 0.62) * mix(1.06, 0.74, tile_seam), on_causeway * 0.85);",
+		"\tfloat on_causeway = smoothstep(0.1, 0.9, UV.x);",
+		"\tvec3 col = base * mix(0.93, 1.16, n1) * mix(vec3(0.95), cliff_s * 1.7, 0.52);",
+		"\tfloat cobble = dot(road_s, vec3(0.3, 0.6, 0.1));",
+		"\tcol = mix(col, base * mix(0.58, 1.28, cobble) * mix(1.06, 0.74, tile_seam), on_causeway * 0.88);",
 		"\t// Basalt horizontal striations on cavern walls",
 		"\tfloat strata = smoothstep(0.32, 0.68, sin(v_world_pos.y * 2.8 + n1 * 4.0) * 0.5 + 0.5);",
 		"\tcol = mix(col, mix(col * 0.74, col * 1.22, strata) * mix(0.88, 1.12, n2), rock_mask);",
@@ -244,6 +257,67 @@ static func make_cavern_terrain_material() -> ShaderMaterial:
 		mat.set_shader_parameter("u_road_tex", road_tex)
 	return mat
 
+# A single screen-space opening through foreground scenery leaves the
+# silhouette and shadows intact. Unset until the camera has a player to track.
+static func set_view_target(materials: Dictionary, feet: Vector3) -> void:
+	var target := Vector4(feet.x, feet.y + 0.95, feet.z, 1.0)
+	for mat: Material in materials.values():
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("u_view_target", target)
+
+# The ruins pack uses double-sided stone and cutout moss. Preserve their
+# textures, vertex paint and normal maps when applying the cutout.
+static func style_model(node: Node, materials: Dictionary, tint: Color) -> void:
+	if node is MeshInstance3D and node.mesh != null:
+		var inst := node as MeshInstance3D
+		for i in range(inst.mesh.get_surface_count()):
+			var src := inst.get_active_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			if src.resource_name.begins_with("MR_") and src.albedo_texture != null:
+				var key := "%s_%s" % [src.get_instance_id(), tint.to_html()]
+				if not materials.has(key):
+					materials[key] = _ruin_material(src, tint)
+				inst.set_surface_override_material(i, materials[key])
+			else:
+				var tinted := src.duplicate() as StandardMaterial3D
+				tinted.albedo_color *= tint
+				tinted.roughness = maxf(src.roughness, 0.84)
+				inst.set_surface_override_material(i, tinted)
+	for child in node.get_children():
+		style_model(child, materials, tint)
+
+static func _ruin_material(src: StandardMaterial3D, tint: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader("ruin_stone", PackedStringArray([
+		"shader_type spatial;",
+		"render_mode cull_disabled;",
+		"uniform vec4 u_view_target = vec4(0.0);",
+		"uniform vec4 u_tint : source_color;",
+		"uniform bool u_painted;",
+		"uniform bool u_moss;",
+		"uniform sampler2D u_albedo : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform sampler2D u_normal : hint_normal, filter_linear_mipmap, repeat_enable;",
+		"void fragment() {",
+		FOREGROUND_CUTOUT,
+		"	vec4 albedo = texture(u_albedo, UV) * u_tint;",
+		"	if (u_painted) albedo *= COLOR;",
+		"	if (u_moss && albedo.a < 0.45) discard;",
+		"	ALBEDO = albedo.rgb;",
+		"	NORMAL_MAP = texture(u_normal, UV).rgb;",
+		"	NORMAL_MAP_DEPTH = 0.60;",
+		"	ROUGHNESS = 0.90;",
+		"	SPECULAR = 0.10;",
+		"}"
+	]))
+	mat.set_shader_parameter("u_tint", src.albedo_color * tint)
+	mat.set_shader_parameter("u_painted", src.vertex_color_use_as_albedo)
+	mat.set_shader_parameter("u_moss", src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
+	mat.set_shader_parameter("u_albedo", src.albedo_texture)
+	if src.normal_enabled:
+		mat.set_shader_parameter("u_normal", src.normal_texture)
+	return mat
+
 static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone", rough: float = 0.78, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> ShaderMaterial:
 	var key := "wuxia_prop_tex_v2"
 	var lines := PackedStringArray([
@@ -255,6 +329,7 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"uniform float u_emit_energy = 0.0;",
 		"uniform float u_roughness = 0.78;",
 		"uniform int u_style = 0;",
+		"uniform vec4 u_view_target = vec4(0.0);",
 		"uniform sampler2D u_wood_tex : source_color, filter_linear_mipmap, repeat_enable;",
 		"uniform sampler2D u_stone_tex : source_color, filter_linear_mipmap, repeat_enable;",
 		"uniform float u_use_tex = 0.0;",
@@ -274,6 +349,7 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"}",
 		"",
 		"void fragment() {",
+		FOREGROUND_CUTOUT,
 		"\tvec3 col = u_albedo.rgb;",
 		"\tvec3 emit_out = u_emit.rgb * u_emit_energy;",
 		"\tfloat fres = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);",
@@ -291,12 +367,12 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t\tcol = mix(col, col * (w_tex * 1.45), u_use_tex * 0.52);",
 		"\t} else if (u_style == 3) {",
 		"\t\t// Glazed Chinese roof tiles (crisp curved ribs + stepped horizontal courses)",
-		"\t\tfloat rib_wave = sin(UV.x * 50.265) * 0.5 + 0.5;",
+		"\t\tfloat rib_wave = sin(UV.x * 75.398) * 0.5 + 0.5;",
 		"\t\tfloat rib_crest = smoothstep(0.22, 0.78, rib_wave);",
-		"\t\tfloat course_pos = fract(UV.y * 8.0);",
+		"\t\tfloat course_pos = fract(UV.y * 11.0);",
 		"\t\tfloat course_lip = smoothstep(0.76, 0.94, course_pos);",
 		"\t\tfloat eave_grad = mix(0.86, 1.06, clamp(UV.y, 0.0, 1.0));",
-		"\t\tcol *= mix(0.58, 1.14, rib_crest) * mix(1.0, 0.52, course_lip) * eave_grad;",
+		"\t\tcol *= mix(0.75, 1.09, rib_crest) * mix(1.0, 0.64, course_lip) * eave_grad;",
 		"\t} else if (u_style == 4) {",
 		"\t\t// Woven golden thatch",
 		"\t\tfloat straw = sin(UV.x * 45.0 + UV.y * 14.0) * 0.5 + 0.5;",
@@ -331,6 +407,18 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t\t// Warm glowing lantern / brazier core",
 		"\t\tfloat pulse = 0.90 + 0.10 * sin(TIME * 3.8 + v_world_pos.x * 2.0);",
 		"\t\temit_out *= pulse;",
+		"\t} else if (u_style == 9) {",
+		"\t\t// The cave exit echoes the concentric jade seals on the sanctum floor.",
+		"\t\tvec2 p = (UV - 0.5) * 2.0;",
+		"\t\tfloat radius = length(p * vec2(0.94, 1.0));",
+		"\t\tif (length(vec2(p.x, min(p.y + 0.08, 0.0))) > 1.0) discard;",
+		"\t\tfloat angle = atan(p.y, p.x + 0.0001);",
+		"\t\tfloat wave = sin(radius * 11.0 - TIME * 1.4 + sin(angle * 3.0) * 0.6);",
+		"\t\tfloat rings = min(abs(radius - 0.67), abs(radius - 0.55));",
+		"\t\tfloat petal = abs(radius - 0.31 - 0.135 * cos(angle * 8.0));",
+		"\t\tfloat rune = 1.0 - smoothstep(0.012, 0.035, min(petal, rings));",
+		"\t\tcol *= 0.48 + wave * 0.12;",
+		"\t\temit_out *= 0.13 + 0.11 * wave + rune + 0.38 * (1.0 - smoothstep(0.0, 0.34, radius));",
 		"\t}",
 		"\t// Crisp ink-contour darkening on silhouettes (except emissives)",
 		"\tif (u_style != 7 && u_style != 8) {",
@@ -363,6 +451,8 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 			style_int = 7
 		"emissive":
 			style_int = 8
+		"portal":
+			style_int = 9
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_cached_shader(key, lines)
 	mat.set_shader_parameter("u_albedo", albedo)

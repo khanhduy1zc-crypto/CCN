@@ -46,18 +46,24 @@ try {
         "res://tests/world3d_rebuild_runtime.gd",
         "res://tests/story_boss_progression_runtime.gd",
         "res://tests/chapter6_map_models_runtime.gd",
-        "res://tests/aerial_combat_animation_runtime.gd"
+        "res://tests/aerial_combat_animation_runtime.gd",
+        "res://tests/gameplay_regressions_runtime.gd",
+        "res://tests/hud_interaction_runtime.gd",
+        "res://tests/save_roundtrip_runtime.gd",
+        "res://tests/pickup_prompt_runtime.gd"
     )
     foreach ($script in $SmokeScripts) {
         $localPath = $script -replace "^res://", ""
-        if (Test-Path $localPath) {
-            Write-Host "Running $script ..."
-            $proc = Start-Process -FilePath $GodotBin -ArgumentList @("--headless", "--path", ".", "--script", $script) -Wait -PassThru -NoNewWindow
-            if ($proc.ExitCode -ne 0) {
-                throw "Godot smoke test $script failed with exit code $($proc.ExitCode)"
-            }
-            Write-Host "PASS: $script" -ForegroundColor Green
+        if (-not (Test-Path $localPath)) {
+            throw "Missing required test: $localPath"
         }
+        # Animation checks sample poses by frame count. Keep time independent of host load.
+        Write-Host "Running $script ..."
+        $proc = Start-Process -FilePath $GodotBin -ArgumentList @("--headless", "--fixed-fps", "60", "--path", ".", "--script", $script) -Wait -PassThru -NoNewWindow
+        if ($proc.ExitCode -ne 0) {
+            throw "Godot smoke test $script failed with exit code $($proc.ExitCode)"
+        }
+        Write-Host "PASS: $script" -ForegroundColor Green
     }
 
     Write-Host "`n=== ALL VERIFICATION CHECKS PASSED ===" -ForegroundColor Green

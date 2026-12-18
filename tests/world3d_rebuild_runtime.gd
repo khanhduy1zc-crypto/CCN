@@ -1,11 +1,14 @@
 extends SceneTree
 
+const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
+
 # Comprehensive headless runtime test for the 3D Open-World rebuild of Cổ Chân Nhân.
 func _initialize() -> void:
 	call_deferred("_run_checks")
 
 func _run_checks() -> void:
 	var errors: Array[String] = []
+	_check_terrain_grid(errors)
 	var main_scene: PackedScene = load("res://scenes/Main.tscn")
 	if main_scene == null:
 		push_error("Main.tscn missing")
@@ -123,6 +126,30 @@ func _run_checks() -> void:
 		errors.append("HUD quest_label empty")
 
 	_finish(errors)
+
+# A two-triangle hillside catches reversed normals, swapped axes, and
+# accidental bilinear map sampling across the mesh's diagonal.
+func _check_terrain_grid(errors: Array[String]) -> void:
+	var grid := TerrainGrid.new()
+	var height := func(x: float, z: float) -> float: return x + 2.0 * z
+	var road := func(x: float, _z: float) -> float: return (x + 1.0) * 0.5
+	var biome := func(x: float, z: float, _h: float, up: float, path: float) -> Color:
+		return Color(path, up, 1.0 if x > 0 and z > 0 else 0.0)
+	var mesh := grid.build(1.0, 2.0, height, road, biome)
+	var surface := mesh.surface_get_arrays(0)
+	var normal := Vector3(-1.0, 1.0, -2.0).normalized()
+	for n: Vector3 in surface[Mesh.ARRAY_NORMAL]:
+		if n.distance_to(normal) > 0.001:
+			errors.append("Unexpected terrain slope normal: " + str(n))
+			break
+	if surface[Mesh.ARRAY_TEX_UV] != PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ZERO, Vector2.RIGHT]):
+		errors.append("Road weights did not reach terrain UVs")
+	if not grid.sample_color(-0.5, -0.5).is_equal_approx(Color(0.25, normal.y, 0.0)):
+		errors.append("Terrain map disagrees with first triangle")
+	if not grid.sample_color(0.5, 0.5).is_equal_approx(Color(0.75, normal.y, 0.5)):
+		errors.append("Terrain map disagrees with second triangle")
+	if not grid.sample_color(2.0, 2.0).is_equal_approx(Color(1.0, normal.y, 1.0)):
+		errors.append("Terrain map did not clamp at outer edge")
 
 func _finish(errors: Array[String]) -> void:
 	if errors.is_empty():

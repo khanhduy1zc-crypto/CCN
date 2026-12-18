@@ -29,6 +29,8 @@ func equip(gu_id: String, slot: int, database: Dictionary) -> bool:
 		return false
 	if not database.has(gu_id) or not bool(database[gu_id].get("implemented", false)):
 		return false
+	if database[gu_id].get("kind", "") == "passive":
+		return false
 	for i in range(10):
 		if loadout[i] == gu_id:
 			loadout[i] = ""

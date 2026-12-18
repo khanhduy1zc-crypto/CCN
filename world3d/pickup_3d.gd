@@ -1,7 +1,7 @@
 extends Node3D
 class_name Pickup3D
 
-const PROMPT_RADIUS: float = 3.5
+const PROMPT_RADIUS: float = 3.8
 
 var pickup_id: String = ""
 var item_id: String = "linh_thao"
@@ -13,6 +13,7 @@ var _base_visual_y: float = 0.45
 var _visual_root: Node3D = null
 var _ring_mesh: MeshInstance3D = null
 var hint: Label3D = null
+var _touch_hint: bool = false
 
 ## Configures the 3D pickup with item dictionary data and world position.
 func configure(item: Dictionary, world_pos: Vector3) -> void:
@@ -25,7 +26,6 @@ func configure(item: Dictionary, world_pos: Vector3) -> void:
 
 	_clear_children()
 	_build_visual()
-	_build_hint()
 
 func _clear_children() -> void:
 	for child in get_children():
@@ -64,6 +64,8 @@ func _build_visual() -> void:
 	var accent: Color = _accent_color()
 	_ring_mesh = MeshInstance3D.new()
 	var ring := TorusMesh.new()
+	ring.rings = 28
+	ring.ring_segments = 6
 	ring.inner_radius = 0.36
 	ring.outer_radius = 0.44
 	_ring_mesh.mesh = ring
@@ -131,6 +133,8 @@ func _build_herb(accent: Color) -> void:
 
 	var bud := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
+	sphere.radial_segments = 12
+	sphere.rings = 6
 	sphere.radius = 0.12
 	sphere.height = 0.24
 	bud.mesh = sphere
@@ -143,6 +147,8 @@ func _build_gu_material(accent: Color) -> void:
 	var core_emit: Color = accent.lerp(Color(0.42, 0.20, 0.68), 0.50)
 	var orb := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
+	sphere.radial_segments = 12
+	sphere.rings = 6
 	sphere.radius = 0.20
 	sphere.height = 0.40
 	orb.mesh = sphere
@@ -152,6 +158,8 @@ func _build_gu_material(accent: Color) -> void:
 	var rune_col := Color(0.34, 0.78, 0.58).lerp(Color(0.84, 0.68, 0.28), 0.45)
 	var halo := MeshInstance3D.new()
 	var torus := TorusMesh.new()
+	torus.rings = 24
+	torus.ring_segments = 6
 	torus.inner_radius = 0.26
 	torus.outer_radius = 0.31
 	halo.mesh = torus
@@ -199,20 +207,26 @@ func _build_bundle(accent: Color) -> void:
 	band.material_override = _make_mat(accent, accent, 1.8)
 	_visual_root.add_child(band)
 
-func _build_hint() -> void:
+func _build_hint(touch_mode: bool) -> void:
 	hint = Label3D.new()
-	var suffix: String = " x%d" % amount if amount > 1 else ""
-	hint.text = "[E] Nhặt %s%s" % [label_name, suffix]
+	_update_hint_text(touch_mode)
 	hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	hint.no_depth_test = true
-	hint.position = Vector3(0.0, 1.35, 0.0)
+	hint.position = Vector3(0.0, 1.65, 0.0)
+	hint.fixed_size = true
 	hint.font_size = 34
-	hint.pixel_size = 0.0085
-	hint.outline_size = 6
-	hint.modulate = Color("f3e6bf")
-	hint.outline_modulate = Color("142b2a")
+	hint.pixel_size = 0.00051
+	hint.outline_size = 11
+	hint.modulate = Color("ffedac")
+	hint.outline_modulate = Color("081c1e")
 	hint.visible = false
 	add_child(hint)
+
+func _update_hint_text(touch_mode: bool) -> void:
+	_touch_hint = touch_mode
+	var suffix := " ×%d" % amount if amount > 1 else ""
+	var action := "[Nhặt]" if touch_mode else "[E] Nhặt"
+	hint.text = "%s %s%s" % [action, label_name, suffix]
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -223,7 +237,12 @@ func _process(delta: float) -> void:
 		var pulse: float = 1.0 + sin(_time * 3.0) * 0.08
 		_ring_mesh.scale = Vector3(pulse, 1.0, pulse)
 
-## Shows or hides the floating interaction prompt when the player is within pickup range.
-func show_near_player(near: bool) -> void:
+## Only allocate a billboard once this item becomes the interaction target.
+func show_near_player(near: bool, touch_mode: bool = false) -> void:
+	if near:
+		if hint == null:
+			_build_hint(touch_mode)
+		elif _touch_hint != touch_mode:
+			_update_hint_text(touch_mode)
 	if hint != null:
 		hint.visible = near

@@ -194,14 +194,16 @@ func _ready() -> void:
 		nameplate = Label3D.new()
 		nameplate.name = "Nameplate"
 		nameplate.text = display_name
-		nameplate.position = Vector3(0.0, 2.12, 0.0)
+		nameplate.position = Vector3(0.0, 2.25, 0.0)
 		nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		nameplate.pixel_size = 0.0065
+		nameplate.fixed_size = true
+		nameplate.pixel_size = 0.00049
 		nameplate.font_size = 34
-		nameplate.outline_size = 8
+		nameplate.outline_size = 10
 		nameplate.modulate = Color("f0e2be") if _important else Color("dff4e6")
 		nameplate.outline_modulate = Color(0.03, 0.06, 0.07, 0.95)
 		add_child(nameplate)
+		_add_name_backing(display_name)
 
 func _sample_terrain_height(x: float, z: float) -> float:
 	if world != null and world.has_method("get_walkable_height"):
@@ -220,6 +222,31 @@ func _is_point_walkable(x: float, z: float) -> bool:
 	if world.has_method("is_walkable_world"):
 		return bool(world.is_walkable_world(Vector3(x, global_position.y, z), "ground"))
 	return true
+
+# Same billboard and font metrics as the text. A horizontal fade keeps
+# long Vietnamese names readable against bright plaster and lanterns.
+func _add_name_backing(display_name: String) -> void:
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nameplate.font_size).x
+	var ramp := Gradient.new()
+	var ink := Color("0b1c21bd")
+	ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.88, 1.0])
+	ramp.colors = PackedColorArray([Color(ink, 0), ink, ink, Color(ink, 0)])
+	var strip := GradientTexture2D.new()
+	strip.gradient = ramp
+	strip.width = 64
+	strip.height = 4
+	strip.fill_to = Vector2.RIGHT
+	var backing := Sprite3D.new()
+	backing.name = "NameBacking"
+	backing.texture = strip
+	backing.pixel_size = nameplate.pixel_size
+	backing.scale = Vector3((width + 88.0) / strip.width, 53.0 / strip.height, 1.0)
+	backing.fixed_size = true
+	backing.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	backing.render_priority = -2
+	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nameplate.add_child(backing)
 
 func _update_nameplate_visibility() -> void:
 	if nameplate == null:
@@ -389,6 +416,7 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 	_shin_l.rotation = _shin_l.rotation.lerp(shin_l_rot, blend)
 	_leg_r.rotation = _leg_r.rotation.lerp(leg_r_rot, blend)
 	_shin_r.rotation = _shin_r.rotation.lerp(shin_r_rot, blend)
+	RigBuilderScript.animate_silk(rig, anim_time)
 
 func turn_to_player() -> void:
 	if game == null or game.get("player") == null:
