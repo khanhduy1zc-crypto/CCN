@@ -16,6 +16,23 @@ func _run() -> void:
 	await physics_frame
 	game.start_mobility_qa()
 	actor = game.player
+	if actor.rig.hips.get_parent().name != "PhuongNguyen" or actor.rig.wing_mount.get_parent() != actor.rig.torso:
+		errors.append("Expected Phuong Nguyen with the original wing mount")
+	var face := actor.rig.head as MeshInstance3D
+	if face == null:
+		push_error("Missing Phuong Nguyen head")
+		quit(1)
+		return
+	var skin := face.get_active_material(0) as StandardMaterial3D
+	var original := skin.albedo_color
+	actor.hit()
+	actor._update_hurt_tint()
+	if not skin.vertex_color_use_as_albedo or skin.albedo_color == original or skin == face.mesh.surface_get_material(0):
+		errors.append("Missing skin colors or per-player damage flash")
+	actor.hurt_timer = 0.0
+	actor._update_hurt_tint()
+	if skin.albedo_color != original:
+		errors.append("Damage flash did not reset")
 	start = actor.global_position
 	actor.mouse_aim_enabled = true
 	# Step synchronously inside a physics frame so live camera input cannot replace aim.

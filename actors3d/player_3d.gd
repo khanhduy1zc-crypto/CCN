@@ -4,6 +4,7 @@ class_name Player3D
 # Articulated 3D player character with 360-degree aim, momentum physics,
 # terrain/water rules, bone-wing & flying-sword mobility, and procedural combat animations.
 
+const PlayerSkin := preload("res://assets/phuong_nguyen/ccn_skin.gd")
 const MeleePose := preload("res://actors3d/melee_pose.gd")
 const RigBuilderScript: GDScript = preload("res://actors3d/rig_builder_3d.gd")
 
@@ -65,7 +66,8 @@ var _aim_marker: Node3D
 var _stride_phase: float = 0.0
 var _local_travel := Vector3.ZERO
 var _last_step_half: int = -1
-var _mesh_nodes: Array[MeshInstance3D] = []
+var _base_colors: Dictionary[StandardMaterial3D, Color] = {}
+var _flash_active := false
 var _last_safe_dry_xz: Vector2 = Vector2.ZERO
 var _has_safe_dry_xz: bool = false
 
@@ -81,7 +83,7 @@ func _ready() -> void:
 	col.position = Vector3(0.0, 0.825, 0.0)
 	add_child(col)
 
-	rig = RigBuilderScript.build_humanoid_rig()
+	rig = PlayerSkin.apply(RigBuilderScript.build_humanoid_rig())
 	visual_root = rig["visual_root"]
 	add_child(visual_root)
 	_hips = rig["hips"]
@@ -102,7 +104,7 @@ func _ready() -> void:
 	_sword_mount = rig["sword_mount"]
 	_shadow = rig["shadow"]
 	_build_aim_chevron()
-	_collect_meshes(visual_root)
+	_collect_materials(visual_root)
 
 func _build_aim_chevron() -> void:
 	_aim_marker = Node3D.new()
@@ -133,11 +135,14 @@ func _build_aim_chevron() -> void:
 			chevron.scale = Vector3.ONE * 0.69
 		_aim_marker.add_child(chevron)
 
-func _collect_meshes(node: Node) -> void:
+func _collect_materials(node: Node) -> void:
 	for child in node.get_children():
 		if child is MeshInstance3D and child != _shadow:
-			_mesh_nodes.append(child)
-		_collect_meshes(child)
+			for i in child.mesh.get_surface_count():
+				var mat := child.get_active_material(i) as StandardMaterial3D
+				if mat != null:
+					_base_colors[mat] = mat.albedo_color
+		_collect_materials(child)
 
 func _normalize_xz(v: Vector3, fallback: Vector3 = Vector3(0.0, 0.0, 1.0)) -> Vector3:
 	var flat := Vector3(v.x, 0.0, v.z)
@@ -429,17 +434,13 @@ func _physics_process(delta: float) -> void:
 	_animate_procedural(delta, anim_state, actual_speed / maxf(ref_speed, 0.1), mode, actually_moved)
 
 func _update_hurt_tint() -> void:
-	if _mesh_nodes.is_empty():
+	var flash := hurt_timer > 0.0 and int(hurt_timer * 20.0) % 2 == 0
+	if flash == _flash_active:
 		return
-	var flash: bool = hurt_timer > 0.0 and int(hurt_timer * 20.0) % 2 == 0
-	var tint: Color = Color(1.4, 0.5, 0.45) if flash else Color.WHITE
-	for mi in _mesh_nodes:
-		var mat := mi.material_override as StandardMaterial3D
-		if mat != null:
-			if not mi.has_meta("base_albedo"):
-				mi.set_meta("base_albedo", mat.albedo_color)
-			var base_col: Color = mi.get_meta("base_albedo")
-			mat.albedo_color = Color(clampf(base_col.r * tint.r, 0.0, 1.0), clampf(base_col.g * tint.g, 0.0, 1.0), clampf(base_col.b * tint.b, 0.0, 1.0), base_col.a)
+	_flash_active = flash
+	var tint := Color(1.4, 0.5, 0.45) if flash else Color.WHITE
+	for mat: StandardMaterial3D in _base_colors:
+		mat.albedo_color = (_base_colors[mat] * tint).clamp()
 
 func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: String, actually_moved: bool) -> void:
 	var blend: float = minf(1.0, delta * 18.0)
