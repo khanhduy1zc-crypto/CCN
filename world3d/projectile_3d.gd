@@ -87,15 +87,15 @@ func _make_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	return mat
 
 func _build_moon_mesh() -> void:
-	var outer_col := Color(0.55, 0.94, 1.0, 0.94)
+	var outer_col := Color(0.12, 0.72, 1.0, 0.94)
 	var core_col := Color(0.95, 1.0, 1.0, 0.98)
 	var blade := MeshInstance3D.new()
-	blade.mesh = GuVfx3D.crescent_mesh(0.74, 2.55, 24, 0.25)
+	blade.mesh = GuVfx3D.crescent_mesh(0.74, 2.70, 24, 0.31)
 	blade.material_override = _make_glow_mat(outer_col, 2.8)
 	_visual_root.add_child(blade)
 
 	var core := MeshInstance3D.new()
-	core.mesh = GuVfx3D.crescent_mesh(0.76, 2.35, 24, 0.075)
+	core.mesh = GuVfx3D.crescent_mesh(0.76, 2.55, 24, 0.072)
 	core.material_override = _make_glow_mat(core_col, 3.2)
 	_visual_root.add_child(core)
 
@@ -111,29 +111,25 @@ func _build_fire_mesh() -> void:
 	var sphere := SphereMesh.new()
 	sphere.radial_segments = 12
 	sphere.rings = 6
-	sphere.radius = 0.19
-	sphere.height = 0.38
+	sphere.radius = 0.235
+	sphere.height = 0.47
 	head.mesh = sphere
 	head.scale.z = 1.45
 	head.position.z = -0.22
 	head.material_override = _make_glow_mat(Color(1.0, 0.94, 0.54), 3.4)
+	head.material_override.render_priority = 1
 	_visual_root.add_child(head)
 
-	var flame := CylinderMesh.new()
-	flame.top_radius = 0.0
-	flame.bottom_radius = 0.22
-	flame.height = 1.0
-	flame.radial_segments = 10
-	flame.cap_bottom = false
+	# Overlap the tapered tongues with the core so the spinning tail stays attached.
 	for i in range(3):
 		var tongue := MeshInstance3D.new()
-		tongue.mesh = flame
+		tongue.mesh = GuVfx3D.facet_mesh()
 		var side := float(i - 1)
 		var center := i == 1
-		tongue.scale = Vector3.ONE if center else Vector3.ONE * 0.58
-		tongue.position = Vector3(0.15 * side, 0.0, 0.29 if center else 0.10)
-		tongue.rotation = Vector3(PI * 0.5, side * 0.22, 0.0)
-		var tint := Color(1.0, 0.49, 0.10, 0.84) if center else Color(0.98, 0.22, 0.06, 0.64)
+		tongue.scale = Vector3(0.58, 1.96, 0.58) if center else Vector3(0.25, 1.06, 0.25)
+		tongue.position = Vector3(0.22 * side, 0.0, 0.47 if center else 0.18)
+		tongue.rotation = Vector3(PI * 0.5, side * 0.5, 0.0)
+		var tint := Color(1.0, 0.41, 0.05, 0.78) if center else Color(0.98, 0.16, 0.06, 0.82)
 		tongue.material_override = _make_glow_mat(tint, 2.8)
 		_visual_root.add_child(tongue)
 

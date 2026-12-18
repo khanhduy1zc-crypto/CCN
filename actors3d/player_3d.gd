@@ -4,6 +4,7 @@ class_name Player3D
 # Articulated 3D player character with 360-degree aim, momentum physics,
 # terrain/water rules, bone-wing & flying-sword mobility, and procedural combat animations.
 
+const MeleePose := preload("res://actors3d/melee_pose.gd")
 const RigBuilderScript: GDScript = preload("res://actors3d/rig_builder_3d.gd")
 
 const ACCEL: float = 38.0
@@ -60,6 +61,9 @@ var _hover_altitude: float = 0.0
 var _landing_descent: bool = false
 var _lunge_vel: Vector3 = Vector3.ZERO
 var _lunge_timer: float = 0.0
+var _aim_marker: Node3D
+var _stride_phase: float = 0.0
+var _local_travel := Vector3.ZERO
 var _last_step_half: int = -1
 var _mesh_nodes: Array[MeshInstance3D] = []
 var _last_safe_dry_xz: Vector2 = Vector2.ZERO
@@ -101,6 +105,9 @@ func _ready() -> void:
 	_collect_meshes(visual_root)
 
 func _build_aim_chevron() -> void:
+	_aim_marker = Node3D.new()
+	_aim_marker.name = "AimMarker"
+	add_child(_aim_marker)
 	# A dark silhouette behind a split jade point stays legible on paths,
 	# grass and water. Both layers face upward in the actor's local space.
 	for outer: bool in [true, false]:
@@ -124,7 +131,7 @@ func _build_aim_chevron() -> void:
 		chevron.position = Vector3(0.0, 0.08 if outer else 0.086, 0.96)
 		if not outer:
 			chevron.scale = Vector3.ONE * 0.69
-		visual_root.add_child(chevron)
+		_aim_marker.add_child(chevron)
 
 func _collect_meshes(node: Node) -> void:
 	for child in node.get_children():
@@ -169,6 +176,9 @@ func get_air_height() -> float:
 	return maxf(0.0, global_position.y - _sample_terrain_height(global_position.x, global_position.z))
 
 func reset_motion() -> void:
+	_stride_phase = 0.0
+	_last_step_half = -1
+	_local_travel = Vector3.ZERO
 	velocity = Vector3.ZERO
 	move_input = Vector2.ZERO
 	_horizontal_vel = Vector3.ZERO
@@ -301,6 +311,9 @@ func _physics_process(delta: float) -> void:
 		target_speed = mob_speed / 24.0 if mob_speed > 30.0 else mob_speed
 
 	var rate: float = ACCEL if has_move_input else DECEL
+	# Shed momentum promptly on reversals without snapping the velocity vector.
+	if mode == "ground" and has_move_input and _horizontal_vel.dot(input_dir) < 0.0:
+		rate = DECEL * 1.45
 	_horizontal_vel = _horizontal_vel.move_toward(input_dir * target_speed, rate * delta)
 
 	if _lunge_timer > 0.0:
@@ -375,7 +388,11 @@ func _physics_process(delta: float) -> void:
 	var actually_moved: bool = (has_move_input or _horizontal_vel.length_squared() > 0.25) and actual_speed > 0.35
 
 	var target_yaw: float = atan2(facing.x, facing.z)
-	visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, minf(1.0, delta * 18.0))
+	_aim_marker.rotation.y = target_yaw
+	visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, 1.0 - exp(-22.0 * delta))
+	# Project achieved motion (including wall slides) into the turning rig's frame.
+	var travel := after_xz - before_xz
+	_local_travel = visual_root.basis.inverse() * Vector3(travel.x, 0.0, travel.y).normalized()
 
 	var air_height: float = get_air_height()
 	var anim_state: String = "walk" if actually_moved else "idle"
@@ -449,73 +466,63 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 
 	if state in ["walk", "run"]:
 		var is_run: bool = (state == "run")
-		var freq: float = (13.0 if is_run else 8.4) * clampf(speed_ratio, 0.65, 1.35)
-		anim_time += delta * freq
-		var s: float = sin(anim_time)
-		var c: float = cos(anim_time)
-		var stride_amp: float = 0.68 if is_run else 0.46
-		leg_l_rot.x = -s * stride_amp
-		leg_r_rot.x = s * stride_amp
-		shin_l_rot.x = clampf(0.18 + (c * 0.48 + 0.35) if s < 0.0 else 0.14 - s * 0.10, 0.05, 1.05) if is_run else clampf(0.12 + maxf(0.0, -c) * 0.45, 0.05, 0.72)
-		shin_r_rot.x = clampf(0.18 + (-c * 0.48 + 0.35) if s > 0.0 else 0.14 + s * 0.10, 0.05, 1.05) if is_run else clampf(0.12 + maxf(0.0, c) * 0.45, 0.05, 0.72)
-		var arm_amp: float = 0.64 if is_run else 0.40
-		arm_l_rot = Vector3(s * arm_amp, 0.0, 0.10)
-		arm_r_rot = Vector3(-s * arm_amp, 0.0, -0.10)
-		forearm_l_rot.x = -0.78 if is_run else -0.32
-		forearm_r_rot.x = -0.78 if is_run else -0.32
-		hips_y = BASE_HIPS_Y + absf(sin(anim_time)) * (0.065 if is_run else 0.032)
-		torso_rot.x = 0.22 if is_run else 0.07
-		torso_rot.y = s * (0.14 if is_run else 0.07)
-		hair_rot.x = (0.35 if is_run else 0.16) + sin(anim_time * 2.0) * 0.08
-		_check_footstep_dust(is_run)
-	elif state == "punch":
+		# One half-cycle per step. Keep phase independent of idle and attack clocks.
+		var distance: float = delta * speed_ratio * (RUN_SPEED if is_run else WALK_SPEED)
+		var step_length: float = 1.82 if is_run else 1.56
+		_stride_phase = fposmod(_stride_phase + PI * distance / step_length, TAU)
+		anim_time += PI * distance / step_length
+		var drive: float = clampf(speed_ratio, 0.0, 1.0)
+		var side: float = _local_travel.x
+		var forward: float = _local_travel.z
+		var reach: float = cos(_stride_phase) * drive
+		var lift: float = sin(_stride_phase) * drive
+		# Hips open toward travel. Shoulders and eyes track the reticle.
+		var twist: float = side * drive * 0.38
+		var swing: float = reach * forward * (0.16 if is_run else 0.10)
+		hips_rot.y = twist - swing
+		hips_rot.z = 0.04 * lift
+		var lead: float = clampf(angle_difference(visual_root.rotation.y, _aim_marker.rotation.y), -0.65, 0.65)
+		torso_rot.y = -twist + swing * 1.65 + lead * 0.45
+		torso_rot.x = forward * drive * (0.23 if is_run else 0.10)
+		torso_rot.z = -side * drive * 0.14 - hips_rot.z
+		head_rot = Vector3(-torso_rot.x * 0.6, lead * 0.55 - swing * 0.65, side * drive * 0.08)
+
+		# The passing knee folds behind the thigh even when backing up.
+		var bend: float = 0.97 if is_run else 0.67
+		shin_l_rot.x = 0.16 + maxf(0.0, -lift) * bend
+		shin_r_rot.x = 0.16 + maxf(0.0, lift) * bend
+		var stride: float = reach * forward * (0.63 if is_run else 0.44)
+		leg_l_rot.x = -stride - shin_l_rot.x * 0.52
+		leg_r_rot.x = stride - shin_r_rot.x * 0.52
+		# Limit the closing step so the boots never cross during a pure strafe.
+		var spread: float = maxf(-0.06, reach * side * 0.34)
+		leg_l_rot.z = spread
+		leg_r_rot.z = -spread
+		var pump: float = reach * (0.61 if is_run else 0.38) * forward
+		arm_l_rot = Vector3(pump, 0.0, 0.13 + absf(side) * 0.13 - side * reach * 0.09)
+		arm_r_rot = Vector3(-pump, 0.0, -arm_l_rot.z)
+		forearm_l_rot.x = -0.78 if is_run else -0.38
+		forearm_r_rot.x = forearm_l_rot.x
+		hips_y = BASE_HIPS_Y - drive * 0.048 + lift * lift * (0.064 if is_run else 0.035)
+		hair_rot.x = drive * (0.35 if is_run else 0.16) + sin(_stride_phase * 2.0) * 0.08
+		blend = 1.0 - exp(-32.0 * delta)
+	elif state in ["punch", "punch_2", "kick"]:
 		anim_time += delta * 14.0
-		var p: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var snap: float = sin(clampf(p * 1.35, 0.0, 1.0) * PI * 0.5)
-		torso_rot = Vector3(0.16, -0.58 * snap, 0.0)
-		hips_rot = Vector3(0.0, -0.22 * snap, 0.0)
-		arm_l_rot = Vector3(-1.48 * snap, -0.15, 0.12)
-		forearm_l_rot = Vector3(-0.10, 0.0, 0.0)
-		arm_r_rot = Vector3(-0.72, 0.18, -0.18)
-		forearm_r_rot = Vector3(-1.52, 0.0, 0.0)
-		leg_l_rot = Vector3(-0.22, 0.0, 0.05)
-		shin_l_rot = Vector3(0.32, 0.0, 0.0)
-		leg_r_rot = Vector3(0.28, 0.0, -0.05)
-		shin_r_rot = Vector3(0.24, 0.0, 0.0)
-		blend = fast_blend
-		_last_step_half = -1
-	elif state == "punch_2":
-		anim_time += delta * 14.0
-		var p2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var snap2: float = sin(clampf(p2 * 1.35, 0.0, 1.0) * PI * 0.5)
-		torso_rot = Vector3(0.18, 0.64 * snap2, 0.0)
-		hips_rot = Vector3(0.0, 0.25 * snap2, 0.0)
-		arm_r_rot = Vector3(-1.54 * snap2, 0.16, -0.10)
-		forearm_r_rot = Vector3(-0.08, 0.0, 0.0)
-		arm_l_rot = Vector3(-0.58, -0.18, 0.16)
-		forearm_l_rot = Vector3(-1.48, 0.0, 0.0)
-		leg_r_rot = Vector3(-0.24, 0.0, -0.05)
-		shin_r_rot = Vector3(0.30, 0.0, 0.0)
-		leg_l_rot = Vector3(0.30, 0.0, 0.05)
-		shin_l_rot = Vector3(0.22, 0.0, 0.0)
-		blend = fast_blend
-		_last_step_half = -1
-	elif state == "kick":
-		anim_time += delta * 14.0
-		var pk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var arc: float = sin(clampf(pk * 1.15, 0.0, 1.0) * PI)
-		hips_y = BASE_HIPS_Y + 0.06 * arc
-		hips_rot = Vector3(-0.10 * arc, 0.42 * arc, -0.14 * arc)
-		torso_rot = Vector3(-0.22 * arc, 0.52 * arc, 0.18 * arc)
-		leg_r_rot = Vector3(-1.62 * arc, 0.0, -0.46 * arc)
-		shin_r_rot = Vector3(0.20 * arc, 0.0, 0.0)
-		leg_l_rot = Vector3(0.14 * arc, 0.0, 0.08)
-		shin_l_rot = Vector3(0.28 * arc, 0.0, 0.0)
-		arm_l_rot = Vector3(-0.65 * arc, 0.0, 0.58 * arc)
-		forearm_l_rot = Vector3(-0.90, 0.0, 0.0)
-		arm_r_rot = Vector3(0.45 * arc, 0.0, -0.62 * arc)
-		forearm_r_rot = Vector3(-0.75, 0.0, 0.0)
-		blend = fast_blend
+		var strike := MeleePose.sample(state, 1.0 - action_timer / action_duration)
+		hips_y += strike.hips_offset
+		blend = 1.0 - exp(-strike.response * delta)
+		hips_rot = strike.hips_rot
+		torso_rot = strike.torso_rot
+		head_rot = strike.head_rot
+		hair_rot = strike.hair_rot
+		arm_l_rot = strike.arm_l_rot
+		arm_r_rot = strike.arm_r_rot
+		forearm_l_rot = strike.forearm_l_rot
+		forearm_r_rot = strike.forearm_r_rot
+		leg_l_rot = strike.leg_l_rot
+		leg_r_rot = strike.leg_r_rot
+		shin_l_rot = strike.shin_l_rot
+		shin_r_rot = strike.shin_r_rot
 		_last_step_half = -1
 	elif state == "cast":
 		anim_time += delta * 10.0
@@ -799,16 +806,25 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	_sword_mount.position.y = lerpf(_sword_mount.position.y, sword_y, blend)
 	_sword_mount.rotation = _sword_mount.rotation.lerp(sword_rot, blend)
 
+	if state in ["walk", "run"]:
+		_check_footstep_dust(state == "run")
+
 func _check_footstep_dust(is_run: bool) -> void:
-	var step_half: int = int(floor(anim_time / PI))
+	var step_half: int = int(floor(_stride_phase / PI))
+	if _last_step_half < 0:
+		_last_step_half = step_half
+		return
 	if step_half == _last_step_half:
 		return
 	_last_step_half = step_half
-	_spawn_footstep_dust(1.15 if is_run else 0.85)
+	var shin: Node3D = _shin_l if step_half == 0 else _shin_r
+	var contact: Vector3 = shin.to_global(Vector3(0.0, -0.345, 0.032))
+	contact.y = _sample_terrain_height(contact.x, contact.z)
+	_spawn_footstep_dust(1.15 if is_run else 0.85, contact)
 
-func _spawn_footstep_dust(puff_scale: float = 0.9) -> void:
+func _spawn_footstep_dust(puff_scale: float = 0.9, contact: Vector3 = global_position) -> void:
 	if world != null and world.has_method("spawn_dust"):
-		world.spawn_dust(global_position, puff_scale)
+		world.spawn_dust(contact, puff_scale)
 		return
 	var parent_node: Node = get_parent()
 	if parent_node == null:
@@ -827,7 +843,7 @@ func _spawn_footstep_dust(puff_scale: float = 0.9) -> void:
 	puff.material_override = mat
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent_node.add_child(puff)
-	puff.global_position = global_position + Vector3(0.0, 0.08, 0.0) - facing * 0.18
+	puff.global_position = contact + Vector3(0.0, 0.08, 0.0)
 	var tw := puff.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(puff, "scale", Vector3.ONE * 1.9, 0.28)

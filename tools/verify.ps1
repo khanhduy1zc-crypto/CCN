@@ -47,6 +47,7 @@ try {
         "res://tests/story_boss_progression_runtime.gd",
         "res://tests/chapter6_map_models_runtime.gd",
         "res://tests/aerial_combat_animation_runtime.gd",
+        "res://tests/directional_motion_runtime.gd",
         "res://tests/gameplay_regressions_runtime.gd",
         "res://tests/hud_interaction_runtime.gd",
         "res://tests/save_roundtrip_runtime.gd",

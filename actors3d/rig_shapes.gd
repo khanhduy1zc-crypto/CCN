@@ -42,12 +42,12 @@ static func silk_panel(side: float, front: bool, robe: Color, trim: Color, lengt
 		var t: float = ROWS[row]
 		for col in STEPS + 1:
 			var u := float(col) / STEPS
-			var angle := lerpf(-0.065 + (t * 0.15 if front else 0.0), PI * 0.53, u)
+			var angle := lerpf(-0.065 + (t * 0.28 if front else 0.0), PI * 0.53, u)
 			var pleat := cos(u * TAU * 4.0)
 			var fold := pleat * t * 0.016
-			var drop := length * (0.87 if front else 1.0) * (1.0 - 0.12 * u)
+			var drop := length * (0.87 if front else 1.0) * (1.0 - 0.24 * u * u)
 			var y := 0.054 - t * drop
-			var x := sin(angle) * (0.232 + 0.089 * t + fold) * side
+			var x := sin(angle) * (0.232 + 0.122 * t * t + fold) * side
 			var z := cos(angle) * (0.184 + 0.079 * t + fold) * (1.0 if front else -1.0)
 			if not front:
 				z -= t * t * 0.078

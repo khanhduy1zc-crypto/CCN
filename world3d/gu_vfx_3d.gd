@@ -5,6 +5,7 @@ const DURATIONS: Dictionary = {
 	"punch": 0.24,
 	"punch_2": 0.24,
 	"kick": 0.30,
+	"melee_contact": 0.15,
 	"moon_muzzle": 0.20,
 	"moon_impact": 0.30,
 	"moon_trail": 0.16,
@@ -15,6 +16,7 @@ const DURATIONS: Dictionary = {
 	"jade_activate": 0.38,
 	"jade_shatter": 0.34,
 	"heal_bloom": 0.50,
+	"essence_bloom": 0.50,
 	"speed_burst": 0.34,
 	"speed_afterimage": 0.26,
 	"scout_pulse": 0.58,
@@ -27,6 +29,7 @@ const DURATIONS: Dictionary = {
 
 # Geometry is shared across repeated casts. Each instance fades independently.
 static var _blades: Dictionary[Vector4, ArrayMesh] = {}
+static var _facet: SphereMesh
 static var _halo: GradientTexture2D
 
 var kind: String = "moon_muzzle"
@@ -65,8 +68,11 @@ func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_
 	if flat.length_squared() > 0.0001:
 		flat = flat.normalized()
 		_root.rotation.y = atan2(-flat.x, -flat.z)
-	if kind in ["punch", "punch_2", "kick", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail"]:
+	if kind in ["punch", "punch_2", "kick", "melee_contact", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail"]:
 		_root.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
+	# Self casts arrive at the torso. Their geometry is measured from the feet.
+	if kind in ["speed_burst", "jade_activate", "jade_shatter", "strength_burst", "sword_launch", "wing_launch"]:
+		_root.position.y = -0.78
 	_build_effect()
 	_update_visuals(0.0)
 
@@ -214,6 +220,8 @@ func _build_effect() -> void:
 	match kind:
 		"punch", "punch_2", "kick":
 			_build_melee_arc()
+		"melee_contact":
+			_build_melee_contact()
 		"moon_muzzle":
 			_build_moon_muzzle()
 		"moon_impact":
@@ -234,6 +242,8 @@ func _build_effect() -> void:
 			_build_jade_shatter()
 		"heal_bloom":
 			_build_heal_bloom()
+		"essence_bloom":
+			_build_essence_bloom()
 		"speed_burst":
 			_build_speed_burst()
 		"speed_afterimage":
@@ -279,30 +289,42 @@ func _add_flash(at: Vector3, tint: Color, reach: float) -> void:
 		var tilt := Vector3(-0.68, 0.0, 0.26 + float(i) * PI * 0.5)
 		_add_piece(ray, tint, at, tilt, Vector3.ONE, Vector3.ONE * 0.08, Vector3.ZERO, Vector3.ZERO, 2.6)
 
+# Unit octahedron. Scale the long axis to form glints, leaves, or crystal faces.
+static func facet_mesh() -> SphereMesh:
+	if _facet == null:
+		_facet = SphereMesh.new()
+		_facet.radial_segments = 4
+		_facet.rings = 1
+	return _facet
+
+func _build_melee_contact() -> void:
+	var tint := Color("ffad37") if empowered else Color("98f9ef")
+	for i in range(5):
+		var angle := TAU * i / 5.0
+		var dir := Vector3(cos(angle), sin(angle), -0.65).normalized()
+		var rot := Vector3(0, 0, angle - PI * 0.5)
+		var size := Vector3(0.13, 0.67 if empowered else 0.53, 0.13)
+		var color := Color("fff6ce") if i % 2 == 0 else tint
+		_add_piece(facet_mesh(), color, dir * 0.18, rot, size, size * 0.12, dir * 3.8)
+
 func _build_melee_arc() -> void:
-	var is_kick: bool = kind == "kick"
-	var flip: float = -1.0 if kind == "punch_2" else 1.0
-	var base_col: Color = Color(0.98, 0.86, 0.45, 0.90) if is_kick else (Color(0.62, 0.96, 0.95, 0.88) if kind == "punch_2" else Color(0.78, 0.96, 0.86, 0.85))
-	var reach_r: float = 1.45 if is_kick else (1.12 if kind == "punch_2" else 0.98)
-	var arc_y: float = 0.0 if is_kick else 0.16
-	var tilt: Vector3 = Vector3(0.12 if is_kick else 0.25 * flip, 0.0, 0.28 * flip if not is_kick else 0.08)
-	_add_crescent_arc(reach_r, 2.2 if is_kick else 1.75, 7, 0.16 if is_kick else 0.12, base_col, Vector3(0.0, arc_y, -0.35), tilt, Vector3.ONE * 0.72, Vector3.ONE * 1.38, Vector3(0.0, 0.0, -1.6), flip * 2.6, 2.4)
-	_add_crescent_arc(reach_r * 0.86, 1.85 if is_kick else 1.45, 6, 0.08, Color(0.96, 0.94, 0.82, 0.65), Vector3(0.0, arc_y - 0.06, -0.40), tilt * 0.7, Vector3.ONE * 0.68, Vector3.ONE * 1.32, Vector3(0.0, 0.0, -1.9), flip * 3.1, 2.0)
-	_add_torus(0.79, 0.84, Color(base_col.r, base_col.g, base_col.b, 0.32), Vector3(0.0, arc_y * 0.55, -0.65), tilt * 0.5, Vector3.ONE * 0.55, Vector3.ONE * (1.7 if is_kick else 1.3), 1.8)
-	for sp_i in range(3):
-		var sp_ang: float = lerpf(-0.6, 0.6, float(sp_i) / 2.0)
-		var spark := BoxMesh.new()
-		spark.size = Vector3(0.05, 0.05, 0.24)
-		_add_piece(spark, Color(1.0, 0.94, 0.76, 0.85), Vector3(sin(sp_ang) * 0.4, arc_y, -0.85), Vector3(0.0, -sp_ang, 0.0), Vector3.ONE, Vector3.ONE * 0.25, Vector3(sin(sp_ang) * 1.8, 0.4, -2.6), Vector3.ZERO, 2.6)
-	_add_flash(Vector3(0, arc_y, -0.95), Color(1.0, 0.98, 0.82), 0.6)
-	_add_light(base_col, 1.8, 3.6, Vector3(0.0, arc_y, -0.8))
+	var kick := kind == "kick"
+	var flip := -1.0 if kind == "punch_2" else 1.0
+	var tint := Color("ffcb61") if kick else Color("86f5ec")
 	if empowered:
-		var bronze := Color(0.86, 0.44, 0.10, 0.82)
-		var gold := Color(1.0, 0.74, 0.22, 0.94)
-		_add_crescent_arc(reach_r * 1.28, 2.4, 8, 0.22, bronze, Vector3(0.0, arc_y, -0.45), tilt, Vector3.ONE * 0.78, Vector3.ONE * 1.56, Vector3(0.0, 0.0, -2.0), flip * 2.2, 2.8)
-		_add_crescent_arc(reach_r * 1.18, 2.15, 7, 0.14, gold, Vector3(0.0, arc_y + 0.05, -0.48), tilt, Vector3.ONE * 0.80, Vector3.ONE * 1.50, Vector3(0.0, 0.0, -2.0), flip * 2.2, 3.2)
-		_add_torus(0.97, 1.02, Color(gold, 0.48), Vector3(0.0, 0.25, -0.55), Vector3.ZERO, Vector3.ONE * 0.65, Vector3.ONE * 1.95, 2.5)
-		_add_light(gold, 2.6, 4.8, Vector3(0.0, arc_y, -1.0))
+		tint = Color("ff8e28")
+	var radius := 1.20 if kick else 0.98
+	var span := 2.35 if kick else 1.85
+	var width := 0.20 if empowered else 0.14
+	var tilt := Vector3(0.08, -flip * 0.57, flip * (0.14 if kick else 0.4))
+	var origin := Vector3(0, 0, 0.16)
+	var vel := Vector3.FORWARD * 0.58
+	var spin := flip * 1.25 / duration
+	_add_crescent_arc(radius, span, 8, width, Color(tint, 0.62), origin, tilt, Vector3.ONE * 0.74, Vector3.ONE * 1.14, vel, spin)
+	_add_crescent_arc(radius + 0.02, span * 0.92, 8, 0.036, Color(1, 1, 0.9, 0.78), origin, tilt, Vector3.ONE * 0.74, Vector3.ONE * 1.14, vel, spin)
+	if empowered:
+		_add_crescent_arc(radius * 0.7, span, 7, 0.09, Color(1, 0.8, 0.22, 0.58), origin, tilt, Vector3.ONE * 0.74, Vector3.ONE * 1.14, vel, spin * 0.85)
+		_add_light(tint, 1.5, 3.6, Vector3.FORWARD * 0.75)
 
 func _build_moon_muzzle() -> void:
 	var cyan := Color(0.45, 0.92, 0.99, 0.90)
@@ -322,14 +344,14 @@ func _build_moon_muzzle() -> void:
 	_add_light(cyan, 1.8, 3.5, Vector3(0.0, 0.1, -0.2))
 
 func _build_moon_impact() -> void:
-	var cyan := Color(0.48, 0.93, 0.99, 0.92)
+	var cyan := Color(0.12, 0.71, 1, 0.92)
 	var ice := Color(0.94, 1.0, 1.0, 0.96)
-	_add_torus(0.52, 0.56, Color(cyan, 0.6), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
+	_add_torus(0.532, 0.56, Color(cyan, 0.38), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
 	_add_halo(Vector3.ZERO, Color(cyan, 0.55), 2.0)
 	_add_flash(Vector3.ZERO, ice, 1.6)
 	for side in [-1.0, 1.0]:
-		var tilt := Vector3(0.18, side * PI * 0.5, 0.0)
-		_add_crescent_arc(0.70, 2.4, 6, 0.12, ice, Vector3.ZERO, tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
+		var tilt := Vector3(0.42, side * PI * 0.5, 0.0)
+		_add_crescent_arc(0.70, 2.5, 7, 0.16, ice, Vector3.ZERO, tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
 	var shard := _small_sphere()
 	shard.radius = 0.045
 	shard.height = 0.44
@@ -341,8 +363,8 @@ func _build_moon_impact() -> void:
 	_add_light(cyan, 2.5, 4.8, Vector3(0.0, 0.2, 0.0))
 
 func _build_moon_trail() -> void:
-	var cyan := Color(0.45, 0.90, 0.98, 0.45)
-	_add_crescent_arc(0.36, 1.8, 5, 0.07, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.9, Vector3.ONE * 0.45, Vector3(0.0, 0.0, 0.8), 0.0, 2.0)
+	var cyan := Color(0.20, 0.74, 1.0, 0.50)
+	_add_crescent_arc(0.57, 2.15, 6, 0.09, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.9, Vector3.ONE * 0.45, Vector3(0.0, 0.0, 0.8), 0.0, 2.0)
 
 func _build_fire_muzzle() -> void:
 	var orange := Color(1.0, 0.52, 0.12, 0.34)
@@ -366,10 +388,11 @@ func _build_fire_impact() -> void:
 	var gold := Color(1.0, 0.78, 0.24, 0.95)
 	_add_halo(Vector3.ZERO, Color(1.0, 0.34, 0.07, 0.95), 2.8)
 	_add_flash(Vector3.ZERO, Color(1, 0.96, 0.65), 2.0)
-	_add_torus(0.52, 0.56, Color(gold, 0.65), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.3, 2.6)
+	# A rising spray with an incandescent center, distinct from the moon ripple.
+	_add_piece(facet_mesh(), gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.74, Vector3(0.05, 1.15, 0.05), Vector3.UP * 1.7)
 	var ember := _small_sphere()
-	ember.radius = 0.075
-	ember.height = 0.55
+	ember.radius = 0.12
+	ember.height = 0.82
 	for i in range(8):
 		var a: float = float(i) * (TAU / 8.0) + randf_range(-0.22, 0.22)
 		var radial := Vector3(cos(a), 0.0, sin(a))
@@ -379,26 +402,24 @@ func _build_fire_impact() -> void:
 	_add_light(gold, 3.2, 5.5, Vector3(0.0, 0.25, 0.0))
 
 func _build_fire_trail() -> void:
-	var orange := Color(0.98, 0.42, 0.12, 0.78)
-	var gold := Color(1.0, 0.82, 0.30, 0.88)
 	for i in range(2):
-		var ember := _small_sphere()
-		ember.radius = 0.09 if i == 0 else 0.055
-		ember.height = ember.radius * 2.0
-		_add_piece(ember, orange if i == 0 else gold, Vector3(randf_range(-0.08, 0.08), 0.0, 0.08 * float(i)), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.25, Vector3(randf_range(-0.3, 0.3), randf_range(0.7, 1.4), 0.6), Vector3.ZERO, 2.6)
+		var side := float(i * 2 - 1)
+		var tint := Color("ff5016af") if i == 0 else Color("ffbf35dc")
+		var size := Vector3(0.14, 0.85, 0.14) if i == 0 else Vector3(0.08, 0.46, 0.08)
+		var velocity := Vector3(side * randf_range(0.2, 0.8), randf_range(0.65, 1.8), 0.75)
+		_add_piece(facet_mesh(), tint, Vector3(side * 0.065, 0, 0), Vector3(1.48, 0, 0), size, size * 0.16, velocity)
 
 func _build_strength_burst() -> void:
 	var bronze := Color(0.88, 0.46, 0.12, 0.88)
 	var gold := Color(1.0, 0.82, 0.28, 0.94)
-	_add_torus(0.55, 0.72, bronze, Vector3(0.0, 0.12, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.6, 2.5)
+	_add_torus(0.62, 0.72, bronze, Vector3(0.0, 0.12, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.6, 2.5)
 	_add_torus(0.38, 0.50, gold, Vector3(0.0, 0.30, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.1, 2.9)
 	for i in range(8):
 		var a: float = float(i) * (TAU / 8.0)
-		var pillar := BoxMesh.new()
-		pillar.size = Vector3(0.09, 0.85, 0.09)
+		var size := Vector3(0.2, 0.85, 0.2)
 		var orig := Vector3(cos(a) * 0.65, 0.35, sin(a) * 0.65)
 		var vel := Vector3(cos(a) * 0.6, randf_range(2.6, 4.2), sin(a) * 0.6)
-		_add_piece(pillar, gold if i % 2 == 0 else bronze, orig, Vector3.ZERO, Vector3.ONE, Vector3(0.4, 1.5, 0.4), vel, Vector3.ZERO, 2.8)
+		_add_piece(facet_mesh(), gold if i % 2 == 0 else bronze, orig, Vector3(0, -a, -0.23), size, size * Vector3(0.4, 1.5, 0.4), vel, Vector3.ZERO, 2.8, (i % 2) * 0.14)
 	_add_light(gold, 2.5, 5.0, Vector3(0.0, 0.9, 0.0))
 
 func _build_jade_activate() -> void:
@@ -414,47 +435,56 @@ func _build_jade_activate() -> void:
 	_add_piece(shell, Color(0.35, 0.94, 0.72, 0.24), Vector3(0.0, 0.95, 0.0), Vector3.ZERO, Vector3.ONE * 0.7, Vector3.ONE * 1.15, Vector3.ZERO, Vector3(0.0, 2.4, 0.0), 1.8)
 	for i in range(6):
 		var a: float = float(i) * (TAU / 6.0)
-		var crystal := BoxMesh.new()
-		crystal.size = Vector3(0.11, 0.28, 0.11)
-		_add_piece(crystal, jade, Vector3(cos(a) * 0.85, 0.95, sin(a) * 0.85), Vector3(0.0, -a, 0.2), Vector3.ONE, Vector3.ONE * 0.4, Vector3(0.0, 1.2, 0.0), Vector3(0.0, 3.0, 0.0), 2.8)
+		var size := Vector3(0.12, 1.12, 0.68)
+		_add_piece(facet_mesh(), Color(jade, 0.64), Vector3(cos(a), 0.85, sin(a)) * 0.9, Vector3(0, -a, 0), size * 0.2, size, Vector3.UP * 0.6)
 	_add_light(jade, 2.2, 4.5, Vector3(0.0, 1.0, 0.0))
 
 func _build_jade_shatter() -> void:
 	var jade := Color(0.46, 0.98, 0.76, 0.92)
 	var deep_jade := Color(0.24, 0.84, 0.58, 0.86)
-	_add_torus(0.65, 0.80, jade, Vector3(0.0, 0.95, 0.0), Vector3.ZERO, Vector3.ONE * 0.7, Vector3.ONE * 2.1, 2.5)
+	_add_torus(0.72, 0.80, jade, Vector3(0.0, 0.95, 0.0), Vector3.ZERO, Vector3.ONE * 0.7, Vector3.ONE * 2.1, 2.5)
 	for i in range(8):
 		var a: float = float(i) * (TAU / 8.0) + randf_range(-0.15, 0.15)
-		var shard := BoxMesh.new()
-		shard.size = Vector3(0.14, 0.28, 0.06)
+		var size := Vector3(0.28, 0.62, 0.13)
 		var vel := Vector3(cos(a) * randf_range(2.4, 4.2), randf_range(0.5, 2.2), sin(a) * randf_range(2.4, 4.2))
-		_add_piece(shard, jade if i % 2 == 0 else deep_jade, Vector3(cos(a) * 0.5, 0.95, sin(a) * 0.5), Vector3(randf(), a, randf()), Vector3.ONE, Vector3.ONE * 0.35, vel, Vector3(5.0, -4.0, 6.0), 2.8)
+		_add_piece(facet_mesh(), jade if i % 2 == 0 else deep_jade, Vector3(cos(a) * 0.5, 0.95, sin(a) * 0.5), Vector3(randf(), a, randf()), size, size * 0.35, vel, Vector3(5.0, -4.0, 6.0), 2.8)
 	_add_light(jade, 2.4, 4.5, Vector3(0.0, 1.0, 0.0))
 
 func _build_heal_bloom() -> void:
-	var green := Color(0.40, 0.96, 0.62, 0.88)
-	var gold := Color(0.96, 0.88, 0.42, 0.90)
-	_add_torus(0.55, 0.68, green, Vector3(0.0, 0.18, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.2, 2.3)
-	_add_torus(0.42, 0.52, gold, Vector3(0.0, 0.55, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 1.9, 2.4, 0.12)
+	var leaf := Color("75ee59dd")
+	var light := Color("ecff98ec")
+	_add_torus(0.55, 0.60, leaf, Vector3.DOWN * 0.34, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.0)
+	_add_halo(Vector3.UP * 0.28, Color(leaf, 0.44), 2.1)
 	for i in range(8):
-		var a: float = float(i) * (TAU / 8.0)
-		var petal := BoxMesh.new()
-		petal.size = Vector3(0.12, 0.22, 0.04)
-		var orig := Vector3(cos(a) * randf_range(0.35, 0.85), 0.25, sin(a) * randf_range(0.35, 0.85))
-		var vel := Vector3(cos(a) * 0.45, randf_range(1.8, 3.0), sin(a) * 0.45)
-		_add_piece(petal, green if i % 2 == 0 else gold, orig, Vector3(0.3, -a, 0.0), Vector3.ONE, Vector3.ONE * 0.45, vel, Vector3(0.0, 3.5, 1.5), 2.5)
-	_add_light(green, 2.0, 4.5, Vector3(0.0, 0.9, 0.0))
+		var a := TAU * i / 8.0
+		var radial := Vector3(cos(a), 0, sin(a))
+		var petal := Vector3(0.07, 0.55, 0.3)
+		var vel := radial * 0.7 + Vector3.UP * (2.1 if i % 2 == 1 else 3.2)
+		_add_piece(facet_mesh(), leaf if i % 2 == 1 else light, radial * 0.46, Vector3(0, -a, -1.12), petal, petal * 0.54, vel, Vector3(0, 2.8, 1.9), 2.5, (i % 2) * 0.16)
+	_add_light(leaf, 2.0, 4.5, Vector3.UP * 0.45)
+
+func _build_essence_bloom() -> void:
+	var blue := Color("52beffdb")
+	var violet := Color("b5a0ffdd")
+	for i in range(3):
+		var tilt := Vector3(0.22, TAU * i / 3.0, 0)
+		_add_crescent_arc(1.1, 1.9, 7, 0.12, blue if i == 0 else violet, Vector3.ZERO, tilt, Vector3.ONE, Vector3.ONE * 0.28, Vector3.UP * 1.1, 5.5)
+	_add_halo(Vector3.UP * 0.5, Color(blue, 0.5), 1.9)
+	_add_light(blue, 1.8, 4.0, Vector3.UP * 0.45)
 
 func _build_speed_burst() -> void:
 	var sky := Color(0.48, 0.84, 1.0, 0.90)
 	var violet := Color(0.68, 0.54, 0.98, 0.84)
-	_add_torus(0.55, 0.68, sky, Vector3(0.0, 0.18, 0.0), Vector3.ZERO, Vector3.ONE * 0.5, Vector3.ONE * 2.3, 2.4)
-	_add_torus(0.40, 0.50, violet, Vector3(0.0, 0.65, 0.0), Vector3(0.25, 0.0, 0.0), Vector3.ONE * 0.5, Vector3.ONE * 1.8, 2.4)
+	for side in [-1.0, 1.0]:
+		var tilt := Vector3(0.12, side * PI * 0.5, side * 0.48)
+		var origin := Vector3(side * 0.22, 0.7, 0)
+		_add_crescent_arc(0.7, 2.9, 7, 0.14, violet, origin, tilt, Vector3.ONE * 0.55, Vector3(2, 1, 1), Vector3.BACK * 2.2)
 	for i in range(7):
-		var lateral: float = lerpf(-0.7, 0.7, float(i) / 6.0)
-		var streak := BoxMesh.new()
-		streak.size = Vector3(0.06, 0.06, randf_range(0.65, 1.15))
-		_add_piece(streak, sky if i % 2 == 0 else violet, Vector3(lateral, randf_range(0.4, 1.4), 0.0), Vector3.ZERO, Vector3.ONE, Vector3(0.4, 0.4, 1.4), Vector3(0.0, 0.0, randf_range(3.5, 5.5)), Vector3.ZERO, 2.6)
+		var lateral := lerpf(-0.7, 0.7, float(i) / 6.0)
+		var size := Vector3(0.095, randf_range(0.9, 1.65), 0.095)
+		var at := Vector3(lateral, randf_range(0.4, 1.4), 0)
+		var vel := Vector3.BACK * randf_range(3.5, 5.5)
+		_add_piece(facet_mesh(), sky if i % 2 == 0 else violet, at, Vector3(PI * 0.5, 0, 0), size, size * Vector3(0.4, 1.4, 0.4), vel)
 	_add_light(sky, 1.8, 4.0, Vector3(0.0, 0.8, 0.0))
 
 func _build_speed_afterimage() -> void:
@@ -483,26 +513,28 @@ func _build_sword_launch() -> void:
 	var cyan := Color(0.68, 0.95, 1.0, 0.92)
 	var core := Color(0.96, 1.0, 1.0, 0.96)
 	_add_torus(0.50, 0.62, cyan, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.2, 2.6)
-	var blade := BoxMesh.new()
-	blade.size = Vector3(0.14, 1.65, 0.05)
-	_add_piece(blade, core, Vector3(0.0, 0.9, 0.0), Vector3.ZERO, Vector3.ONE * 0.7, Vector3(0.45, 1.45, 0.45), Vector3(0.0, 2.6, 0.0), Vector3(0.0, 4.0, 0.0), 3.0)
-	for i in range(4):
-		var a: float = float(i) * (TAU / 4.0) + 0.4
-		var shard := BoxMesh.new()
-		shard.size = Vector3(0.08, 0.32, 0.08)
-		_add_piece(shard, cyan, Vector3(cos(a) * 0.55, 0.4, sin(a) * 0.55), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.4, Vector3(cos(a) * 1.0, randf_range(2.2, 3.6), sin(a) * 1.0), Vector3.ZERO, 2.6)
+	var blade := Vector3(0.25, 2.1, 0.12)
+	var lift := Vector3.UP * 2.6
+	_add_piece(facet_mesh(), core, Vector3.UP, Vector3.ZERO, blade * 0.7, blade, lift)
+	var guard := Vector3(0.11, 0.95, 0.12)
+	_add_piece(facet_mesh(), cyan, Vector3.UP * 0.74, Vector3(0, 0, PI * 0.5), guard, guard * 0.75, lift)
+	for i in range(3):
+		var a := TAU * i / 3.0 + 0.4
+		var radial := Vector3(cos(a), 0, sin(a))
+		var size := Vector3(0.11, 0.7, 0.11)
+		_add_piece(facet_mesh(), cyan, radial * 0.55 + Vector3.UP * 0.4, Vector3.ZERO, size, size * 0.4, radial + Vector3.UP * randf_range(2.2, 3.6))
 	_add_light(cyan, 2.2, 4.5, Vector3(0.0, 1.0, 0.0))
 
 func _build_wing_launch() -> void:
 	var white := Color(0.94, 0.96, 0.90, 0.88)
 	var sky := Color(0.76, 0.92, 0.96, 0.80)
-	_add_torus(0.55, 0.68, white, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.4, 2.2)
-	_add_torus(0.40, 0.50, sky, Vector3(0.0, 0.65, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 1.85, 2.2)
-	for i in range(6):
-		var a: float = float(i) * (TAU / 6.0)
-		var feather := BoxMesh.new()
-		feather.size = Vector3(0.10, 0.03, 0.34)
-		_add_piece(feather, white if i % 2 == 0 else sky, Vector3(cos(a) * 0.45, 0.85, sin(a) * 0.45), Vector3(0.25, -a, 0.0), Vector3.ONE, Vector3.ONE * 0.5, Vector3(cos(a) * 2.2, randf_range(0.6, 1.8), sin(a) * 2.2), Vector3(1.5, 2.0, 1.5), 2.0)
+	for side in [-1.0, 1.0]:
+		for i in range(4):
+			var size := Vector3(0.26, 1.65 - i * 0.21, 0.14)
+			var base := Vector3(0.42 * side, 0.95 - i * 0.11, 0)
+			var tilt := Vector3(0, 0, -side * (0.78 + i * 0.27))
+			var vel := Vector3(2.5 * side, 1.7 - i * 0.32, 0)
+			_add_piece(facet_mesh(), white if i % 2 == 0 else sky, base, tilt, size * 0.44, size, vel, Vector3(0, 0, side * 0.68))
 
 func _build_flight_trail() -> void:
 	var trail := Color(0.84, 0.96, 0.98, 0.62)

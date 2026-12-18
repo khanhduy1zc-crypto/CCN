@@ -49,6 +49,10 @@ var qa_mobility_session: bool = false
 var melee_combo_step: int = 0
 var melee_combo_timer: float = 0.0
 var melee_cooldown: float = 0.0
+var _strike_fx: String = ""
+var _strike_direction: Vector3
+var _strike_contact: Vector3
+var _strike_empowered: bool
 var _shake_timer: float = 0.0
 var _shake_intensity: float = 0.0
 var _trail_fx_timer: float = 0.0
@@ -290,6 +294,8 @@ func _process(delta: float) -> void:
 			save_data.cultivation.tick(delta)
 		return
 	elapsed += delta
+	if not _strike_fx.is_empty():
+		_update_strike_fx()
 	stun_timer = maxf(0.0, stun_timer - delta)
 	melee_cooldown = maxf(0.0, melee_cooldown - delta)
 	if melee_combo_timer > 0.0:
@@ -638,7 +644,6 @@ func perform_melee_combo() -> String:
 		_notice("Đang hấp thu nguyên thạch")
 		return ""
 	var step: int = melee_combo_step
-	var anim_action: String = "kick" if step == 2 else ("punch_2" if step == 1 else "punch")
 	var fx_action: String = "kick" if step == 2 else ("punch_2" if step == 1 else "punch")
 	var power: float = 12.5 if step == 2 else (8.5 if step == 1 else 7.0)
 	var reach: float = 3.8 if step == 2 else 2.8
@@ -646,7 +651,7 @@ func perform_melee_combo() -> String:
 	melee_combo_timer = 1.0
 	melee_cooldown = 0.34 if step == 2 else 0.24
 	if is_instance_valid(player):
-		player.action(anim_action, true)
+		player.action(fx_action, true)
 	_apply_melee_hit(fx_action, power, reach)
 	return fx_action
 
@@ -695,7 +700,12 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 				landed = true
 	else:
 		var dir: Vector3 = player.facing
-		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.95, 0.0) + dir * 1.1, fx_action, dir, empowered)
+		# Resolve gameplay immediately. Cue the visible impact on full extension.
+		_strike_fx = fx_action
+		_strike_direction = dir
+		_strike_contact = Vector3.INF
+		_strike_empowered = empowered
+		var nearest := INF
 		for enemy in active_enemies:
 			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
 				continue
@@ -704,11 +714,30 @@ func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> voi
 			var dir_xz := Vector2(diff.x, diff.z).normalized()
 			var face_xz := Vector2(dir.x, dir.z).normalized()
 			if xz_dist < reach and absf(diff.y) < 3.0 and (xz_dist < 0.9 or dir_xz.dot(face_xz) > 0.25):
+				if xz_dist < nearest:
+					nearest = xz_dist
+					_strike_contact = enemy.global_position + Vector3.UP * 0.85 - dir * 0.25
 				enemy.take_hit(power)
-				landed = true
 	if landed:
-		_shake_intensity = 0.32 if fx_action == "kick" else 0.18
-		_shake_timer = SHAKE_DURATION
+		_shake_on_hit(fx_action)
+
+func _update_strike_fx() -> void:
+	if player.active_action != _strike_fx or mobility.active():
+		_strike_fx = ""
+		return
+	var phase: float = 1.0 - player.action_timer / player.action_duration
+	if phase < PlayerScript.MeleePose.contact_phase(_strike_fx):
+		return
+	var origin: Vector3 = player.global_position + Vector3.UP * 0.95 + _strike_direction * 0.75
+	GuVfx3DScript.spawn(actors_root, origin, _strike_fx, _strike_direction, _strike_empowered)
+	if _strike_contact.is_finite():
+		GuVfx3DScript.spawn(actors_root, _strike_contact, "melee_contact", _strike_direction, _strike_empowered)
+		_shake_on_hit(_strike_fx)
+	_strike_fx = ""
+
+func _shake_on_hit(action: String) -> void:
+	_shake_intensity = 0.32 if action == "kick" else 0.18
+	_shake_timer = SHAKE_DURATION
 
 func perform_action(action_id: String) -> void:
 	if dialog_open and (action_id != "absorb" or not _aperture_active()):
@@ -721,7 +750,7 @@ func perform_action(action_id: String) -> void:
 			if stun_timer > 0.0 or melee_cooldown > 0.0:
 				return
 			melee_cooldown = 0.34 if action_id == "kick" else 0.24
-			player.action(action_id)
+			player.action(action_id, true)
 			var power: float = 11.0 if action_id == "kick" else 7.0
 			var reach: float = 3.6 if action_id == "kick" else 2.6
 			_apply_melee_hit(action_id, power, reach)
@@ -1087,9 +1116,9 @@ func use_gu(slot: int) -> void:
 			player.action("cast")
 			_notice("Cường Lực Cổ: tăng sức đánh 16s")
 		"heal", "restore_essence":
-			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom")
-			player.action("cast")
 			var heal := effect_key == "heal"
+			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.6, 0.0), "heal_bloom" if heal else "essence_bloom")
+			player.action("cast")
 			var gain := "+%d HP" % (save_data.hp - prior_hp) if heal else "+%.1f chân nguyên" % (save_data.cultivation.essence - prior_essence)
 			var ink := Color(0.45, 0.96, 0.62) if heal else Color(0.38, 0.85, 0.96)
 			DamagePopup3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 2.35, 0.0), gain, ink)
@@ -1225,6 +1254,7 @@ func damage_player(amount: int, attack_reach: String = "ground") -> void:
 		save_data.hp = save_data.max_hp
 		if mobility.active():
 			mobility.end("defeat", world, Vector2(player.global_position.x, player.global_position.z))
+		_strike_fx = ""
 		player.reset_motion()
 		player.global_position = world.spawn_point("start")
 		stun_timer = 0.0
@@ -1362,6 +1392,7 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 	if not entering_cavern and entry_key == "from_cavern":
 		target_pos = Vector3(0.0, world.get_walkable_height(0.0, -89.0), -89.0)
 	if player != null:
+		_strike_fx = ""
 		player.reset_motion()
 		player.global_position = target_pos
 	var zone_info: Dictionary = world.get_zone_at(target_pos)

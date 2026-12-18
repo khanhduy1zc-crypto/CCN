@@ -152,23 +152,28 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	silk.vertex_color_use_as_albedo = true
 	silk.vertex_color_is_srgb = true
 	var panels: Array[MeshInstance3D] = []
-	var length := 0.65 if prop_role in ["elder", "hero", "cultivator"] else 0.51
-	_add_mesh(hips, "RobePelvisWrap", _cyl(0.205, 0.220, 0.14, 14), robe_dark_mat, Vector3(0.0, 0.015, 0.0), Vector3.ZERO, true, Vector3(1.08, 1.0, 0.85))
+	var hero := prop_role == "hero"
+	var waist := Node3D.new()
+	waist.name = "Waist"
+	hips.add_child(waist)
+	if hero:
+		waist.scale = Vector3(0.79, 1, 0.87)
+	var length := 0.735 if hero else 0.65 if prop_role in ["elder", "hero", "cultivator"] else 0.51
+	_add_mesh(waist, "RobePelvisWrap", _cyl(0.205, 0.220, 0.14, 14), robe_dark_mat, Vector3(0.0, 0.015, 0.0), Vector3.ZERO, true, Vector3(1.08, 1.0, 0.85))
 	for side: float in [1.0, -1.0]:
 		for front: bool in [true, false]:
 			var panel := Shapes.silk_panel(side, front, robe_col, trim_col, length)
 			var label := ("Front" if front else "Back") + ("L" if side > 0.0 else "R")
-			panels.append(_add_mesh(hips, "RobeTail" + label, panel, silk))
+			panels.append(_add_mesh(waist, "RobeTail" + label, panel, silk))
 
 	# Layered Waist Sash + Gold/Jade Belt Buckle + Ngoc Bai Token + Twin Silk Sash Ribbons
-	_add_mesh(hips, "WaistSash", _cyl(0.218, 0.224, 0.105, 14), sash_mat, Vector3(0.0, 0.085, 0.0), Vector3.ZERO, true, Vector3(1.08, 1.0, 0.86))
-	_add_mesh(hips, "WaistSashTrim", _cyl(0.222, 0.222, 0.022, 14), trim_mat, Vector3(0.0, 0.125, 0.0), Vector3.ZERO, true, Vector3(1.09, 1.0, 0.87))
-	_add_mesh(hips, "BeltBuckle", _box(Vector3(0.092, 0.072, 0.040)), gold_mat, Vector3(0.0, 0.085, 0.194))
-	_add_mesh(hips, "BeltBuckleJade", _cyl(0.022, 0.022, 0.018, 8), jade_mat, Vector3(0.0, 0.085, 0.214), Vector3(PI * 0.5, 0.0, 0.0))
+	_add_mesh(waist, "WaistSash", _cyl(0.218, 0.224, 0.105, 14), sash_mat, Vector3(0.0, 0.085, 0.0), Vector3.ZERO, true, Vector3(1.08, 1.0, 0.86))
+	_add_mesh(waist, "WaistSashTrim", _cyl(0.222, 0.222, 0.022, 14), trim_mat, Vector3(0.0, 0.125, 0.0), Vector3.ZERO, true, Vector3(1.09, 1.0, 0.87))
+	_add_mesh(waist, "BeltBuckle", _sphere(0.047, 0.074, 10), gold_mat, Vector3(0.0, 0.085, 0.174))
+	_add_mesh(waist, "BeltBuckleJade", _cyl(0.022, 0.022, 0.018, 8), jade_mat, Vector3(0.0, 0.085, 0.214), Vector3(PI * 0.5, 0.0, 0.0))
 
 	# Follow the front panels so waist ornaments stay outside the moving silk.
 	var left_panel := panels[0]
-	var right_panel := panels[2]
 	var pendant_mat := jade_mat
 	if prop_role == "hero":
 		pendant_mat = _make_mat(Color(0.32, 0.88, 0.74), 0.18, 0.20, Color(0.26, 0.86, 0.72), 0.55)
@@ -177,11 +182,15 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	_add_mesh(left_panel, "NgocBaiRim", _torus(0.034, 0.044, 10, 6), gold_mat, Vector3(0.085, -0.012, 0.200), Vector3(PI * 0.5, 0.0, 0.0))
 	_add_mesh(left_panel, "NgocBaiTassel", _cyl(0.007, 0.020, 0.085, 8), sash_mat, Vector3(0.085, -0.085, 0.204))
 
-	# Twin Flowing Side Silk Sash Ribbons
-	_add_mesh(left_panel, "SashRibbonL", _box(Vector3(0.022, 0.24, 0.068)), sash_mat, Vector3(0.228, -0.045, 0.075), Vector3(0.06, -0.15, 0.18))
-	_add_mesh(left_panel, "SashRibbonLTip", _box(Vector3(0.018, 0.19, 0.056)), trim_mat, Vector3(0.262, -0.235, 0.055), Vector3(0.14, -0.18, 0.24))
-	_add_mesh(right_panel, "SashRibbonR", _box(Vector3(0.022, 0.24, 0.068)), sash_mat, Vector3(-0.228, -0.045, 0.075), Vector3(0.06, 0.15, -0.18))
-	_add_mesh(right_panel, "SashRibbonRTip", _box(Vector3(0.018, 0.19, 0.056)), trim_mat, Vector3(-0.262, -0.235, 0.055), Vector3(0.14, 0.18, -0.24))
+	# Split sash ends trail behind the hips, clear of the hands.
+	var ribbons: Array[MeshInstance3D] = []
+	for side: float in [-1.0, 1.0]:
+		var ribbon := Shapes.loft([
+			Vector4(0, 0.034, 0.011, 0), Vector4(-0.10, 0.042, 0.01, -0.052),
+			Vector4(-0.24, 0.032, 0.01, -0.103), Vector4(-0.39, 0.04, 0.008, -0.176),
+			Vector4(-length * (0.82 + side * 0.09), 0.002, 0.003, -0.22)
+		], 8, [0.0, side * 0.046, side * 0.067, side * 0.12, side * 0.147])
+		ribbons.append(_add_mesh(waist, "SashRibbon" + ("L" if side > 0 else "R"), ribbon, sash_mat, Vector3(side * 0.16, 0.082, -0.147)))
 
 	# Torso with layered white/jade under-tunic collar & diagonal V-wrap lapels
 	var torso := Node3D.new()
@@ -189,34 +198,38 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	torso.position = Vector3(0.0, 0.10, 0.0)
 	hips.add_child(torso)
 
+	var jacket := Node3D.new()
+	jacket.name = "Jacket"
+	torso.add_child(jacket)
+	if hero:
+		jacket.scale = Vector3(0.83, 1, 0.87)
 	var tunic := Shapes.loft([
 		Vector4(0.465, 0.09, 0.085, 0.0), Vector4(0.425, 0.238, 0.151, 0.0),
 		Vector4(0.36, 0.246, 0.172, 0.0), Vector4(0.25, 0.223, 0.17, 0.0),
-		Vector4(0.08, 0.203, 0.155, 0.0), Vector4(0.01, 0.221, 0.177, 0.0)
+		Vector4(0.08, 0.184, 0.15, 0.0), Vector4(0.01, 0.205, 0.164, 0.0)
 	], 18)
-	_add_mesh(torso, "ChestRobe", tunic, robe_mat)
-	_add_mesh(torso, "StandingCollar", _cyl(0.102, 0.139, 0.09), trim_mat, Vector3(0, 0.45, 0))
+	_add_mesh(jacket, "ChestRobe", tunic, robe_mat)
+	_add_mesh(jacket, "StandingCollar", _cyl(0.102, 0.139, 0.09), trim_mat, Vector3(0, 0.45, 0))
 	# Follow the neckline down to the sash with overlapping silk lapels.
 	var lining := Shapes.loft([
-		Vector4(0.47, 0.108, 0.046, 0.071), Vector4(0.421, 0.109, 0.031, 0.139),
-		Vector4(0.36, 0.084, 0.026, 0.162), Vector4(0.24, 0.002, 0.012, 0.177)
+		Vector4(0.47, 0.108, 0.046, 0.071), Vector4(0.421, 0.109, 0.044, 0.151),
+		Vector4(0.36, 0.084, 0.034, 0.164), Vector4(0.24, 0.002, 0.012, 0.177)
 	])
-	_add_mesh(torso, "UnderTunic", lining, under_mat)
+	_add_mesh(jacket, "UnderTunic", lining, under_mat)
 	for side: float in [-1.0, 1.0]:
 		var lapel := Shapes.loft([
-			Vector4(0.459, 0.032, 0.024, 0.068), Vector4(0.418, 0.042, 0.023, 0.14),
+			Vector4(0.459, 0.032, 0.024, 0.068), Vector4(0.418, 0.042, 0.031, 0.161),
 			Vector4(0.351, 0.039, 0.019, 0.18), Vector4(0.239, 0.038, 0.018, 0.193 + side * 0.01),
 			Vector4(0.137, 0.037, 0.017, 0.157), Vector4(0.01, 0.024, 0.012, 0.061)
 		], 10, [side * 0.116, side * 0.103, side * 0.072, 0.0, -side * 0.093, -side * 0.184])
-		_add_mesh(torso, "Lapel", lapel, trim_mat)
-		_add_mesh(torso, "Shoulder", _sphere(0.098, 0.134, 10), robe_mat, Vector3(side * 0.231, 0.376, 0.0))
+		_add_mesh(jacket, "Lapel", lapel, trim_mat)
 	var piping := Shapes.loft([
-		Vector4(0.445, 0.006, 0.006, 0.099), Vector4(0.418, 0.007, 0.007, 0.156),
+		Vector4(0.445, 0.006, 0.006, 0.099), Vector4(0.418, 0.007, 0.007, 0.186),
 		Vector4(0.351, 0.007, 0.007, 0.195), Vector4(0.239, 0.007, 0.007, 0.219),
 		Vector4(0.137, 0.007, 0.007, 0.171), Vector4(0.01, 0.005, 0.005, 0.074)
 	], 6, [0.128, 0.121, 0.09, 0.018, -0.075, -0.166])
-	_add_mesh(torso, "LapelPiping", piping, gold_mat)
-	_add_mesh(torso, "LapelTie", _sphere(0.016, 0.032, 8), sash_mat, Vector3(-0.039, 0.207, 0.208))
+	_add_mesh(jacket, "LapelPiping", piping, gold_mat)
+	_add_mesh(jacket, "LapelTie", _sphere(0.016, 0.032, 8), sash_mat, Vector3(-0.039, 0.207, 0.208))
 
 	# Sculpted Head + Ears + Nose Bridge + Detailed Eyes + Layered Hair & Crown
 	var head := Node3D.new()
@@ -225,20 +238,30 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	torso.add_child(head)
 
 	_add_mesh(head, "Neck", _cyl(0.062, 0.076, 0.11, 10), skin_mat, Vector3(0.0, 0.02, 0.0))
-	_add_mesh(head, "Cranium", _sphere(0.145, 0.29, 16), skin_mat, Vector3(0.0, 0.165, 0.01), Vector3.ZERO, true, Vector3(0.94, 1.04, 0.98))
-	_add_mesh(head, "Jawline", _sphere(0.092, 0.135, 10), skin_mat, Vector3(0.0, 0.105, 0.042), Vector3.ZERO, true, Vector3(0.92, 0.85, 0.94))
+	if hero:
+		head.scale = Vector3(0.79, 0.88, 0.86)
+	var face := Shapes.loft([
+		Vector4(0.29, 0.06, 0.08, 0), Vector4(0.23, 0.133, 0.14, 0.006),
+		Vector4(0.175, 0.135, 0.14, 0.004), Vector4(0.142, 0.128, 0.135, 0.012),
+		Vector4(0.092, 0.101, 0.111, 0.03), Vector4(0.057, 0.057, 0.074, 0.055),
+		Vector4(0.046, 0.022, 0.032, 0.086)
+	], 20)
+	_add_mesh(head, "Cranium", face, skin_mat)
 	_add_mesh(head, "EarL", _sphere(0.032, 0.068, 8), skin_mat, Vector3(0.136, 0.165, 0.004), Vector3(0.0, 0.15, -0.10), true, Vector3(0.42, 1.0, 0.72))
 	_add_mesh(head, "EarR", _sphere(0.032, 0.068, 8), skin_mat, Vector3(-0.136, 0.165, 0.004), Vector3(0.0, -0.15, 0.10), true, Vector3(0.42, 1.0, 0.72))
-	_add_mesh(head, "NoseBridge", _box(Vector3(0.020, 0.052, 0.026)), skin_mat, Vector3(0.0, 0.160, 0.142), Vector3(-0.18, 0.0, 0.0))
-	_add_mesh(head, "NoseTip", _sphere(0.014, 0.024, 8), skin_mat, Vector3(0.0, 0.138, 0.152))
-
-	for side_i in [1.0, -1.0]:
-		var s_tag: String = "L" if side_i > 0.0 else "R"
-		_add_mesh(head, "EyeSclera" + s_tag, _sphere(0.022, 0.036, 10), sclera_mat, Vector3(side_i * 0.050, 0.172, 0.130), Vector3.ZERO, false, Vector3(1.15, 0.80, 0.55))
-		_add_mesh(head, "EyeIris" + s_tag, _sphere(0.014, 0.028, 10), iris_mat, Vector3(side_i * 0.050, 0.172, 0.138), Vector3.ZERO, false, Vector3(1.0, 1.0, 0.50))
-		_add_mesh(head, "EyePupil" + s_tag, _sphere(0.008, 0.016, 8), pupil_mat, Vector3(side_i * 0.050, 0.172, 0.142), Vector3.ZERO, false, Vector3(1.0, 1.0, 0.45))
-		_add_mesh(head, "EyeGlint" + s_tag, _sphere(0.0042, 0.0084, 6), glint_mat, Vector3(side_i * 0.055, 0.178, 0.145), Vector3.ZERO, false)
-		_add_mesh(head, "Brow" + s_tag, _box(Vector3(0.048, 0.011, 0.016)), hair_mat, Vector3(side_i * 0.050, 0.200, 0.136), Vector3(0.0, 0.0, -side_i * 0.12))
+	var nose := Shapes.loft([
+		Vector4(0.19, 0.006, 0.008, 0.14), Vector4(0.135, 0.014, 0.015, 0.15),
+		Vector4(0.128, 0.012, 0.008, 0.145)
+	], 8)
+	_add_mesh(head, "NoseBridge", nose, skin_mat)
+	for side: float in [1.0, -1.0]:
+		var tag := "L" if side > 0 else "R"
+		var tilt := Vector3(0, side * 0.38, side * 0.12)
+		_add_mesh(head, "EyeSclera" + tag, _sphere(0.029, 0.022, 10), sclera_mat, Vector3(side * 0.052, 0.172, 0.134), tilt, false, Vector3(1, 1, 0.23))
+		_add_mesh(head, "EyeIris" + tag, _sphere(0.012, 0.023, 10), iris_mat, Vector3(side * 0.052, 0.172, 0.14), tilt, false, Vector3(1, 1, 0.46))
+		_add_mesh(head, "EyeGlint" + tag, _sphere(0.003, 0.006, 6), glint_mat, Vector3(side * 0.055, 0.176, 0.145), Vector3.ZERO, false)
+		_add_mesh(head, "Lid" + tag, _sphere(0.032, 0.008, 10), pupil_mat, Vector3(side * 0.052, 0.181, 0.137), tilt, false, Vector3(1, 1, 0.17))
+		_add_mesh(head, "Brow" + tag, _sphere(0.039, 0.013, 10), hair_mat, Vector3(side * 0.052, 0.201, 0.133), tilt, false, Vector3(1, 1, 0.2))
 
 	# Fuller layered crown hair, swept side bangs, ornate topknot crown ring, and multi-tier tapering ponytail
 	var crown := Shapes.loft([
@@ -250,12 +273,12 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 	_add_mesh(head, "HairCap", crown, hair_mat)
 	for side: float in [1.0, -1.0]:
 		var lock := Shapes.loft([
-			Vector4(0.292, 0.033, 0.025, 0.097), Vector4(0.250, 0.045, 0.027, 0.12),
-			Vector4(0.202, 0.028, 0.022, 0.107), Vector4(0.128, 0.017, 0.019, 0.086),
-			Vector4(0.033, 0.001, 0.001, 0.10)
-		], 8, [side * 0.028, side * 0.068, side * 0.101, side * 0.117, side * 0.105])
+			Vector4(0.292, 0.033, 0.025, 0.097), Vector4(0.245, 0.055, 0.027, 0.136),
+			Vector4(0.195, 0.025, 0.022, 0.117), Vector4(0.128, 0.017, 0.019, 0.086),
+			Vector4(-0.025 + side * 0.038, 0.001, 0.001, 0.121)
+		], 8, [-0.024, side * 0.058 - 0.024, side * 0.101, side * 0.117, side * 0.105])
 		_add_mesh(head, "TempleLock", lock, hair_mat)
-	_add_mesh(head, "Mouth", _sphere(0.024, 0.008, 10), _make_mat(Color("985852")), Vector3(0, 0.104, 0.142), Vector3.ZERO, false, Vector3(1, 1, 0.25))
+	_add_mesh(head, "Mouth", _sphere(0.024, 0.008, 10), _make_mat(Color("985852")), Vector3(0, 0.103, 0.144), Vector3.ZERO, false, Vector3(1, 1, 0.25))
 	if prop_role != "herbalist":
 		_add_mesh(head, "Topknot", _sphere(0.063, 0.129, 12), hair_mat, Vector3(0.0, 0.348, -0.02))
 		_add_mesh(head, "TopknotCrownRing", _cyl(0.068, 0.074, 0.048, 12), gold_mat, Vector3(0.0, 0.334, -0.02))
@@ -278,85 +301,76 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 		var lock := Shapes.loft([
 			Vector4(0.096, 0.028, 0.018, 0.033), Vector4(-0.04, 0.054, 0.062, -0.045),
 			Vector4(-0.22, 0.052, 0.042, -0.114), Vector4(-0.39, 0.039, 0.036, -0.132),
-			Vector4(-0.65 + absf(x) * 2.6, 0.001, 0.001, -0.188)
-		], 9, [x * 0.34, x * 0.71, x * 1.16, x * 1.22 + 0.02, x * 1.73 - 0.04])
+			Vector4(-0.79 + absf(x) * 3.2, 0.001, 0.001, -0.188)
+		], 9, [x * 0.34, x * 0.71, x * 1.12 - 0.025, x * 1.22 + 0.025, x * 1.91 + 0.08])
 		_add_mesh(hair_tail, "HairStrand", lock, hair_mat)
-	# Articulated Arms + Layered Cuffed Sleeves + Forearm Bracers
-	var arm_l := Node3D.new()
-	arm_l.name = "ArmL"
-	arm_l.position = Vector3(0.26, 0.39, 0.0)
-	torso.add_child(arm_l)
-	_add_mesh(arm_l, "UpperSleeveL", _cyl(0.068, 0.088, 0.25, 10), robe_mat, Vector3(0.0, -0.125, 0.0), Vector3.ZERO, true, Vector3(1.0, 1.0, 1.12))
+	# Share mirrored garment meshes between limbs.
+	var sleeve := Shapes.loft([
+		Vector4(0.041, 0.027, 0.043, 0), Vector4(0.01, 0.065, 0.071, 0),
+		Vector4(-0.036, 0.08, 0.092, 0), Vector4(-0.147, 0.069, 0.081, 0),
+		Vector4(-0.218, 0.083, 0.101, -0.012), Vector4(-0.257, 0.075, 0.088, -0.009),
+		Vector4(-0.28, 0.046, 0.05, 0)
+	])
+	var cuff := Shapes.loft([
+		Vector4(0.043, 0.052, 0.061, 0), Vector4(-0.018, 0.078, 0.089, -0.01),
+		Vector4(-0.081, 0.091, 0.11, -0.026), Vector4(-0.106, 0.087, 0.104, -0.025)
+	])
+	var hand := Shapes.loft([
+		Vector4(-0.194, 0.033, 0.032, 0), Vector4(-0.239, 0.036, 0.051, 0.006),
+		Vector4(-0.267, 0.031, 0.045, 0.01), Vector4(-0.287, 0.018, 0.025, 0.014)
+	], 10)
+	var boot := Shapes.loft([
+		Vector4(-0.269, 0.057, 0.061, 0), Vector4(-0.313, 0.052, 0.065, 0.006),
+		Vector4(-0.342, 0.059, 0.115, 0.052), Vector4(-0.373, 0.061, 0.126, 0.057)
+	], 16)
+	var sole := Shapes.loft([
+		Vector4(-0.369, 0.062, 0.127, 0.057), Vector4(-0.386, 0.063, 0.128, 0.057),
+		Vector4(-0.397, 0.057, 0.118, 0.054)
+	], 16)
+	var arms: Array[Node3D] = []
+	var forearms: Array[Node3D] = []
+	var legs: Array[Node3D] = []
+	var shins: Array[Node3D] = []
+	for side: float in [1.0, -1.0]:
+		var tag := "L" if side > 0 else "R"
+		var arm := Node3D.new()
+		arm.name = "Arm" + tag
+		arm.position = Vector3(side * (0.229 if hero else 0.26), 0.39, 0)
+		torso.add_child(arm)
+		arms.append(arm)
+		_add_mesh(arm, "UpperSleeve" + tag, sleeve, robe_mat)
+		var forearm := Node3D.new()
+		forearm.name = "Forearm" + tag
+		forearm.position.y = -0.24
+		arm.add_child(forearm)
+		forearms.append(forearm)
+		_add_mesh(forearm, "SleeveCuff" + tag, cuff, robe_dark_mat)
+		_add_mesh(forearm, "SleeveCuffTrim" + tag, _cyl(0.089, 0.088, 0.016), trim_mat, Vector3(0, -0.102, -0.025), Vector3.ZERO, true, Vector3(1, 1, 1.2))
+		_add_mesh(forearm, "Bracer" + tag, _cyl(0.054, 0.04, 0.155), bracer_mat, Vector3(0, -0.145, 0))
+		_add_mesh(forearm, "BracerRing" + tag, _torus(0.04, 0.05, 10, 6), gold_mat, Vector3(0, -0.205, 0))
+		_add_mesh(forearm, "Fist" + tag, hand, skin_mat)
+		_add_mesh(forearm, "Thumb" + tag, _sphere(0.015, 0.053, 8), skin_mat, Vector3(-side * 0.024, -0.236, 0.037), Vector3(-0.4, 0, 0))
 
-	var forearm_l := Node3D.new()
-	forearm_l.name = "ForearmL"
-	forearm_l.position = Vector3(0.0, -0.24, 0.0)
-	arm_l.add_child(forearm_l)
-	_add_mesh(forearm_l, "SleeveCuffL", _cyl(0.088, 0.068, 0.145, 10), robe_dark_mat, Vector3(0.0, -0.068, 0.0))
-	_add_mesh(forearm_l, "SleeveCuffTrimL", _torus(0.064, 0.082, 12, 6), trim_mat, Vector3(0.0, -0.135, 0.0))
-	_add_mesh(forearm_l, "BracerL", _cyl(0.054, 0.044, 0.155, 10), bracer_mat, Vector3(0.0, -0.145, 0.0))
-	_add_mesh(forearm_l, "BracerRingL", _torus(0.042, 0.054, 10, 6), gold_mat, Vector3(0.0, -0.205, 0.0))
-	_add_mesh(forearm_l, "FistL", _sphere(0.048, 0.096, 10), skin_mat, Vector3(0.0, -0.232, 0.0), Vector3.ZERO, true, Vector3(0.86, 1.05, 0.96))
-
-	var arm_r := Node3D.new()
-	arm_r.name = "ArmR"
-	arm_r.position = Vector3(-0.26, 0.39, 0.0)
-	torso.add_child(arm_r)
-	_add_mesh(arm_r, "UpperSleeveR", _cyl(0.068, 0.088, 0.25, 10), robe_mat, Vector3(0.0, -0.125, 0.0), Vector3.ZERO, true, Vector3(1.0, 1.0, 1.12))
-
-	var forearm_r := Node3D.new()
-	forearm_r.name = "ForearmR"
-	forearm_r.position = Vector3(0.0, -0.24, 0.0)
-	arm_r.add_child(forearm_r)
-	_add_mesh(forearm_r, "SleeveCuffR", _cyl(0.088, 0.068, 0.145, 10), robe_dark_mat, Vector3(0.0, -0.068, 0.0))
-	_add_mesh(forearm_r, "SleeveCuffTrimR", _torus(0.064, 0.082, 12, 6), trim_mat, Vector3(0.0, -0.135, 0.0))
-	_add_mesh(forearm_r, "BracerR", _cyl(0.054, 0.044, 0.155, 10), bracer_mat, Vector3(0.0, -0.145, 0.0))
-	_add_mesh(forearm_r, "BracerRingR", _torus(0.042, 0.054, 10, 6), gold_mat, Vector3(0.0, -0.205, 0.0))
-	_add_mesh(forearm_r, "FistR", _sphere(0.048, 0.096, 10), skin_mat, Vector3(0.0, -0.232, 0.0), Vector3.ZERO, true, Vector3(0.86, 1.05, 0.96))
-
-	# Articulated Legs & Sculpted Boots with Ankle Wraps
-	var leg_l := Node3D.new()
-	leg_l.name = "LegL"
-	leg_l.position = Vector3(0.115, -0.04, 0.0)
-	hips.add_child(leg_l)
-	_add_mesh(leg_l, "ThighL", _cyl(0.080, 0.068, 0.38, 10), trouser_mat, Vector3(0.0, -0.19, 0.0))
-	_add_mesh(leg_l, "KneeBandL", _cyl(0.070, 0.066, 0.055, 10), wrap_mat, Vector3(0.0, -0.36, 0.0))
-
-	var shin_l := Node3D.new()
-	shin_l.name = "ShinL"
-	shin_l.position = Vector3(0.0, -0.38, 0.0)
-	leg_l.add_child(shin_l)
-	_add_mesh(shin_l, "CalfL", _cyl(0.064, 0.054, 0.18, 10), trouser_mat, Vector3(0.0, -0.09, 0.0))
-	_add_mesh(shin_l, "AnkleWrapL", _cyl(0.060, 0.054, 0.16, 10), wrap_mat, Vector3(0.0, -0.22, 0.0))
-	_add_mesh(shin_l, "AnkleCordL1", _torus(0.052, 0.062, 10, 6), trim_mat, Vector3(0.0, -0.175, 0.0), Vector3(0.12, 0.0, 0.08))
-	_add_mesh(shin_l, "AnkleCordL2", _torus(0.050, 0.060, 10, 6), trim_mat, Vector3(0.0, -0.245, 0.0), Vector3(-0.10, 0.0, -0.08))
-	_add_mesh(shin_l, "BootCollarL", _cyl(0.060, 0.058, 0.07, 10), boot_mat, Vector3(0.0, -0.315, 0.005))
-	_add_mesh(shin_l, "BootL", _box(Vector3(0.108, 0.075, 0.18)), boot_mat, Vector3(0.0, -0.345, 0.032))
-	_add_mesh(shin_l, "BootToeL", _sphere(0.054, 0.078, 10), boot_mat, Vector3(0.0, -0.352, 0.110), Vector3.ZERO, true, Vector3(0.95, 0.72, 1.32))
-	_add_mesh(shin_l, "BootSoleL", _box(Vector3(0.114, 0.026, 0.235)), wrap_mat, Vector3(0.0, -0.382, 0.048))
-
-	var leg_r := Node3D.new()
-	leg_r.name = "LegR"
-	leg_r.position = Vector3(-0.115, -0.04, 0.0)
-	hips.add_child(leg_r)
-	_add_mesh(leg_r, "ThighR", _cyl(0.080, 0.068, 0.38, 10), trouser_mat, Vector3(0.0, -0.19, 0.0))
-	_add_mesh(leg_r, "KneeBandR", _cyl(0.070, 0.066, 0.055, 10), wrap_mat, Vector3(0.0, -0.36, 0.0))
-
-	var shin_r := Node3D.new()
-	shin_r.name = "ShinR"
-	shin_r.position = Vector3(0.0, -0.38, 0.0)
-	leg_r.add_child(shin_r)
-	_add_mesh(shin_r, "CalfR", _cyl(0.064, 0.054, 0.18, 10), trouser_mat, Vector3(0.0, -0.09, 0.0))
-	_add_mesh(shin_r, "AnkleWrapR", _cyl(0.060, 0.054, 0.16, 10), wrap_mat, Vector3(0.0, -0.22, 0.0))
-	_add_mesh(shin_r, "AnkleCordR1", _torus(0.052, 0.062, 10, 6), trim_mat, Vector3(0.0, -0.175, 0.0), Vector3(0.12, 0.0, -0.08))
-	_add_mesh(shin_r, "AnkleCordR2", _torus(0.050, 0.060, 10, 6), trim_mat, Vector3(0.0, -0.245, 0.0), Vector3(-0.10, 0.0, 0.08))
-	_add_mesh(shin_r, "BootCollarR", _cyl(0.060, 0.058, 0.07, 10), boot_mat, Vector3(0.0, -0.315, 0.005))
-	_add_mesh(shin_r, "BootR", _box(Vector3(0.108, 0.075, 0.18)), boot_mat, Vector3(0.0, -0.345, 0.032))
-	_add_mesh(shin_r, "BootToeR", _sphere(0.054, 0.078, 10), boot_mat, Vector3(0.0, -0.352, 0.110), Vector3.ZERO, true, Vector3(0.95, 0.72, 1.32))
-	_add_mesh(shin_r, "BootSoleR", _box(Vector3(0.114, 0.026, 0.235)), wrap_mat, Vector3(0.0, -0.382, 0.048))
+		var leg := Node3D.new()
+		leg.name = "Leg" + tag
+		leg.position = Vector3(side * (0.096 if hero else 0.115), -0.04, 0)
+		hips.add_child(leg)
+		legs.append(leg)
+		_add_mesh(leg, "Thigh" + tag, _cyl(0.08, 0.068, 0.38, 10), trouser_mat, Vector3(0, -0.19, 0))
+		_add_mesh(leg, "KneeBand" + tag, _cyl(0.07, 0.066, 0.055, 10), wrap_mat, Vector3(0, -0.36, 0))
+		var shin := Node3D.new()
+		shin.name = "Shin" + tag
+		shin.position.y = -0.38
+		leg.add_child(shin)
+		shins.append(shin)
+		_add_mesh(shin, "Calf" + tag, _cyl(0.064, 0.054, 0.18, 10), trouser_mat, Vector3(0, -0.09, 0))
+		_add_mesh(shin, "AnkleWrap" + tag, _cyl(0.06, 0.049, 0.16, 10), wrap_mat, Vector3(0, -0.22, 0))
+		_add_mesh(shin, "AnkleCord" + tag, _torus(0.052, 0.062, 10, 6), trim_mat, Vector3(0, -0.175, 0), Vector3(0.12, 0, side * 0.08))
+		_add_mesh(shin, "Boot" + tag, boot, boot_mat)
+		_add_mesh(shin, "BootSole" + tag, sole, bracer_mat)
 
 	# Role-specific 3D props
-	_attach_humanoid_role_props(prop_role, torso, hips, head, forearm_r, forearm_l, trim_mat, sash_mat, jade_mat, gold_mat, hair_mat)
+	_attach_humanoid_role_props(prop_role, torso, hips, head, forearms[1], forearms[0], trim_mat, sash_mat, jade_mat, gold_mat, hair_mat)
 
 	# CRITICAL WING MOUNT: parented directly to torso at (0.0, 0.24, -0.24)
 	var wing_mount := Node3D.new()
@@ -386,17 +400,18 @@ static func build_humanoid_rig(palette: Dictionary = {}) -> Dictionary:
 		"shadow": shadow,
 		"hips": hips,
 		"panels": panels,
+		"ribbons": ribbons,
 		"torso": torso,
 		"head": head,
 		"hair_tail": hair_tail,
-		"arm_l": arm_l,
-		"forearm_l": forearm_l,
-		"arm_r": arm_r,
-		"forearm_r": forearm_r,
-		"leg_l": leg_l,
-		"shin_l": shin_l,
-		"leg_r": leg_r,
-		"shin_r": shin_r,
+		"arm_l": arms[0],
+		"forearm_l": forearms[0],
+		"arm_r": arms[1],
+		"forearm_r": forearms[1],
+		"leg_l": legs[0],
+		"shin_l": shins[0],
+		"leg_r": legs[1],
+		"shin_r": shins[1],
 		"wing_mount": wing_mount,
 		"wing_l": wing_l,
 		"wing_r": wing_r,
@@ -409,27 +424,21 @@ static func animate_silk(rig: Dictionary, phase: float) -> void:
 		var leg: Node3D = rig.leg_l if i == 0 else rig.leg_r
 		var swing := leg.rotation.x
 		var breeze := sin(phase + i * PI) * 0.022
+		var ribbon: Node3D = rig.ribbons[i]
+		ribbon.rotation.x = 0.08 + absf(swing) * 0.32 + breeze * 3.0
+		ribbon.rotation.z = 0.05 * sin(phase * 0.74 + i * 1.2)
 		panels[i * 2].rotation.x = minf(swing * 0.85, 0.0) - 0.02 + breeze
 		panels[i * 2 + 1].rotation.x = maxf(swing * 0.78, 0.0) + 0.04 + breeze
 
 static func _attach_humanoid_role_props(prop_role: String, torso: Node3D, hips: Node3D, head: Node3D, forearm_r: Node3D, forearm_l: Node3D, trim_mat: Material, sash_mat: Material, jade_mat: Material, gold_mat: Material, hair_mat: Material) -> void:
 	match prop_role:
 		"hero":
-			var silver_mat := _make_mat(Color(0.58, 0.71, 0.77), 0.41, 0.52)
-			var indigo_mat := _make_mat(Color(0.09, 0.14, 0.24), 0.56, 0.16)
-			var pauldron := Shapes.loft([
-				Vector4(0.084, 0.028, 0.04, 0), Vector4(0.061, 0.09, 0.101, 0),
-				Vector4(0.009, 0.115, 0.124, 0), Vector4(-0.028, 0.117, 0.139, 0)
-			], 10)
-			for side: float in [-1.0, 1.0]:
-				var tilt := Vector3(0, 0, -side * 0.31)
-				_add_mesh(torso, "HeroShoulderGuard", pauldron, silver_mat, Vector3(side * 0.249, 0.404, 0), tilt)
-				_add_mesh(torso, "HeroShoulderRim", _torus(0.106, 0.123, 12, 6), gold_mat, Vector3(side * 0.241, 0.379, 0), tilt, true, Vector3(1, 1, 1.16))
-				_add_mesh(torso, "HeroShoulderJade", _sphere(0.028, 0.065, 8), jade_mat, Vector3(side * 0.251, 0.414, 0.123), tilt, false, Vector3(1, 1, 0.54))
-			_add_mesh(forearm_l, "HeroIndigoCuffL", _cyl(0.060, 0.052, 0.125, 10), indigo_mat, Vector3(0.0, -0.142, 0.0))
-			_add_mesh(forearm_l, "HeroIndigoTrimL", _torus(0.050, 0.062, 10, 6), jade_mat, Vector3(0.0, -0.105, 0.0))
-			_add_mesh(forearm_r, "HeroIndigoCuffR", _cyl(0.060, 0.052, 0.125, 10), indigo_mat, Vector3(0.0, -0.142, 0.0))
-			_add_mesh(forearm_r, "HeroIndigoTrimR", _torus(0.050, 0.062, 10, 6), jade_mat, Vector3(0.0, -0.105, 0.0))
+			var mantle := Shapes.loft([
+				Vector4(0.478, 0.081, 0.085, -0.014), Vector4(0.465, 0.197, 0.119, -0.02),
+				Vector4(0.429, 0.304, 0.167, -0.022), Vector4(0.383, 0.329, 0.172, -0.021)
+			], 24)
+			_add_mesh(torso, "HeroMantle", mantle, _make_mat(Color("172a42")))
+			_add_mesh(torso, "HeroMantleEdge", _cyl(0.328, 0.33, 0.01, 24), gold_mat, Vector3(0, 0.383, -0.021), Vector3.ZERO, true, Vector3(1, 1, 0.524))
 		"elder":
 			var wood_mat := _make_mat(Color(0.38, 0.25, 0.15), 0.78, 0.04)
 			var beard := Node3D.new()
