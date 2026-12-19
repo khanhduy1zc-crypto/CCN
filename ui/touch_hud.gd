@@ -537,6 +537,7 @@ func _process(delta: float) -> void:
 		var active := toggled
 		match entry.get("effect_key", ""):
 			"speed_buff": active = game.gu_system.has_buff("speed")
+			"blood_siphon": active = game.gu_system.has_buff("blood")
 			"strength_buff": active = game.gu_system.has_buff("strength")
 			"mark_and_detect": active = game.gu_system.scout_timer > 0
 		_toggle_markers[i].visible = active
@@ -548,7 +549,10 @@ func _process(delta: float) -> void:
 			skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
 		skill.self_modulate = Color("709294") if remaining > 0.0 else Color.WHITE
 		var cd_badge: Label = skill_cd_labels[i]
-		if remaining > 0.0:
+		if gu_id == "huyet_khi" and active:
+			cd_badge.text = "+%.1fs" % game.gu_system.buffs["blood"]
+			cd_badge.visible = true
+		elif remaining > 0.0:
 			cd_badge.text = "%ds" % ceili(remaining) if remaining >= 10.0 else "%.1fs" % maxf(0.1, remaining)
 			cd_badge.visible = true
 		else:

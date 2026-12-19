@@ -3,6 +3,7 @@ extends Node3D
 const OpenWorldScript: GDScript = preload("res://world3d/open_world_3d.gd")
 const HoaTuuCavernScript: GDScript = preload("res://world3d/hoa_tuu_cavern_3d.gd")
 const PlayerScript: GDScript = preload("res://actors3d/player_3d.gd")
+const AdvancedGu := preload("res://modules/advanced_gu_3d.gd")
 const MeleeStrike := preload("res://modules/melee_strike_3d.gd")
 const NpcScript: GDScript = preload("res://actors3d/npc_3d.gd")
 const EnemyScript: GDScript = preload("res://actors3d/enemy_3d.gd")
@@ -72,6 +73,7 @@ var _scout_ring_pool: Array[MeshInstance3D] = []
 
 var _jade_shield_mesh: MeshInstance3D
 var _jade_shield_mat: StandardMaterial3D
+var _blood_ring: MeshInstance3D
 var _strength_aura_ring: MeshInstance3D
 var _speed_aura_ring: MeshInstance3D
 var _absorb_aura_ring: MeshInstance3D
@@ -149,7 +151,7 @@ func _ready() -> void:
 	mobility.restore(save_data.mobility_state, world, Vector2(initial.x, initial.z))
 	if mobility.active():
 		mobility.sync_flight_height(player.get_air_height())
-	for buff in ["strength", "speed"]:
+	for buff in ["strength", "speed", "blood", "blood_gap"]:
 		gu_system.buffs[buff] = maxf(0.0, save_data.buffs_remaining.get(buff, 0.0))
 	gu_system.scout_timer = maxf(0.0, save_data.buffs_remaining.get("scout", 0.0))
 	if gu_system.scout_timer > 0.0:
@@ -160,6 +162,7 @@ func _ready() -> void:
 		var defeated: bool = save_data.defeated.has("open_world_3d/" + boss_id) or save_data.defeated.has(zone + "/" + boss_id)
 		if defeated and not save_data.quest_progress.get("boss_" + zone, false):
 			_award_boss_progress(boss_id, zone, initial)
+	var unlocked := AdvancedGu.unlock(save_data, gu_system.database)
 	_snap_camera_to_player()
 
 	hud = HudScript.new()
@@ -168,6 +171,8 @@ func _ready() -> void:
 	hud.show_area(str(start_zone.get("name", "Cổ Nguyệt Sơn Trại")))
 	if save_data.needs_backup:
 		hud.show_message("Không đọc được bản lưu. Bản gốc sẽ được sao lưu trước khi ghi mới.")
+	elif not unlocked.is_empty():
+		hud.show_message(unlocked)
 	elif not existing:
 		hud.show_message("Sương sớm Thanh Mao Sơn phủ Cổ Nguyệt Sơn Trại. Dùng WASD tới Học đường dự lễ Khai Khiếu.")
 
@@ -194,6 +199,8 @@ func _build_player_aura_meshes() -> void:
 
 	_strength_aura_ring = _make_ground_ring(0.76, 0.92, Color(0.96, 0.66, 0.24, 0.65))
 	player.add_child(_strength_aura_ring)
+	_blood_ring = _make_ground_ring(0.54, 0.62, Color("ff3659bc"))
+	player.add_child(_blood_ring)
 	_speed_aura_ring = _make_ground_ring(0.68, 0.82, Color(0.48, 0.72, 0.98, 0.65))
 	player.add_child(_speed_aura_ring)
 	_absorb_aura_ring = _make_ground_ring(0.84, 0.98, Color(0.45, 0.98, 0.78, 0.72))
@@ -452,6 +459,10 @@ func _update_player_auras(delta: float) -> void:
 		_jade_shield_mesh.visible = gu_system.shield_active
 		if gu_system.shield_active:
 			_jade_shield_mat.albedo_color.a = 0.18 + gu_system.shield_flash * 0.45 + sin(elapsed * 4.0) * 0.03
+	_blood_ring.visible = gu_system.has_buff("blood")
+	if _blood_ring.visible:
+		_blood_ring.position.y = 0.36 + 0.19 * sin(elapsed * 6.0)
+		_blood_ring.rotation = Vector3(0.27, elapsed * 3.0, 0.0)
 	if _strength_aura_ring != null:
 		_strength_aura_ring.visible = gu_system.has_buff("strength")
 		if _strength_aura_ring.visible:
@@ -703,7 +714,7 @@ func _on_melee_contact(action: String) -> void:
 	player.strike_facing = Vector3.ZERO
 	if strike == null or strike.action != action or strike.mode != mobility.mode or stun_timer > 0.0:
 		return
-	if strike.resolve(player, active_enemies, actors_root):
+	if strike.resolve(player, active_enemies, actors_root, AdvancedGu.siphon.bind(self)):
 		_shake_direction = strike.direction
 		_shake_intensity = 0.32 if action == "kick" else 0.18
 		_shake_timer = SHAKE_DURATION
@@ -984,12 +995,15 @@ func apply_dialog_choice(action_id: String) -> void:
 				return
 			save_data.quest_progress["hoa_tuu_claimed"] = true
 			save_data.inventory.obtain_gu("tuu_trung")
+			var gift := AdvancedGu.unlock(save_data, gu_system.database)
 			save_data.inventory.add("nguyen_thach", 15)
 			save_data.cultivation.essence = save_data.cultivation.max_essence()
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
 			save_now(false)
 			hud.close_modal()
-			_notice("Tiếp nhận Truyền Thừa Hoa Tửu! Nhận Tửu Trùng, +15 nguyên thạch & hồi đầy chân nguyên.")
+			if gift.is_empty():
+				gift = "Đạt Tam chuyển để nhận Huyết Khí Cổ."
+			hud.show_message("Tửu Trùng · +15 nguyên thạch · Đầy chân nguyên\n" + gift)
 		"rumor":
 			_notice("Trư Vương ở phía Đông. Né ngang khi vệt đỏ hiện ra. Lúc thấy vòng tròn, bắn Nguyệt Quang hoặc chạy ra ngoài!")
 
@@ -1055,6 +1069,18 @@ func use_gu(slot: int) -> void:
 		return
 	var fx_pos: Vector3 = player.global_position + Vector3(0.0, 0.85, 0.0)
 	match str(result.get("effect", "")):
+		"twin_moons", "piercing_needle":
+			var aim := get_skill_direction()
+			player.face_aim(aim)
+			if effect_key == "twin_moons":
+				AdvancedGu.twin_moons(self, fx_pos, aim)
+			else:
+				AdvancedGu.needle(self, fx_pos, aim)
+			player.action("cast")
+		"blood_siphon":
+			GuVfx3DScript.spawn(actors_root, fx_pos, "blood_bloom")
+			player.action("cast")
+			_notice("Huyết Khí · Đánh trúng để hồi máu trong 5 giây")
 		"moon_projectile":
 			_fire_moon()
 			player.action("cast")
@@ -1103,10 +1129,10 @@ func start_mobility_qa() -> void:
 	save_data.quest_progress["qa_session"] = true
 	if not save_data.cultivation.awakened:
 		save_data.cultivation.awaken()
-	save_data.cultivation.rank = maxi(save_data.cultivation.rank, 2)
+	save_data.cultivation.rank = 3
 	save_data.cultivation.essence = save_data.cultivation.max_essence()
 	save_data.inventory.add("nguyen_thach", 80)
-	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang", "thao_moc", "cuong_luc", "anh_bo", "ngoc_bi", "trinh_sat", "hoi_nguyen", "tuu_trung"]:
+	for id in ["kiem_don", "canh_duc", "hoa_tien", "nguyet_quang", "thao_moc", "cuong_luc", "anh_bo", "ngoc_bi", "trinh_sat", "hoi_nguyen", "tuu_trung", "song_nguyet", "doc_cham", "huyet_khi"]:
 		save_data.inventory.obtain_gu(id)
 		save_data.inventory.cooldown_until.erase(id)
 	for pair in [["nguyet_quang", 1], ["trinh_sat", 2], ["anh_bo", 3], ["kiem_don", 4], ["canh_duc", 5], ["hoa_tien", 6], ["thao_moc", 7], ["cuong_luc", 8], ["ngoc_bi", 9], ["hoi_nguyen", 0]]:
@@ -1114,7 +1140,7 @@ func start_mobility_qa() -> void:
 	var qa_pos := Vector3(36.0, world.get_walkable_height(36.0, 22.0), 22.0)
 	player.global_position = qa_pos
 	_snap_camera_to_player()
-	_notice("Thử Cổ bằng phím 0–9. Dùng ô 4 hoặc 5 để bay và hạ cánh.")
+	_notice("Ô 4–5 để bay · Mở Túi Cổ (K) để gán Song Nguyệt, Độc Châm và Huyết Khí.")
 
 func get_skill_aim_vector() -> Vector3:
 	if not is_instance_valid(player):
@@ -1199,10 +1225,14 @@ func try_breakthrough() -> void:
 		return
 	if save_data.cultivation.breakthrough(save_data.inventory):
 		GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
-		_notice("Đột phá thành công: %s" % save_data.cultivation.label())
 		if save_data.cultivation.rank >= 2 and not save_data.inventory.owned_gu.has("anh_bo"):
 			save_data.inventory.obtain_gu("anh_bo")
-			save_data.inventory.equip("anh_bo", 3, gu_system.database)
+			var slots := save_data.inventory.loadout
+			var free := 3 if slots[3] == "" else slots.find("", 1)
+			if free >= 0:
+				save_data.inventory.equip("anh_bo", free, gu_system.database)
+		var gift := AdvancedGu.unlock(save_data, gu_system.database)
+		hud.show_message(("Đột phá thành công · " + save_data.cultivation.label() + "\n" + gift).strip_edges())
 		save_now(false)
 	else:
 		_notice("Chưa đủ tiến độ / chân nguyên / nguyên thạch để đột phá")
@@ -1327,9 +1357,10 @@ func _award_boss_progress(enemy_id: String, z_at: String, at: Vector3) -> void:
 						save_data.inventory.equip(grant_gu, slot_idx, gu_system.database)
 						break
 		GuVfx3DScript.spawn(actors_root, at + Vector3(0.0, 0.8, 0.0), "heal_bloom")
+		var gift := AdvancedGu.unlock(save_data, gu_system.database)
 		# A Gu activation on the killing frame must not suppress the quest reward.
 		if hud != null:
-			hud.show_message(str(story_reward.get("milestone", "")))
+			hud.show_message((str(story_reward.get("milestone", "")) + "\n" + gift).strip_edges())
 			toast_throttle = 0.25
 	elif is_boss_enemy:
 		_notice("Đã hạ Boss %s!" % enemy_id)

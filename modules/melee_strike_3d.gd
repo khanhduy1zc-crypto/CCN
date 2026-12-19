@@ -31,7 +31,7 @@ func _in_arc(offset: Vector3) -> bool:
 		return false
 	return flat.is_zero_approx() or flat.normalized().dot(direction) >= (0.42 if action == "kick" else 0.56)
 
-func resolve(player, enemies: Array, parent: Node3D) -> bool:
+func resolve(player, enemies: Array, parent: Node3D, on_first_hit: Callable) -> bool:
 	var origin: Vector3 = player.global_position + Vector3.UP * 0.85
 	var stop := 0.058 if action == "kick" else 0.032
 	var hits := 0
@@ -48,6 +48,9 @@ func resolve(player, enemies: Array, parent: Node3D) -> bool:
 		ray.hit_from_inside = true
 		if not space.intersect_ray(ray).is_empty():
 			continue
+		# A lethal take_hit synchronously saves the game via defeated.
+		if hits == 0:
+			on_first_hit.call()
 		enemy.take_hit(power)
 		if is_instance_valid(enemy) and enemy.has_method("react_to_melee"):
 			enemy.react_to_melee(player.facing, action, stop)

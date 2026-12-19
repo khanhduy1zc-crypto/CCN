@@ -107,6 +107,8 @@ func activate(slot: int, save: SaveData021, now: float) -> Dictionary:
 			shield_time = float(gu.get("shield_duration", 10.0))
 			shield_active = true
 			shield_flash = 0.28
+		"blood_siphon":
+			buffs["blood"] = 5.0
 		"strength_buff":
 			buffs["strength"] = 16.0
 		"heal":

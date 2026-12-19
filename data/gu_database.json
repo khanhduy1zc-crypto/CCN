@@ -127,14 +127,14 @@
     "kind": "attack",
     "mp": 13,
     "cooldown": 6,
-    "description": "Phóng hai Nguyệt Nhận lệch góc.",
+    "description": "Hai lưỡi trăng tỏa sang hai bên, mỗi lưỡi gây 17 sát thương. Áp sát để cả hai cùng trúng.",
     "colors": [
       "#5db9ce",
       "#d9faff"
     ],
-    "implemented": false,
-    "effect_key": "not_implemented",
-    "icon": "res://assets/gu_song_nguyet.png",
+    "implemented": true,
+    "effect_key": "twin_moons",
+    "icon": "res://assets/gu_skills/song_nguyet.svg",
     "feed_item": "co_lieu",
     "feed_interval_hours": 24,
     "required_rank": 2
@@ -165,14 +165,14 @@
     "kind": "attack",
     "mp": 11,
     "cooldown": 7,
-    "description": "Kim độc xuyên thẳng gây 35 sát thương.",
+    "description": "Bắn thẳng 18 m, xuyên tối đa 3 kẻ địch, lần lượt gây 35, 23 và 12 sát thương. Vật cản chặn kim.",
     "colors": [
       "#b781cc",
       "#f8d1ff"
     ],
-    "implemented": false,
-    "effect_key": "not_implemented",
-    "icon": "res://assets/gu_doc_cham.png",
+    "implemented": true,
+    "effect_key": "piercing_needle",
+    "icon": "res://assets/gu_skills/doc_cham.svg",
     "feed_item": "co_lieu",
     "feed_interval_hours": 24,
     "required_rank": 2
@@ -245,5 +245,21 @@
     "feed_item": "co_lieu",
     "feed_interval_hours": 24,
     "source_tag": "gameplay_design"
+  },
+  {
+    "id": "huyet_khi",
+    "name": "Huyết Khí Cổ",
+    "rank": 3,
+    "required_rank": 3,
+    "kind": "buff",
+    "mp": 12,
+    "cooldown": 18,
+    "description": "Trong 5 giây, đòn cận chiến trúng địch hồi 3 HP, tối đa một lần mỗi 0,5 giây.",
+    "colors": ["#fa314d", "#ffbc72"],
+    "implemented": true,
+    "effect_key": "blood_siphon",
+    "icon": "res://assets/gu_skills/huyet_khi.svg",
+    "feed_item": "co_lieu",
+    "feed_interval_hours": 24
   }
 ]

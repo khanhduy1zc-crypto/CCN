@@ -15,6 +15,7 @@ const DURATIONS: Dictionary = {
 	"moon_fizzle": 0.15,
 	"fire_fizzle": 0.15,
 	"strength_burst": 0.40,
+	"blood_bloom": 0.46,
 	"jade_activate": 0.38,
 	"jade_shatter": 0.34,
 	"heal_bloom": 0.50,
@@ -245,6 +246,8 @@ func _build_effect() -> void:
 			_build_fire_trail()
 		"moon_fizzle", "fire_fizzle":
 			_build_fizzle()
+		"blood_bloom":
+			_build_blood_bloom()
 		"strength_burst":
 			_build_strength_burst()
 		"jade_activate":
@@ -458,6 +461,17 @@ func _build_fire_trail() -> void:
 		var size := Vector3(0.26, 1.54, 0.26) if i == 0 else Vector3(0.13, 1.14, 0.13)
 		var velocity := Vector3(side * randf_range(0.2, 0.8), randf_range(0.65, 1.8), 0.75)
 		_add_piece(facet_mesh(), tint, Vector3(side * 0.065, 0, 0), Vector3(1.48, 0, 0), size, size * 0.16, velocity)
+
+func _build_blood_bloom() -> void:
+	# Inward motion distinguishes the siphon from an outgoing damage pulse.
+	var red := Color("ff214ecf")
+	var rose := Color("ff99a7ed")
+	_add_torus(0.68, 0.72, red, Vector3.DOWN * 0.69, Vector3.ZERO, Vector3.ONE * 2.5, Vector3.ONE * 0.3)
+	for i in 8:
+		var angle := TAU * i / 8.0
+		var from := Vector3(cos(angle) * 1.55, -0.62, sin(angle) * 1.55)
+		var rotation := Vector3(0.0, -angle, -1.1)
+		_add_piece(facet_mesh(), rose if i % 2 else red, from, rotation, Vector3(0.12, 0.54, 0.12), Vector3.ONE * 0.04, -from / duration, Vector3.ZERO, 1.65)
 
 func _build_strength_burst() -> void:
 	var bronze := Color(0.88, 0.46, 0.12, 0.88)

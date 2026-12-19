@@ -60,14 +60,14 @@ static func current_objective(save_data) -> Dictionary:
 	if rank < 2:
 		return {
 			"chapter": "Chương 4 · Đột Phá Nhị Chuyển",
-			"goal": "Ôn dưỡng (T) & đột phá (B) lên Nhị Chuyển",
+			"goal": "Ôn dưỡng (T), đột phá (B) lên Nhị chuyển để nhận Song Nguyệt Cổ",
 			"completed": false
 		}
 	if not bool(qp.get("boss_nui_thanh_mao", false)):
 		return {
 			"chapter": "Chương 5 · Đỉnh Thanh Mao",
 			"target_id": "boss_bach_thu_vuong",
-			"goal": "Lên Núi Thanh Mao (Bắc) hạ Bách Thú Vương",
+			"goal": "Hạ Bách Thú Vương trên núi Thanh Mao (Bắc) để nhận Độc Châm Cổ",
 			"completed": false
 		}
 	if not bool(qp.get("boss_bi_dong_hoa_tuu", false)):
@@ -86,7 +86,7 @@ static func current_objective(save_data) -> Dictionary:
 		}
 	return {
 		"chapter": "Hoàn Thành Thanh Mao Sơn · Truyền Thừa",
-		"goal": "Đã đoạt truyền thừa Hoa Tửu Hành Giả · Tự do hành tẩu giang hồ",
+		"goal": "Đạt Tam chuyển để nhận Huyết Khí Cổ" if rank < 3 else "Đã đoạt truyền thừa Hoa Tửu Hành Giả · Tự do hành tẩu giang hồ",
 		"completed": true
 	}
 

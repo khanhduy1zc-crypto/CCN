@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64">
+<defs>
+<radialGradient id="aura" r="58%">
+<stop stop-color="#16397a"/><stop offset=".58" stop-color="#16397a"/><stop offset="1" stop-color="#091727"/>
+</radialGradient>
+<linearGradient id="enamel" x1="0" y1="1" x2=".4" y2="0">
+<stop stop-color="#579fff"/><stop offset="1" stop-color="#92fffe"/>
+</linearGradient>
+</defs>
+<rect x="1" y="1" width="62" height="62" rx="12" fill="url(#aura)"/>
+<path stroke="#f8d99a" stroke-width="1.5" fill="none" d="M42 3H51Q61 3 61 13V22M3 42V51Q3 61 13 61H22"/>
+<path fill="#e9be71" d="M4 18L6 21L4 24L2 21ZM60 40L62 43L60 46L58 43Z"/>
+
+<path fill="url(#enamel)" stroke="#eaffff" stroke-width="1.4" d="M44 6C13 13 16 36 39 36C4 50 0 11 44 6ZM20 58C51 51 48 28 25 28C60 14 64 53 20 58Z"/>
+<path fill="#fff7bb" d="M38 10L40 16L46 18L40 20L38 26L36 20L30 18L36 16ZM26 38L28 44L34 46L28 48L26 54L24 48L18 46L24 44Z"/>
+</svg>

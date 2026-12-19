@@ -50,6 +50,7 @@ try {
         "res://tests/directional_motion_runtime.gd",
         "res://tests/combat_contact_runtime.gd",
         "res://tests/boar_hunt_runtime.gd",
+        "res://tests/advanced_gu_runtime.gd",
         "res://tests/environment_collision_runtime.gd",
         "res://tests/flight_slope_runtime.gd",
         "res://tests/gameplay_regressions_runtime.gd",

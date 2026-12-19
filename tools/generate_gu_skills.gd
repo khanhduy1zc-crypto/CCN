@@ -6,6 +6,22 @@ extends SceneTree
 # in a 64-unit square. Leave space at top left for the hotkey.
 const OUTPUT := "res://assets/gu_skills/"
 const EMBLEMS := {
+	"song_nguyet": ["16397a", "579fff", "92fffe", '''
+<path fill="url(#enamel)" stroke="#eaffff" stroke-width="1.4" d="M44 6C13 13 16 36 39 36C4 50 0 11 44 6ZM20 58C51 51 48 28 25 28C60 14 64 53 20 58Z"/>
+<path fill="#fff7bb" d="M38 10L40 16L46 18L40 20L38 26L36 20L30 18L36 16ZM26 38L28 44L34 46L28 48L26 54L24 48L18 46L24 44Z"/>
+'''],
+	"doc_cham": ["492678", "bd56fd", "fed3ff", '''
+<path fill="url(#enamel)" stroke="#eedbff" stroke-width="1.5" d="M7 56L34 24L34 15L43 8L44 19L56 20L49 30L40 30Z"/>
+<path fill="#fff" d="M7 56L37 25L40 26Z"/>
+<path fill="#b5ff73" d="M46 34Q60 51 46 53Q33 51 46 34M19 22Q28 34 19 35Q11 34 19 22"/>
+<path fill="none" stroke="#ebfaff" stroke-width="2" d="M26 24L39 37M46 48L49 45"/>
+'''],
+	"huyet_khi": ["791329", "fa314d", "ffbc72", '''
+<path fill="url(#enamel)" stroke="#ffdfa1" stroke-width="1.5" d="M32 5C29 16 13 26 14 39C15 63 51 63 50 38C50 24 36 19 32 5Z"/>
+<path fill="#821b39" d="M31 18Q32 30 44 37Q49 48 34 52Q12 44 31 18"/>
+<path fill="#fff3cb" d="M28 26H36V34H44V41H36V49H28V41H20V34H28Z"/>
+<path fill="#ff8892" d="M10 39Q4 21 23 14Q9 26 10 39M54 25Q61 43 43 55Q55 42 54 25"/>
+'''],
 	"nguyet_quang": ["185677", "17bee9", "aeffff", '''
 <path fill="url(#enamel)" d="M46 7C28 11 20 33 33 41Q43 47 56 36C51 54 31 59 18 47C5 34 15 10 46 7Z"/>
 <path fill="#edffff" d="M46 7C18 17 13 45 35 51C45 53 52 44 56 36C51 54 31 59 18 47C5 34 15 10 46 7Z"/>
@@ -148,7 +164,7 @@ func _preview(path: String) -> void:
 		var image := Image.new()
 		image.load_svg_from_string(FileAccess.get_file_as_string(OUTPUT + ids[i] + ".svg"))
 		var texture := ImageTexture.create_from_image(image)
-		var center := Vector2(100 + i % 6 * 210, 148 + floori(i / 6.0) * 338)
+		var center := Vector2(92 + i % 7 * 182, 148 + floori(i / 7.0) * 338)
 		for size in [144, 44, 32]:
 			var icon := Sprite2D.new()
 			icon.texture = texture
@@ -161,9 +177,9 @@ func _preview(path: String) -> void:
 			root.add_child(icon)
 		var label := Label.new()
 		label.text = ids[i]
-		label.size.x = 200
+		label.size.x = 180
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.position = center + Vector2(-100, 142)
+		label.position = center + Vector2(-90, 142)
 		root.add_child(label)
 	await RenderingServer.frame_post_draw
 	quit(0 if root.get_texture().get_image().save_png(path) == OK else 1)
