@@ -222,6 +222,9 @@ func _run_checks() -> void:
 	game.melee_cooldown = 0.0
 	var combo_act: String = game.perform_melee_combo()
 	await _step_frames(2)
+	if target_enemy.hp != hp_before_melee:
+		errors.append("Aerial downward melee dealt damage during windup")
+	await _step_frames(10)
 	if combo_act == "" or target_enemy.hp >= hp_before_melee:
 		errors.append("Aerial downward melee failed to damage ground enemy (act=%s, hp=%.1f/%.1f)" % [combo_act, target_enemy.hp, hp_before_melee])
 
@@ -278,6 +281,9 @@ func _run_checks() -> void:
 	game.player.face_aim(Vector3(0.0, 0.0, -1.0))
 	game.perform_melee_combo()
 	await _step_frames(2)
+	if target_enemy.hp != target_enemy.max_hp:
+		errors.append("Auto-target aerial melee dealt damage during windup")
+	await _step_frames(10)
 	if target_enemy.hp >= target_enemy.max_hp:
 		errors.append("Auto-target aerial melee failed to damage ground enemy (hp=%.1f)" % target_enemy.hp)
 
@@ -644,6 +650,7 @@ func _run_checks() -> void:
 		var _aim_v: Vector3 = game.get_skill_aim_vector()
 		game.melee_cooldown = 0.0
 		game.perform_melee_combo()
+		await _step_frames(12)
 		var _boss_ref: Variant = game.get_active_boss()
 		# Also probe airborne melee/aim with freed enemy in active_enemies
 		_refill_and_clear_cd(game)
@@ -653,6 +660,7 @@ func _run_checks() -> void:
 		var _air_aim_v: Vector3 = game.get_skill_aim_vector()
 		game.melee_cooldown = 0.0
 		game.perform_melee_combo()
+		await _step_frames(12)
 		game.use_gu(5)
 		await _step_frames(15)
 		game.scout_tracker.begin(game, 1.0)

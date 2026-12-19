@@ -122,6 +122,8 @@ func reveal_from_scout(seconds: float) -> void:
 func _physics_process(delta: float) -> void:
 	if game == null or game.get("player") == null or state == "dead":
 		return
+	if _tick_melee_reaction(delta):
+		return
 	var player_node := game.player as Node3D
 	if player_node == null:
 		return
@@ -291,6 +293,14 @@ func take_hit(amount: float) -> void:
 		state = "alert"
 		warning_time = 0.55
 	_apply_visibility()
+
+func react_to_melee(direction: Vector3, action: String, stop: float) -> void:
+	super.react_to_melee(direction, action, stop)
+	if action == "kick" and state == "charge" and not is_boss():
+		state = "alert"
+		charge_time = 0.0
+		warning_time = 0.65
+		_update_telegraph_visual(false, 0.0)
 
 func _refresh_hp() -> void:
 	if hp_label == null:

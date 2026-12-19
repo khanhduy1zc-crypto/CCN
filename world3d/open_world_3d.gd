@@ -2,6 +2,7 @@ extends Node3D
 class_name OpenWorld3D
 
 const SceneryBatch = preload("res://world3d/scenery_batch_3d.gd")
+const SceneryCollision := preload("res://world3d/scenery_collision_3d.gd")
 const ClanHouse = preload("res://world3d/clan_house_3d.gd")
 const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
 const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
@@ -597,6 +598,8 @@ func _create_arched_bridge(parent: Node3D, bridge_name: String, bz: float) -> vo
 	_add_box_collider(body, Vector3(-5.5, 0.26, 0.0), Vector3(6.6, 0.36, 4.6), Vector3(0.0, 0.0, 0.135))
 	_add_box_collider(body, Vector3(0.0, 0.68, 0.0), Vector3(5.6, 0.36, 4.6), Vector3.ZERO)
 	_add_box_collider(body, Vector3(5.5, 0.26, 0.0), Vector3(6.6, 0.36, 4.6), Vector3(0.0, 0.0, -0.135))
+	for side_z in [-2.12, 2.12]:
+		_add_box_collider(body, Vector3(0, 0.85, side_z), Vector3(total_len - 1.2, 1.65, 0.19), Vector3.ZERO)
 
 # ---------------------------------------------------------------------------
 # Zone 1: Co Nguyet Son Trai (Village Plateau)
@@ -928,12 +931,6 @@ func _build_northwest_ruined_shrine(parent: Node3D, pos: Vector3) -> void:
 	_spawn_packed_model(shrine, "res://assets/models3d/ruins/MR_Column_Broken_Mid.gltf", Vector3(1.8, 0.65, 1.4), -0.35, Vector3(0.48, 0.52, 0.48), Color(0.72, 0.76, 0.72))
 	_spawn_packed_model(shrine, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(-2.6, 1.4, 0.5), 0.2, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
 	_spawn_packed_model(shrine, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(2.6, 1.3, 0.5), -0.3, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	shrine.add_child(body)
-	_add_box_collider(body, Vector3(-2.5, 1.5, 0.4), Vector3(2.8, 3.2, 2.0), Vector3.ZERO)
-	_add_box_collider(body, Vector3(2.5, 1.5, 0.4), Vector3(2.8, 3.2, 2.0), Vector3.ZERO)
 
 func _create_market_stall(parent: Node3D, stall_name: String, pos: Vector3, rot_y: float, awning_mat: Material) -> void:
 	var root := Node3D.new()
@@ -1347,16 +1344,19 @@ func _is_prop_spot_clear(x: float, z: float, clearance: float) -> bool:
 
 func _create_bamboo_clump(parent: Node3D, pos: Vector3) -> void:
 	var root := Node3D.new()
+	root.name = "BambooClump"
 	root.position = pos
 	parent.add_child(root)
 
 	# Keep one independently culled mesh per clump. Stems, nodes and leaf
 	# fans all follow the same leaning axis, with no detached rings.
 	var batch := SceneryBatch.new()
+	var tallest := 0.0
 	for i in range(4):
 		var angle := float(i) * TAU / 4.0 + _rng.randf_range(-0.35, 0.35)
 		var foot := Vector3(cos(angle), 0.0, sin(angle)) * 0.27
 		var height := _rng.randf_range(5.0, 7.6)
+		tallest = maxf(tallest, height)
 		var lean := Vector3(sin(angle), 0.0, -cos(angle)) * 0.085
 		var stem := Basis.from_euler(lean) * Vector3.UP * height
 		batch.cylinder(foot + stem * 0.5, 0.07, 0.12, height, _mats.bamboo_stalk, lean, 7)
@@ -1373,11 +1373,9 @@ func _create_bamboo_clump(parent: Node3D, pos: Vector3) -> void:
 				_add_bamboo_leaf_spray(batch, pivot, yaw, 1.24 - level * 0.12, mat)
 	batch.commit(root)
 
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	root.add_child(body)
-	_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), 0.55, 5.0)
+	# Stems lean away from the group center above head height.
+	var body := SceneryCollision.trunk(root, 0.55, 2.0)
+	_add_cyl_collider(body, Vector3.UP * (1.0 + tallest * 0.5), 0.88, tallest - 2.0)
 
 func _add_bamboo_leaf_spray(batch: SceneryBatch, pivot: Vector3, yaw: float, reach: float, mat: Material) -> void:
 	var axis := Vector3(cos(yaw), 0.0, sin(yaw))
@@ -1446,11 +1444,7 @@ func _place_tree(parent: Node3D, pos: Vector3, tree_scale: float, mesh: Mesh, tr
 	tree.rotation.y = _rng.randf_range(0.0, TAU)
 	parent.add_child(tree)
 	if trunk_radius > 0.0:
-		var body := StaticBody3D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		tree.add_child(body)
-		_add_cyl_collider(body, Vector3(0.0, 2.5, 0.0), trunk_radius, 5.0)
+		SceneryCollision.trunk(tree, trunk_radius, 4.1 if mesh == _pine_mesh else 2.8)
 
 func _create_boulder(parent: Node3D, pos: Vector3, radius: float, mossy: bool) -> void:
 	var root := Node3D.new()
@@ -1703,6 +1697,7 @@ func _build_herb_garden_and_signposts(parent: Node3D) -> void:
 		_add_box_mesh(sroot, Vector3(0.28, 1.82, 0.0), Vector3(1.15, 0.26, 0.08), _mats["wood"], Vector3(0.0, 0.0, 0.06))
 		_add_box_mesh(sroot, Vector3(-0.22, 1.48, 0.0), Vector3(1.05, 0.24, 0.08), _mats["wood"], Vector3(0.0, 0.0, -0.05))
 		_add_box_mesh(sroot, Vector3(0.24, 1.16, 0.0), Vector3(0.95, 0.22, 0.08), _mats["wood_dark"])
+		SceneryCollision.trunk(sroot, 0.12, 2.1)
 
 func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 	# Wooden pier + moored rowboat on south stretch (z = 68)
@@ -1752,6 +1747,10 @@ func _build_river_pier_and_waterfall(parent: Node3D) -> void:
 	wf.name = "EastCliffWaterfall"
 	wf.position = Vector3(wf_x, WATER_LEVEL, wf_z)
 	parent.add_child(wf)
+	var cliff := StaticBody3D.new()
+	cliff.collision_mask = 0
+	wf.add_child(cliff)
+	_add_cyl_collider(cliff, Vector3(1.5, 2.7, 0.0), 1.96, 5.6)
 	_add_cyl_mesh(wf, Vector3(1.5, 2.7, 0.0), 1.4, 2.3, 5.6, _mats["stone_moss"], Vector3(0.05, 0.4, -0.06), 7)
 	_add_cyl_mesh(wf, Vector3(0.75, 1.3, -1.15), 0.9, 1.5, 2.8, _mats["stone_moss"], Vector3(-0.12, 0.9, 0.10), 6)
 	_add_cyl_mesh(wf, Vector3(0.75, 1.1, 1.15), 0.85, 1.45, 2.4, _mats["stone_moss"], Vector3(0.14, -0.7, 0.08), 6)
@@ -1778,4 +1777,5 @@ func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: floa
 	inst.scale = scale_vec
 	parent.add_child(inst)
 	WuxiaStyleScript.style_model(inst, _mats, tint)
+	SceneryCollision.packed_prop(inst, path)
 	return inst

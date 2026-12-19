@@ -3,6 +3,7 @@ extends Node3D
 const OpenWorldScript: GDScript = preload("res://world3d/open_world_3d.gd")
 const HoaTuuCavernScript: GDScript = preload("res://world3d/hoa_tuu_cavern_3d.gd")
 const PlayerScript: GDScript = preload("res://actors3d/player_3d.gd")
+const MeleeStrike := preload("res://modules/melee_strike_3d.gd")
 const NpcScript: GDScript = preload("res://actors3d/npc_3d.gd")
 const EnemyScript: GDScript = preload("res://actors3d/enemy_3d.gd")
 const BoarScript: GDScript = preload("res://actors3d/boar_3d.gd")
@@ -35,6 +36,7 @@ var active_pickups: Array = []
 var elapsed: float = 0.0
 var toast_throttle: float = 0.0
 var stun_timer: float = 0.0
+var flight_touch_axis := 0.0
 var dialog_open: bool = false:
 	set(value):
 		dialog_open = value
@@ -43,17 +45,21 @@ var dialog_open: bool = false:
 			actors_root.process_mode = Node.PROCESS_MODE_DISABLED if value else Node.PROCESS_MODE_INHERIT
 		if value and is_instance_valid(player):
 			player.move_input = Vector2.ZERO
+			player.flight_input = 0.0
+			flight_touch_axis = 0.0
+			_combo_buffered = false
 			player.has_aim_target = false
 			player.mouse_aim_enabled = false
 var qa_mobility_session: bool = false
 var melee_combo_step: int = 0
 var melee_combo_timer: float = 0.0
 var melee_cooldown: float = 0.0
-var _strike_fx: String = ""
-var _strike_direction: Vector3
-var _strike_contact: Vector3
-var _strike_empowered: bool
+var _strike: MeleeStrike
+var _combo_buffered := false
 var _shake_timer: float = 0.0
+var _shake_direction := Vector3.ZERO
+var _impact_sound := AudioStreamPlayer.new()
+var _impact_samples: Dictionary = {}
 var _shake_intensity: float = 0.0
 var _trail_fx_timer: float = 0.0
 var _absorb_fx_timer: float = 0.0
@@ -104,6 +110,13 @@ func _ready() -> void:
 	player.world = world
 	player.area = world
 	actors_root.add_child(player)
+	player.melee_contact.connect(_on_melee_contact)
+	player.touched_down.connect(_on_touchdown)
+	_impact_sound.name = "MeleeImpact"
+	_impact_sound.volume_db = -8.0
+	player.add_child(_impact_sound)
+	for move in ["punch", "punch_2", "kick"]:
+		_impact_samples[move] = MeleeStrike.impact_sample(move)
 	_build_player_aura_meshes()
 
 	_scout_rings_root = Node3D.new()
@@ -123,7 +136,7 @@ func _ready() -> void:
 			if world.is_walkable_world(restored, flight_mode if airborne else "ground"):
 				var ground_y: float = world.get_walkable_height(restored.x, restored.z)
 				if airborne:
-					player._hover_altitude = clampf(restored.y - ground_y, 0.0, 8.0)
+					player._hover_altitude = clampf(restored.y - ground_y, 0.0, PlayerScript.MAX_FLIGHT_HEIGHT)
 				restored.y = ground_y + player._hover_altitude
 				initial = restored
 	player.global_position = initial
@@ -134,6 +147,8 @@ func _ready() -> void:
 	save_data.area_id = _current_zone_id
 
 	mobility.restore(save_data.mobility_state, world, Vector2(initial.x, initial.z))
+	if mobility.active():
+		mobility.sync_flight_height(player.get_air_height())
 	for buff in ["strength", "speed"]:
 		gu_system.buffs[buff] = maxf(0.0, save_data.buffs_remaining.get(buff, 0.0))
 	gu_system.scout_timer = maxf(0.0, save_data.buffs_remaining.get("scout", 0.0))
@@ -294,10 +309,11 @@ func _process(delta: float) -> void:
 			save_data.cultivation.tick(delta)
 		return
 	elapsed += delta
-	if not _strike_fx.is_empty():
-		_update_strike_fx()
 	stun_timer = maxf(0.0, stun_timer - delta)
 	melee_cooldown = maxf(0.0, melee_cooldown - delta)
+	if _combo_buffered and melee_cooldown <= 0.0:
+		_combo_buffered = false
+		perform_melee_combo()
 	if melee_combo_timer > 0.0:
 		melee_combo_timer = maxf(0.0, melee_combo_timer - delta)
 		if melee_combo_timer == 0.0:
@@ -317,6 +333,7 @@ func _process(delta: float) -> void:
 			var lp: Variant = flying.get("landing", p2)
 			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
 			var relocated: bool = not p2.is_equal_approx(land_v2)
+			_cancel_strike()
 			player.on_mobility_landed(land_v2, relocated)
 			_notice("Cổ di chuyển đã kết thúc (%s) — hạ xuống nơi an toàn" % str(flying.get("reason", "")))
 
@@ -335,6 +352,8 @@ func _process(delta: float) -> void:
 
 	player.move_input = _read_move_input()
 	player.running = Input.is_key_pressed(KEY_SHIFT)
+	var altitude_keys := int(Input.is_key_pressed(KEY_SPACE)) - int(Input.is_key_pressed(KEY_CTRL))
+	player.flight_input = clampf(altitude_keys + flight_touch_axis, -1.0, 1.0) if mobility.active() and stun_timer <= 0.0 else 0.0
 	player.mouse_aim_enabled = (hud == null or not hud.touch_mode) and stun_timer <= 0.0
 	if player.mouse_aim_enabled:
 		_update_mouse_aim_3d()
@@ -455,10 +474,15 @@ func _update_player_auras(delta: float) -> void:
 	if _trail_fx_timer <= 0.0:
 		_trail_fx_timer = 0.11
 		var moving_now: bool = player.move_input.length_squared() > 0.04
-		if mobility.active() and moving_now:
-			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.55, 0.0), "flight_trail", -player.facing)
-		if gu_system.has_buff("speed") and moving_now:
+		if mobility.active() and player.velocity.length_squared() > 1.0:
+			var wings := mobility.mode == "wings"
+			var trail_pos: Vector3 = player.global_position + Vector3.UP * (0.9 if wings else 0.3)
+			GuVfx3DScript.spawn(actors_root, trail_pos, "wing_trail" if wings else "flight_trail", player.velocity, gu_system.has_buff("speed") or player.running)
+		elif gu_system.has_buff("speed") and moving_now:
 			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.55, 0.0), "speed_afterimage", -player.facing)
+
+func _on_touchdown() -> void:
+	GuVfx3DScript.spawn(actors_root, player.global_position + Vector3.UP * 0.05, "flight_land")
 
 func _refresh_scout_rings() -> void:
 	if _scout_rings_root == null:
@@ -522,7 +546,8 @@ func _update_camera(delta: float) -> void:
 		_shake_timer = maxf(0.0, _shake_timer - delta)
 		if _shake_timer > 0.0:
 			var mag: float = _shake_intensity * (_shake_timer / SHAKE_DURATION)
-			shake_offset = Vector3(randf_range(-mag, mag), randf_range(-mag * 0.4, mag * 0.4), randf_range(-mag, mag))
+			var phase := (1.0 - _shake_timer / SHAKE_DURATION) * TAU
+			shake_offset = mag * (_shake_direction * sin(phase) + Vector3.UP * 0.32 * sin(phase * 2.0))
 		else:
 			_shake_intensity = 0.0
 	var air_t: float = clampf(player.get_air_height() / 5.2, 0.0, 1.0)
@@ -638,7 +663,11 @@ func is_dialog_open() -> bool:
 	return dialog_open
 
 func perform_melee_combo() -> String:
-	if dialog_open or stun_timer > 0.0 or melee_cooldown > 0.0:
+	if dialog_open or stun_timer > 0.0:
+		return ""
+	if melee_cooldown > 0.0:
+		if melee_cooldown <= 0.09 and melee_combo_timer > 0.0:
+			_combo_buffered = true
 		return ""
 	if save_data.cultivation.absorbing:
 		_notice("Đang hấp thu nguyên thạch")
@@ -650,94 +679,37 @@ func perform_melee_combo() -> String:
 	melee_combo_step = (step + 1) % 3
 	melee_combo_timer = 1.0
 	melee_cooldown = 0.34 if step == 2 else 0.24
-	if is_instance_valid(player):
-		player.action(fx_action, true)
-	_apply_melee_hit(fx_action, power, reach)
+	_begin_strike(fx_action, power, reach)
 	return fx_action
 
-func _apply_melee_hit(fx_action: String, base_power: float, reach: float) -> void:
-	var power: float = base_power
-	var empowered: bool = gu_system.has_buff("strength")
-	if empowered:
-		power *= 1.75
-	var is_aerial: bool = is_instance_valid(player) and (player.get_air_height() > 0.8 or mobility.active())
-	var landed: bool = false
-	if is_aerial:
-		var strike_dir: Vector3 = get_skill_direction()
-		player.face_aim(strike_dir)
-		var origin: Vector3 = player.global_position + Vector3(0.0, 0.85, 0.0)
-		var ground_here: float = world.get_walkable_height(player.global_position.x, player.global_position.z) if world != null and world.has_method("get_walkable_height") else (player.global_position.y - player.get_air_height())
-		var face_xz := Vector2(strike_dir.x, strike_dir.z)
-		if face_xz.length_squared() < 0.0001:
-			face_xz = Vector2(player.facing.x, player.facing.z)
-		face_xz = face_xz.normalized() if face_xz.length_squared() > 0.0001 else Vector2(0.0, 1.0)
-		var horiz_offset := Vector2.ZERO
-		if strike_dir.y < -0.05:
-			var t_ground: float = maxf(0.0, origin.y - ground_here) / maxf(-strike_dir.y, 0.05)
-			horiz_offset = Vector2(strike_dir.x, strike_dir.z) * t_ground
-		else:
-			horiz_offset = face_xz * minf(reach + 1.5, reach + 3.2)
-		var max_horiz: float = reach + 3.2
-		if horiz_offset.length() > max_horiz:
-			horiz_offset = horiz_offset.normalized() * max_horiz
-		var sx: float = player.global_position.x + horiz_offset.x
-		var sz: float = player.global_position.z + horiz_offset.y
-		var sy: float = world.get_walkable_height(sx, sz) if world != null and world.has_method("get_walkable_height") else ground_here
-		var strike_pos := Vector3(sx, sy + 0.15, sz)
-		GuVfx3DScript.spawn(actors_root, origin + strike_dir * 1.1, fx_action, strike_dir, empowered)
-		GuVfx3DScript.spawn(actors_root, strike_pos, "kick" if fx_action == "kick" else "punch", Vector3(face_xz.x, 0.0, face_xz.y), empowered)
-		var air_h: float = player.get_air_height()
-		for enemy in active_enemies:
-			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
-				continue
-			var diff: Vector3 = enemy.global_position - player.global_position
-			var xz_dist: float = Vector2(diff.x, diff.z).length()
-			var dir_xz := Vector2(diff.x, diff.z).normalized()
-			var in_impact: bool = enemy.global_position.distance_to(strike_pos) <= 2.6
-			var in_cone: bool = xz_dist < reach + 2.8 and diff.y <= 1.5 and diff.y >= -(air_h + 2.2) and (xz_dist < 1.2 or dir_xz.dot(face_xz) > 0.15)
-			if in_impact or in_cone:
-				enemy.take_hit(power)
-				landed = true
-	else:
-		var dir: Vector3 = player.facing
-		# Resolve gameplay immediately. Cue the visible impact on full extension.
-		_strike_fx = fx_action
-		_strike_direction = dir
-		_strike_contact = Vector3.INF
-		_strike_empowered = empowered
-		var nearest := INF
-		for enemy in active_enemies:
-			if not is_instance_valid(enemy) or not (enemy is Node3D) or enemy.is_queued_for_deletion() or str(enemy.get("state")) == "dead":
-				continue
-			var diff: Vector3 = enemy.global_position - player.global_position
-			var xz_dist: float = Vector2(diff.x, diff.z).length()
-			var dir_xz := Vector2(diff.x, diff.z).normalized()
-			var face_xz := Vector2(dir.x, dir.z).normalized()
-			if xz_dist < reach and absf(diff.y) < 3.0 and (xz_dist < 0.9 or dir_xz.dot(face_xz) > 0.25):
-				if xz_dist < nearest:
-					nearest = xz_dist
-					_strike_contact = enemy.global_position + Vector3.UP * 0.85 - dir * 0.25
-				enemy.take_hit(power)
-	if landed:
-		_shake_on_hit(fx_action)
+func _begin_strike(action: String, power: float, reach: float) -> void:
+	_combo_buffered = false
+	var aerial: bool = mobility.active() or player.get_air_height() > 0.8
+	var aim: Vector3 = get_skill_direction() if aerial else player.facing
+	if aerial:
+		player.face_aim(aim)
+	player.strike_facing = player.facing
+	_strike = MeleeStrike.new(action, power, reach, aim, mobility.mode, aerial, gu_system.has_buff("strength"))
+	player.action(action, true)
 
-func _update_strike_fx() -> void:
-	if player.active_action != _strike_fx or mobility.active():
-		_strike_fx = ""
-		return
-	var phase: float = 1.0 - player.action_timer / player.action_duration
-	if phase < PlayerScript.MeleePose.contact_phase(_strike_fx):
-		return
-	var origin: Vector3 = player.global_position + Vector3.UP * 0.95 + _strike_direction * 0.75
-	GuVfx3DScript.spawn(actors_root, origin, _strike_fx, _strike_direction, _strike_empowered)
-	if _strike_contact.is_finite():
-		GuVfx3DScript.spawn(actors_root, _strike_contact, "melee_contact", _strike_direction, _strike_empowered)
-		_shake_on_hit(_strike_fx)
-	_strike_fx = ""
+func _cancel_strike() -> void:
+	_strike = null
+	_combo_buffered = false
+	player.strike_facing = Vector3.ZERO
 
-func _shake_on_hit(action: String) -> void:
-	_shake_intensity = 0.32 if action == "kick" else 0.18
-	_shake_timer = SHAKE_DURATION
+func _on_melee_contact(action: String) -> void:
+	var strike := _strike
+	_strike = null
+	player.strike_facing = Vector3.ZERO
+	if strike == null or strike.action != action or strike.mode != mobility.mode or stun_timer > 0.0:
+		return
+	if strike.resolve(player, active_enemies, actors_root):
+		_shake_direction = strike.direction
+		_shake_intensity = 0.32 if action == "kick" else 0.18
+		_shake_timer = SHAKE_DURATION
+		_impact_sound.stream = _impact_samples[action]
+		if AudioServer.get_driver_name() != "Dummy":
+			_impact_sound.play()
 
 func perform_action(action_id: String) -> void:
 	if dialog_open and (action_id != "absorb" or not _aperture_active()):
@@ -750,10 +722,9 @@ func perform_action(action_id: String) -> void:
 			if stun_timer > 0.0 or melee_cooldown > 0.0:
 				return
 			melee_cooldown = 0.34 if action_id == "kick" else 0.24
-			player.action(action_id, true)
 			var power: float = 11.0 if action_id == "kick" else 7.0
 			var reach: float = 3.6 if action_id == "kick" else 2.6
-			_apply_melee_hit(action_id, power, reach)
+			_begin_strike(action_id, power, reach)
 		"interact":
 			_interact()
 		"absorb":
@@ -1060,6 +1031,7 @@ func use_gu(slot: int) -> void:
 			var lp: Variant = ended.get("landing", p2)
 			var land_v2: Vector2 = lp if lp is Vector2 else (Vector2(lp.x, lp.z) if lp is Vector3 else p2)
 			var relocated: bool = not p2.is_equal_approx(land_v2)
+			_cancel_strike()
 			player.on_mobility_landed(land_v2, relocated)
 			_notice("Đã thu hồi %s" % str(spec.get("name", gu_id)))
 			return
@@ -1100,6 +1072,7 @@ func use_gu(slot: int) -> void:
 			_notice("Ảnh Bộ Cổ kích hoạt")
 		"sword_flight", "wing_flight":
 			if mobility.launch(str(result.get("effect", "")), spec, world, Vector2(player.global_position.x, player.global_position.z)):
+				_cancel_strike()
 				var launch_fx: String = "sword_launch" if str(result.get("effect", "")) == "sword_flight" else "wing_launch"
 				GuVfx3DScript.spawn(actors_root, fx_pos, launch_fx, player.facing)
 				_notice("Kích hoạt %s — bấm lại ô %d để hạ cánh" % [str(result.get("name", "")), slot])
@@ -1254,7 +1227,7 @@ func damage_player(amount: int, attack_reach: String = "ground") -> void:
 		save_data.hp = save_data.max_hp
 		if mobility.active():
 			mobility.end("defeat", world, Vector2(player.global_position.x, player.global_position.z))
-		_strike_fx = ""
+		_cancel_strike()
 		player.reset_motion()
 		player.global_position = world.spawn_point("start")
 		stun_timer = 0.0
@@ -1266,6 +1239,8 @@ func damage_player(amount: int, attack_reach: String = "ground") -> void:
 
 func apply_stun(seconds: float) -> void:
 	stun_timer = maxf(stun_timer, seconds)
+	if stun_timer > 0.0:
+		_cancel_strike()
 
 func get_active_boss():
 	if not is_instance_valid(player):
@@ -1392,7 +1367,7 @@ func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> v
 	if not entering_cavern and entry_key == "from_cavern":
 		target_pos = Vector3(0.0, world.get_walkable_height(0.0, -89.0), -89.0)
 	if player != null:
-		_strike_fx = ""
+		_cancel_strike()
 		player.reset_motion()
 		player.global_position = target_pos
 	var zone_info: Dictionary = world.get_zone_at(target_pos)

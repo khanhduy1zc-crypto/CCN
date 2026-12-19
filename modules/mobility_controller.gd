@@ -6,6 +6,7 @@ class_name MobilityController023
 # AttackTargeting0232 so traversal cannot accidentally grant invincibility.
 const SWORD_SPEED: float = 322.0
 const WING_SPEED: float = 215.0
+const METRES_PER_ALTITUDE_UNIT := 0.088
 var mode: String = "ground" # ground | sword | wings
 var remaining: float = -1.0 # v0.24: sustained until manual stop / essence exhaustion
 var safe_ground: Vector2 = Vector2.ZERO
@@ -18,6 +19,10 @@ func active() -> bool:
 
 func is_airborne() -> bool:
 	return active() and altitude >= 20.0
+
+func sync_flight_height(clearance: float) -> void:
+	# 3D targeting follows the body's measured clearance, including low ceilings.
+	altitude = maxf(clearance, 0.0) / METRES_PER_ALTITUDE_UNIT if active() else 0.0
 
 func gu_id() -> String:
 	return "kiem_don" if mode == "sword" else "canh_duc" if mode == "wings" else ""
@@ -42,7 +47,8 @@ func speed() -> float:
 func update(delta: float, cultivation, world_area, at: Vector2) -> Dictionary:
 	if not active():
 		return {"ended": false}
-	altitude = move_toward(altitude, 48.0 if mode == "sword" else 58.0, 125.0 * delta)
+	if not world_area is Node3D:
+		altitude = move_toward(altitude, 48.0 if mode == "sword" else 58.0, 125.0 * delta)
 	if world_area != null and world_area.is_walkable_world(at, "ground"):
 		safe_ground = at
 	# Upkeep is billed to the SAME essence ocean used by Gu and cultivation.

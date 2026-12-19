@@ -3,6 +3,7 @@ class_name TouchHud021
 
 const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
 const WorldMapScript: GDScript = preload("res://ui/world_map_overlay.gd")
+const FlightHud := preload("res://ui/flight_hud.gd")
 
 var game
 var joystick: Joystick021
@@ -14,6 +15,10 @@ var skill_cd_labels: Array[Label] = []
 var header_left: Label
 var player_name: Label
 var player_stats: Label
+var essence_stats: Label
+var flight: FlightHud
+var combo_label: Label
+var combo_bar: ProgressBar
 var quest_goal: Label
 var modal_backdrop: ColorRect
 var inventory_open := false
@@ -149,8 +154,9 @@ func _make_ui() -> void:
 	player_name = _label("", 16)
 	player_name.add_theme_color_override("font_color", Color("f3d498"))
 	header_left = _label("", 14)
-	player_stats = _label("", 13)
-	for label in [player_name, header_left, player_stats]:
+	player_stats = _label("", 14)
+	essence_stats = _label("", 14)
+	for label in [player_name, header_left, player_stats, essence_stats]:
 		label.clip_text = true
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header_right = _label("", 12)
@@ -176,11 +182,11 @@ func _make_ui() -> void:
 		notice.add_theme_constant_override("outline_size", 5)
 		notice.add_theme_color_override("font_outline_color", Color("071919"))
 	banner.add_theme_color_override("font_color", Color("ffe2a5"))
-	for node in [player_name, player_stats, header_left, header_right, boss_label, banner, toast]:
+	for node in [player_name, player_stats, essence_stats, header_left, header_right, boss_label, banner, toast]:
 		add_child(node)
-	hp_bar = _meter(Color("c96560"))
-	essence_bar = _meter(Color("58c6ab"))
-	shield_label = _label("", 12)
+	hp_bar = _meter(Color("ed7770"))
+	essence_bar = _meter(Color("58d6c3"))
+	shield_label = _label("", 13)
 	shield_label.clip_text = true
 	shield_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(shield_label)
@@ -206,6 +212,16 @@ func _make_ui() -> void:
 	joystick = Joystick021.new()
 	add_child(joystick)
 	mobile_controls.append(joystick)
+	flight = FlightHud.new()
+	add_child(flight)
+	flight.setup(self)
+	combo_label = _label("", 15)
+	combo_label.add_theme_constant_override("outline_size", 5)
+	combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(combo_label)
+	combo_bar = _meter(Color("ffcf79"))
+	combo_bar.max_value = 1.0
+	combo_bar.hide()
 	var actions: Dictionary = {"Đấm": "punch", "Đá": "kick", "Nói": "interact", "Hút": "absorb", "Cổ": "inventory", "Tu": "aperture"}
 	for label_text in actions:
 		var button: Button = _button(label_text, _on_action.bind(str(actions[label_text])))
@@ -225,7 +241,7 @@ func _make_ui() -> void:
 		key_badge.add_theme_color_override("font_color", Color(0.95, 0.90, 0.72, 0.95))
 		skill.add_child(key_badge)
 		skill_key_labels.append(key_badge)
-		var cd_badge: Label = _label("", 12)
+		var cd_badge: Label = _label("", 15)
 		cd_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cd_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -313,20 +329,24 @@ func _layout_all() -> void:
 	var h: float = get_viewport_rect().size.y
 	touch_mode = mode == "mobile" or (mode == "auto" and OS.has_feature("mobile"))
 	header_panel.position = Vector2(14, 12)
-	header_panel.size = Vector2(332, 121)
+	header_panel.size = Vector2(332, 140)
+	flight.layout(Vector2(w, h))
 	hero_portrait.position = header_panel.position + Vector2(8, 8)
 	hero_portrait.size = Vector2(58, 62)
-	for row in [player_name, header_left, player_stats]:
+	for row in [player_name, header_left]:
 		row.size = Vector2(header_panel.size.x - 82, 22)
-	player_name.position = header_panel.position + Vector2(72, 4)
-	header_left.position = header_panel.position + Vector2(72, 28)
-	player_stats.position = header_panel.position + Vector2(72, 50)
-	hp_bar.position = header_panel.position + Vector2(12, 74)
-	hp_bar.size = Vector2(header_panel.size.x - 24.0, 9)
-	essence_bar.position = header_panel.position + Vector2(12, 87)
-	essence_bar.size = Vector2(header_panel.size.x - 24.0, 9)
-	shield_label.position = header_panel.position + Vector2(12, 97)
-	shield_label.size = Vector2(header_panel.size.x - 24, 16)
+	player_name.position = header_panel.position + Vector2(72, 10)
+	header_left.position = header_panel.position + Vector2(72, 35)
+	player_stats.position = header_panel.position + Vector2(12, 71)
+	essence_stats.position = header_panel.position + Vector2(157, 71)
+	player_stats.size = Vector2(133, 21)
+	essence_stats.size = Vector2(163, 21)
+	hp_bar.position = header_panel.position + Vector2(12, 95)
+	hp_bar.size = Vector2(133, 11)
+	essence_bar.position = header_panel.position + Vector2(157, 95)
+	essence_bar.size = Vector2(163, 11)
+	shield_label.position = header_panel.position + Vector2(12, 111)
+	shield_label.size = Vector2(header_panel.size.x - 24, 21)
 	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 12)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
 	zone_panel.position = Vector2(w - 246, 158)
@@ -341,8 +361,8 @@ func _layout_all() -> void:
 	quest_goal.position = quest_panel.position + Vector2(12, 50)
 	quest_goal.size = Vector2(208, 76)
 	if hint_panel != null and hint_label != null:
-		hint_panel.visible = not touch_mode
-		hint_label.visible = not touch_mode
+		hint_panel.visible = not touch_mode and w >= 1040
+		hint_label.visible = hint_panel.visible
 		var hint_w: float = maxf(476.0, hint_label.get_minimum_size().x + 24.0)
 		hint_w = minf(hint_w, maxf(320.0, w - 28.0))
 		hint_panel.position = Vector2(14, h - 42)
@@ -368,6 +388,10 @@ func _layout_all() -> void:
 	else:
 		bottom_panel.position = Vector2(w - 504.0 - 14.0, h - 62.0)
 		bottom_panel.size = Vector2(504.0, 52.0)
+	combo_label.size = Vector2(240, 24)
+	combo_label.position = bottom_panel.position + Vector2(bottom_panel.size.x * 0.5 - 120, -36)
+	combo_bar.size = Vector2(184, 4)
+	combo_bar.position = combo_label.position + Vector2(28, 25)
 	joystick.position = Vector2(22, h - 195)
 	joystick.size = Vector2(150, 150)
 	var button_size: Vector2 = Vector2(62, 54)
@@ -414,7 +438,16 @@ func _process(delta: float) -> void:
 	var qa_tag: String = " [QA]" if game.qa_mobility_session else ""
 	player_name.text = "PHƯƠNG NGUYÊN%s" % qa_tag
 	header_left.text = cult.label()
-	player_stats.text = "HP %d/%d   ·   Chân nguyên %.0f/%.0f" % [game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
+	player_stats.text = "Máu  %d/%d" % [game.save_data.hp, game.save_data.max_hp]
+	essence_stats.text = "Chân nguyên  %.0f/%.0f" % [cult.essence, cult.max_essence()]
+	player_stats.modulate = Color("ff837d") if game.save_data.hp <= game.save_data.max_hp * 0.25 else Color("ffc5c0")
+	essence_stats.modulate = Color("ffca84") if cult.essence < cult.max_essence() * 0.15 else Color("9dffed")
+	flight.refresh(touch_mode, delta)
+	combo_bar.visible = game.melee_combo_timer > 0 and game.melee_combo_step > 0 and not game.dialog_open
+	combo_label.visible = combo_bar.visible
+	if combo_bar.visible:
+		combo_bar.value = game.melee_combo_timer
+		combo_label.text = "Tiếp chiêu   ·   %s   %.1f s" % ["Đấm phải" if game.melee_combo_step == 1 else "Đá", game.melee_combo_timer]
 	var area_name: String = "Thanh Mao Sơn"
 	if game.area != null and is_instance_valid(game.area):
 		area_name = str(game.area.map_data.get("name", "Thanh Mao Sơn"))
@@ -424,13 +457,11 @@ func _process(delta: float) -> void:
 	essence_bar.max_value = maxf(1.0, cult.max_essence())
 	essence_bar.value = cult.essence
 	shield_label.text = "NGỌC BÌ  %.0f/%.0f HP  ·  %.1fs" % [game.gu_system.shield_hp, game.gu_system.shield_max_hp, game.gu_system.shield_time] if game.gu_system.shield_active else ("NGỌC BÌ · HỒI %.1fs" % game.gu_system.shield_cooldown if game.gu_system.shield_cooldown > 0 else "")
-	if game.mobility.active():
-		var flight_slot: int = game.save_data.inventory.loadout.find(game.mobility.gu_id())
-		var landing_hint := "Ô %d hạ cánh" % flight_slot if flight_slot >= 0 else "Gán Cổ bay để hạ cánh"
-		if shield_label.text.is_empty():
-			shield_label.text = "%s · %.2f/s · %s" % ["Kiếm Độn" if game.mobility.mode == "sword" else "Cốt Dực", game.mobility.flight_upkeep, landing_hint]
-		else:
-			shield_label.text += " · " + landing_hint
+	for buff in ["strength", "speed"]:
+		if game.gu_system.has_buff(buff):
+			if not shield_label.text.is_empty():
+				shield_label.text += "  ·  "
+			shield_label.text += "%s %.1fs" % ["Lực" if buff == "strength" else "Tốc", game.gu_system.buffs[buff]]
 	if shield_label.text.is_empty():
 		if cult.absorbing:
 			shield_label.text = "Hấp thu nguyên thạch  ·  %.1f s" % cult.absorb_timer
@@ -458,18 +489,25 @@ func _process(delta: float) -> void:
 		var gu_id: String = game.save_data.inventory.loadout[i]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
+		if gu_id == "ngoc_bi":
+			remaining = maxf(remaining, game.gu_system.shield_cooldown)
 		var toggled: bool = (game.mobility.active() and gu_id == game.mobility.gu_id()) or (gu_id == "ngoc_bi" and game.gu_system.shield_active)
-		_toggle_markers[i].visible = toggled
+		var active := toggled
+		match entry.get("effect_key", ""):
+			"speed_buff": active = game.gu_system.has_buff("speed")
+			"strength_buff": active = game.gu_system.has_buff("strength")
+			"mark_and_detect": active = game.gu_system.scout_timer > 0
+		_toggle_markers[i].visible = active
 		if toggled:
 			remaining = 0.0 # Manual landing or shield release is available even during cooldown.
 		if _slot_ids[i] != gu_id:
 			_slot_ids[i] = gu_id
 			skill.icon = _gu_icon(entry)
 			skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
-		skill.modulate = Color(1.0, 1.0, 1.0, 1.0) if remaining <= 0 else Color(0.68, 0.75, 0.79, 0.98)
+		skill.self_modulate = Color("709294") if remaining > 0.0 else Color.WHITE
 		var cd_badge: Label = skill_cd_labels[i]
 		if remaining > 0.0:
-			cd_badge.text = "%.1fs" % maxf(0.1, remaining)
+			cd_badge.text = "%ds" % ceili(remaining) if remaining >= 10.0 else "%.1fs" % maxf(0.1, remaining)
 			cd_badge.visible = true
 		else:
 			cd_badge.text = ""
@@ -563,6 +601,7 @@ func toggle_world_map() -> void:
 		if modal != null and modal.visible:
 			close_modal()
 		joystick._reset()
+		flight._release()
 		world_map.refresh_map()
 		world_map.visible = true
 		if game != null:
@@ -587,6 +626,7 @@ func _clear_modal(heading: String, include_close: bool = true) -> void:
 	inventory_detail = null
 	selected_gu = ""
 	joystick._reset()
+	flight._release()
 	toast_timer = 0.0
 	toast.text = ""
 	modal_backdrop.show()

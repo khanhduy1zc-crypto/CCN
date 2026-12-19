@@ -23,7 +23,18 @@ static func apply(rig: Dictionary) -> Dictionary:
 	rig.merge(parts, true)
 	rig.panels = []
 	rig.ribbons = []
+	rig.sleeves = []
+	rig.tail_mesh = rig.hair_tail
+	rig.hair_tail = _cloth_pivot(rig.tail_mesh)
 	for side in ["L", "R"]:
+		var key := "forearm_" + str(side).to_lower()
+		var sleeve: Node3D = rig[key]
+		rig.sleeves.append(sleeve)
+		var hand := sleeve.get_node("Fist" + side)
+		hand.owner = null
+		rig[key] = _cloth_pivot(sleeve)
+		# Roll the cuff independently, without moving the fist or changing reach.
+		hand.reparent(rig[key], false)
 		for panel in ["Front", "Back"]:
 			rig.panels.append(model.find_child(panel + side, true, false))
 		rig.ribbons.append(model.find_child("Sash" + side, true, false))
@@ -40,3 +51,46 @@ static func apply(rig: Dictionary) -> Dictionary:
 				copies[surface] = surface.duplicate()
 			node.set_surface_override_material(i, copies[surface])
 	return rig
+
+# Keep the original mesh names and separate the animator's rotation from cloth
+# corrections. This avoids accumulating corrections in the next frame's blend.
+static func _cloth_pivot(mesh: Node3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = str(mesh.name) + "Pivot"
+	mesh.get_parent().add_child(pivot)
+	pivot.transform = mesh.transform
+	mesh.owner = null
+	mesh.reparent(pivot, false)
+	mesh.transform = Transform3D.IDENTITY
+	return pivot
+
+static func animate_silk(rig: Dictionary, phase: float) -> void:
+	# Follow the shoulders more than the chin so a head turn can't drag the
+	# long tail through the upper back. Leave room for the wing roots.
+	var head: Node3D = rig.head
+	var tail: Node3D = rig.tail_mesh
+	var lift := 0.17 if rig.wing_mount.visible else 0.04
+	tail.rotation = Vector3(lift - head.rotation.x * 0.78, -head.rotation.y * 0.72, -head.rotation.z * 0.65)
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
+		var elbow: Node3D = rig.forearm_l if i == 0 else rig.forearm_r
+		var sleeve: Node3D = rig.sleeves[i]
+		var guard := smoothstep(0.25, 1.75, -elbow.rotation.x)
+		sleeve.rotation.y = -side * (0.18 + guard * 0.69)
+		sleeve.scale.z = 1.0 - guard * 0.30
+
+		# The knee drives the front split. A folded shin can still catch the
+		# rear hem even when its thigh is already moving forward.
+		var leg: Node3D = rig.leg_l if i == 0 else rig.leg_r
+		var shin: Node3D = rig.shin_l if i == 0 else rig.shin_r
+		var knee := maxf(0.0, -leg.rotation.x)
+		var heel := maxf(0.0, leg.rotation.x + 0.46 * shin.rotation.x)
+		var opening := maxf(0.0, leg.rotation.z * side - 0.06)
+		var gust := side * sin(phase) * 0.019
+		var front: Node3D = rig.panels[i * 2]
+		var back: Node3D = rig.panels[i * 2 + 1]
+		var split := smoothstep(0.7, 1.6, knee)
+		front.rotation = Vector3(-0.05 - knee * 0.92 + gust, side * split * 0.27, side * (opening + split * 0.26))
+		back.rotation = Vector3(0.06 + heel * 0.90 + gust, 0.0, side * opening)
+		var ribbon: Node3D = rig.ribbons[i]
+		ribbon.rotation = Vector3(0.16 + heel + gust * 2.0, 0.0, side * (0.13 + opening))

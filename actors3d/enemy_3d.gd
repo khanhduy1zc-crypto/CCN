@@ -30,6 +30,8 @@ var telegraph: float = 0.0
 var telegraph_total: float = 0.28
 var patrol_phase: float = 0.0
 var flinch_timer: float = 0.0
+var hitstop_timer := 0.0
+var stagger_timer := 0.0
 var attack_anim_timer: float = 0.0
 var anim_time: float = 0.0
 
@@ -311,8 +313,41 @@ func _update_hit_flash() -> void:
 			var base_col: Color = mi.get_meta("base_albedo")
 			mat.albedo_color = Color(clampf(base_col.r * tint.r, 0.0, 1.0), clampf(base_col.g * tint.g, 0.0, 1.0), clampf(base_col.b * tint.b, 0.0, 1.0), base_col.a)
 
+func react_to_melee(direction: Vector3, action: String, stop: float) -> void:
+	if state == "dead":
+		return
+	var heavy := action == "kick"
+	hitstop_timer = stop
+	stagger_timer = 0.24 if heavy else 0.13
+	var impulse := 5.4 if heavy else (3.0 if action == "punch_2" else 2.0)
+	if is_boss():
+		stagger_timer *= 0.4
+		impulse *= 0.22
+	elif heavy and state == "windup":
+		state = "chase"
+		telegraph = 0.0
+		attack_timer = maxf(attack_timer, 0.55)
+		_update_telegraph_visual(false, 0.0)
+	flinch_timer = stagger_timer
+	_move_vel = direction * impulse
+
+func _tick_melee_reaction(delta: float) -> bool:
+	if hitstop_timer > 0.0:
+		hitstop_timer = maxf(0.0, hitstop_timer - delta)
+		return true
+	if stagger_timer <= 0.0:
+		return false
+	stagger_timer = maxf(0.0, stagger_timer - delta)
+	flinch_timer = maxf(0.0, flinch_timer - delta)
+	_update_hit_flash()
+	_slide_move_3d(Vector3.ZERO, 22.0, delta)
+	_animate_beast(delta, "hit", 0.0)
+	return true
+
 func _physics_process(delta: float) -> void:
 	if game == null or game.get("player") == null or state == "dead":
+		return
+	if _tick_melee_reaction(delta):
 		return
 	var player_node := game.player as Node3D
 	if player_node == null:

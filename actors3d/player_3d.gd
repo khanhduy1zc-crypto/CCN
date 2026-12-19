@@ -1,6 +1,9 @@
 extends CharacterBody3D
 class_name Player3D
 
+signal touched_down
+signal melee_contact(action_id: String)
+
 # Articulated 3D player character with 360-degree aim, momentum physics,
 # terrain/water rules, bone-wing & flying-sword mobility, and procedural combat animations.
 
@@ -14,8 +17,10 @@ const WALK_SPEED: float = 5.4
 const RUN_SPEED: float = 8.4
 const GRAVITY: float = 24.0
 const BASE_HIPS_Y: float = 0.82
-const SWORD_HOVER_MIN: float = 3.9
-const WINGS_HOVER_MIN: float = 4.9
+const MIN_FLIGHT_HEIGHT := 1.8
+const MAX_FLIGHT_HEIGHT := 7.5
+const HEIGHT_SPEED := 4.0
+const GROUND_SNAP := 0.28
 
 var game
 var area
@@ -28,6 +33,10 @@ var aim_dir_3d: Vector3 = Vector3(0.0, 0.0, 1.0)
 var has_aim_target: bool = false
 var aim_lock: float = 0.0
 var move_input: Vector2 = Vector2.ZERO
+var flight_input := 0.0
+var obstacle_blocked := false
+var hitstop_timer := 0.0
+var strike_facing := Vector3.ZERO
 var running: bool = false
 var mouse_aim_enabled: bool = true
 
@@ -59,6 +68,7 @@ var _shadow: MeshInstance3D
 
 var _horizontal_vel: Vector3 = Vector3.ZERO
 var _hover_altitude: float = 0.0
+var _flight_target := 0.0
 var _landing_descent: bool = false
 var _lunge_vel: Vector3 = Vector3.ZERO
 var _lunge_timer: float = 0.0
@@ -74,6 +84,9 @@ var _has_safe_dry_xz: bool = false
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
+	floor_stop_on_slope = true
+	floor_constant_speed = true
+	floor_max_angle = deg_to_rad(45.0)
 	var col := CollisionShape3D.new()
 	col.name = "BodyCollider"
 	var cap := CapsuleShape3D.new()
@@ -181,6 +194,11 @@ func get_air_height() -> float:
 	return maxf(0.0, global_position.y - _sample_terrain_height(global_position.x, global_position.z))
 
 func reset_motion() -> void:
+	strike_facing = Vector3.ZERO
+	hitstop_timer = 0.0
+	flight_input = 0.0
+	_flight_target = 0.0
+	obstacle_blocked = false
 	_stride_phase = 0.0
 	_last_step_half = -1
 	_local_travel = Vector3.ZERO
@@ -196,15 +214,21 @@ func reset_motion() -> void:
 	aim_lock = 0.0
 
 func on_mobility_landed(landing_pos: Vector2, relocated: bool) -> void:
+	_flight_target = 0.0
+	flight_input = 0.0
 	_hover_altitude = 0.0
 	if relocated:
-		var land_y: float = _sample_terrain_height(landing_pos.x, landing_pos.y)
-		global_position = Vector3(landing_pos.x, land_y, landing_pos.y)
+		if _is_clear_terrain_point(landing_pos.x, landing_pos.y):
+			var land_y: float = _sample_terrain_height(landing_pos.x, landing_pos.y)
+			global_position = Vector3(landing_pos.x, land_y, landing_pos.y)
+		else:
+			_relocate_from_obstacle_top()
 		velocity.y = 0.0
 		_landing_descent = false
 		_spawn_footstep_dust(1.25)
+		touched_down.emit()
 	else:
-		velocity.y = minf(velocity.y, -13.0)
+		velocity.y = minf(velocity.y, 0.0)
 		_landing_descent = true
 
 func _is_clear_terrain_point(wx: float, wz: float) -> bool:
@@ -218,17 +242,15 @@ func _is_clear_terrain_point(wx: float, wz: float) -> bool:
 		var space: PhysicsDirectSpaceState3D = w3d.direct_space_state
 		if space != null:
 			var terrain_y: float = _sample_terrain_height(wx, wz)
-			var q := PhysicsRayQueryParameters3D.create(
-				Vector3(wx, terrain_y + 8.0, wz),
-				Vector3(wx, terrain_y + 0.35, wz),
-				1
-			)
+			# Check the full capsule, including points beside a tree or column.
+			var q := PhysicsShapeQueryParameters3D.new()
+			var collider := $BodyCollider as CollisionShape3D
+			q.shape = collider.shape
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(wx, terrain_y + GROUND_SNAP, wz) + collider.position)
+			q.collision_mask = collision_mask
 			q.exclude = [get_rid()]
-			var hit: Dictionary = space.intersect_ray(q)
-			if not hit.is_empty():
-				var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
-				if hit_pos.y > terrain_y + 0.35:
-					return false
+			if not space.intersect_shape(q, 1).is_empty():
+				return false
 	return true
 
 func _relocate_from_obstacle_top() -> void:
@@ -278,6 +300,10 @@ func _is_input_locked() -> bool:
 	return false
 
 func _physics_process(delta: float) -> void:
+	if hitstop_timer > 0.0:
+		hitstop_timer = maxf(0.0, hitstop_timer - delta)
+		return
+	var previous_timer := action_timer
 	if action_timer > 0.0:
 		action_timer = maxf(0.0, action_timer - delta)
 		if action_timer <= 0.0:
@@ -289,6 +315,7 @@ func _physics_process(delta: float) -> void:
 
 	if _is_input_locked():
 		move_input = Vector2.ZERO
+		flight_input = 0.0
 
 	var raw_input := Vector3(move_input.x, 0.0, move_input.y)
 	var input_dir: Vector3 = raw_input.normalized() if raw_input.length_squared() > 1.0 else raw_input
@@ -297,7 +324,9 @@ func _physics_process(delta: float) -> void:
 		move_facing = input_dir.normalized()
 
 	var directional_cast: bool = action_timer > 0.0 and active_action == "cast"
-	if aim_lock > 0.0:
+	if active_action in ["punch", "punch_2", "kick"] and not strike_facing.is_zero_approx():
+		facing = strike_facing
+	elif aim_lock > 0.0:
 		facing = aim_facing
 	elif mouse_aim_enabled and (game == null or not game.has_method("is_dialog_open") or not game.is_dialog_open()):
 		facing = aim_facing
@@ -327,30 +356,60 @@ func _physics_process(delta: float) -> void:
 		_lunge_vel = Vector3.ZERO
 
 	var desired_horiz: Vector3 = _horizontal_vel + _lunge_vel
+	obstacle_blocked = false
 	if mode == "ground" and world != null:
 		var next_x: float = global_position.x + desired_horiz.x * delta
 		if _is_ground_blocked(next_x, global_position.z):
+			obstacle_blocked = true
 			desired_horiz.x = 0.0
 			_horizontal_vel.x = 0.0
 		var next_z: float = global_position.z + desired_horiz.z * delta
 		if _is_ground_blocked(global_position.x, next_z):
+			obstacle_blocked = true
 			desired_horiz.z = 0.0
 			_horizontal_vel.z = 0.0
+	elif mode != "ground" and world != null and world.has_method("is_walkable_world"):
+		if not world.is_walkable_world(global_position + desired_horiz * delta, mode):
+			obstacle_blocked = true
+			_horizontal_vel = Vector3.ZERO
+			desired_horiz = Vector3.ZERO
 
 	velocity.x = desired_horiz.x
 	velocity.z = desired_horiz.z
 
 	var ground_y: float = _sample_terrain_height(global_position.x, global_position.z)
+	if mode == "ground" and not _landing_descent and not desired_horiz.is_zero_approx():
+		var probe := global_position + desired_horiz.normalized() * 0.42
+		var rise := _sample_terrain_height(probe.x, probe.z) - ground_y
+		# Reject cliffs in both directions. A lateral step along the contour
+		# remains legal even if crossing the contour would be too steep.
+		if absf(rise) > 0.42 * tan(floor_max_angle):
+			obstacle_blocked = true
+			_horizontal_vel = Vector3.ZERO
+			velocity.x = 0.0
+			velocity.z = 0.0
+	floor_snap_length = GROUND_SNAP if mode == "ground" else 0.0
 	if mode != "ground":
 		_landing_descent = false
-		var raw_alt: float = float(game.mobility.altitude) if (game != null and game.get("mobility") != null) else (48.0 if mode == "sword" else 58.0)
-		var target_alt: float = raw_alt * 0.088 if raw_alt > 8.0 else raw_alt
-		target_alt = maxf(target_alt, SWORD_HOVER_MIN if mode == "sword" else WINGS_HOVER_MIN)
-		_hover_altitude = move_toward(_hover_altitude, target_alt, 12.5 * delta)
-		velocity.y = ((ground_y + _hover_altitude) - global_position.y) * 10.0
+		if _flight_target == 0.0:
+			# Resume saved ground clearance, or start at the original Gu height.
+			var default_height: float = (48.0 if mode == "sword" else 58.0) * game.mobility.METRES_PER_ALTITUDE_UNIT
+			_flight_target = _hover_altitude if _hover_altitude > 0.0 else default_height
+		var climb := clampf(flight_input, -1.0, 1.0) * HEIGHT_SPEED * delta
+		_flight_target = clampf(_flight_target + climb, MIN_FLIGHT_HEIGHT, MAX_FLIGHT_HEIGHT)
+		_hover_altitude = move_toward(_hover_altitude, _flight_target, 12.5 * delta)
+		var follow := (ground_y + _hover_altitude - global_position.y) * 12.0
+		# Follow rising ground without dropping below the low-flight targeting threshold.
+		if not desired_horiz.is_zero_approx():
+			var ahead := global_position + desired_horiz * delta
+			follow += (_sample_terrain_height(ahead.x, ahead.z) - ground_y) / delta
+		velocity.y = clampf(follow, -13.0, 13.0)
 	else:
-		_hover_altitude = move_toward(_hover_altitude, 0.0, 12.0 * delta)
-		if not is_on_floor() and global_position.y > ground_y + 0.02:
+		_flight_target = 0.0
+		_hover_altitude = 0.0
+		if _landing_descent:
+			velocity.y = move_toward(velocity.y, -clampf((global_position.y - ground_y) * 12.0, 2.0, 13.0), 65.0 * delta)
+		elif not is_on_floor() and global_position.y > ground_y + 0.02 and not _resting_on_steep_slope(ground_y):
 			velocity.y -= GRAVITY * delta
 		else:
 			velocity.y = 0.0
@@ -360,6 +419,8 @@ func _physics_process(delta: float) -> void:
 		_last_safe_dry_xz = before_xz
 		_has_safe_dry_xz = true
 	move_and_slide()
+	if is_on_wall() and desired_horiz.dot(get_wall_normal()) < -0.01:
+		obstacle_blocked = true
 
 	if mode == "ground" and world != null and world.has_method("is_water_blocked") and bool(world.is_water_blocked(global_position.x, global_position.z, false)):
 		if _has_safe_dry_xz and not bool(world.is_water_blocked(_last_safe_dry_xz.x, _last_safe_dry_xz.y, false)):
@@ -376,17 +437,22 @@ func _physics_process(delta: float) -> void:
 	var post_ground_y: float = _sample_terrain_height(global_position.x, global_position.z)
 	if mode == "ground":
 		if global_position.y <= post_ground_y + 0.08 or (velocity.y <= 0.0 and global_position.y - post_ground_y < 0.35):
-			global_position.y = post_ground_y
+			# A capsule rests above the sampled centre height on a slope. Forcing
+			# its base into the terrain causes downhill depenetration every tick.
+			if (not is_on_floor() and not is_on_wall()) or global_position.y < post_ground_y:
+				global_position.y = post_ground_y
 			velocity.y = maxf(0.0, velocity.y)
 			if _landing_descent:
 				_landing_descent = false
 				_spawn_footstep_dust(1.25)
+				touched_down.emit()
 		elif (is_on_floor() or absf(velocity.y) < 0.1) and get_air_height() > 0.35:
+			var was_landing := _landing_descent
 			_relocate_from_obstacle_top()
-			post_ground_y = _sample_terrain_height(global_position.x, global_position.z)
+			if was_landing:
+				touched_down.emit()
 	else:
-		if global_position.y < post_ground_y + 0.45:
-			global_position.y = post_ground_y + 0.45
+		global_position.y = maxf(global_position.y, post_ground_y)
 
 	var after_xz := Vector2(global_position.x, global_position.z)
 	var actual_speed: float = after_xz.distance_to(before_xz) / maxf(delta, 0.0001)
@@ -400,6 +466,8 @@ func _physics_process(delta: float) -> void:
 	_local_travel = visual_root.basis.inverse() * Vector3(travel.x, 0.0, travel.y).normalized()
 
 	var air_height: float = get_air_height()
+	if mode != "ground":
+		game.mobility.sync_flight_height(air_height)
 	var anim_state: String = "walk" if actually_moved else "idle"
 	if anim_state == "walk" and running:
 		anim_state = "run"
@@ -432,6 +500,13 @@ func _physics_process(delta: float) -> void:
 
 	var ref_speed: float = RUN_SPEED if running else WALK_SPEED
 	_animate_procedural(delta, anim_state, actual_speed / maxf(ref_speed, 0.1), mode, actually_moved)
+	if active_action in ["punch", "punch_2", "kick"]:
+		var contact := action_duration * (1.0 - MeleePose.contact_phase(active_action))
+		if previous_timer > contact and action_timer <= contact:
+			melee_contact.emit(active_action)
+
+func _resting_on_steep_slope(ground_y: float) -> bool:
+	return is_on_wall() and get_wall_normal().y > 0.2 and global_position.y - ground_y < 0.35
 
 func _update_hurt_tint() -> void:
 	var flash := hurt_timer > 0.0 and int(hurt_timer * 20.0) % 2 == 0
@@ -441,6 +516,10 @@ func _update_hurt_tint() -> void:
 	var tint := Color(1.4, 0.5, 0.45) if flash else Color.WHITE
 	for mat: StandardMaterial3D in _base_colors:
 		mat.albedo_color = (_base_colors[mat] * tint).clamp()
+
+func _aerial_drive(phase: float, action_id: String) -> float:
+	var contact := MeleePose.contact_phase(action_id)
+	return smoothstep(contact * 0.15, contact, phase) * (1.0 - smoothstep(contact + 0.10, 0.88, phase))
 
 func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: String, actually_moved: bool) -> void:
 	var blend: float = minf(1.0, delta * 18.0)
@@ -565,7 +644,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "sword_punch":
 		anim_time += delta * 14.0
 		var sp1: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var ssnap1: float = sin(clampf(sp1 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var ssnap1 := _aerial_drive(sp1, "punch")
 		var swave1: float = sin(anim_time * 0.35)
 		hips_y = BASE_HIPS_Y + 0.12 + swave1 * 0.018
 		hips_rot = Vector3(0.0, 0.24 - 0.28 * ssnap1, 0.0)
@@ -587,7 +666,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "sword_punch_2":
 		anim_time += delta * 14.0
 		var sp2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var ssnap2: float = sin(clampf(sp2 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var ssnap2 := _aerial_drive(sp2, "punch_2")
 		var swave2: float = sin(anim_time * 0.35)
 		hips_y = BASE_HIPS_Y + 0.12 + swave2 * 0.018
 		hips_rot = Vector3(0.0, 0.24 + 0.28 * ssnap2, 0.0)
@@ -609,7 +688,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "sword_kick":
 		anim_time += delta * 14.0
 		var spk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var sarc: float = sin(clampf(spk * 1.15, 0.0, 1.0) * PI)
+		var sarc := _aerial_drive(spk, "kick")
 		hips_y = BASE_HIPS_Y + 0.08 * sarc + 0.13
 		hips_rot = Vector3(-0.08 * sarc, 0.46 * sarc + 0.18, -0.16 * sarc)
 		torso_rot = Vector3((-0.14 + down_pitch * 0.8) * sarc + 0.12, 0.54 * sarc, 0.20 * sarc)
@@ -652,7 +731,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "wing_punch":
 		anim_time += delta * 14.0
 		var wp1: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var wsnap1: float = sin(clampf(wp1 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var wsnap1 := _aerial_drive(wp1, "punch")
 		var wflare1: float = sin(clampf(wp1, 0.0, 1.0) * PI)
 		hips_y = BASE_HIPS_Y + 0.04 * wflare1
 		hips_rot = Vector3(0.0, -0.24 * wsnap1, 0.0)
@@ -675,7 +754,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "wing_punch_2":
 		anim_time += delta * 14.0
 		var wp2: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var wsnap2: float = sin(clampf(wp2 * 1.55, 0.0, 1.0) * PI * 0.5)
+		var wsnap2 := _aerial_drive(wp2, "punch_2")
 		var wflare2: float = sin(clampf(wp2, 0.0, 1.0) * PI)
 		hips_y = BASE_HIPS_Y + 0.04 * wflare2
 		hips_rot = Vector3(0.0, 0.24 * wsnap2, 0.0)
@@ -698,7 +777,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif state == "wing_kick":
 		anim_time += delta * 14.0
 		var wpk: float = 1.0 - clampf(action_timer / maxf(action_duration, 0.01), 0.0, 1.0)
-		var warc: float = sin(clampf(wpk * 1.15, 0.0, 1.0) * PI)
+		var warc := _aerial_drive(wpk, "kick")
 		hips_y = BASE_HIPS_Y + 0.06 * warc
 		hips_rot = Vector3(-0.12 * warc, 0.40 * warc, -0.14 * warc)
 		torso_rot = Vector3(0.14 + down_pitch * 0.85 - 0.18 * warc, 0.48 * warc, 0.18 * warc)
@@ -788,6 +867,10 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		hair_rot.x = 0.06 + breath * 0.03
 		_last_step_half = -1
 
+	if mode != "ground" and active_action in ["punch", "punch_2", "kick"]:
+		var phase := 1.0 - action_timer / action_duration
+		var response := lerpf(22.0, 500.0, smoothstep(0.0, MeleePose.contact_phase(active_action), phase))
+		blend = 1.0 - exp(-response * delta)
 	_hips.position.y = lerpf(_hips.position.y, hips_y, blend)
 	_hips.rotation = _hips.rotation.lerp(hips_rot, blend)
 	_torso.rotation = _torso.rotation.lerp(torso_rot, blend)
@@ -801,7 +884,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	_shin_l.rotation = _shin_l.rotation.lerp(shin_l_rot, blend)
 	_leg_r.rotation = _leg_r.rotation.lerp(leg_r_rot, blend)
 	_shin_r.rotation = _shin_r.rotation.lerp(shin_r_rot, blend)
-	RigBuilderScript.animate_silk(rig, anim_time)
+	PlayerSkin.animate_silk(rig, anim_time)
 	_wing_l.rotation = _wing_l.rotation.lerp(wing_l_rot, blend)
 	_wing_r.rotation = _wing_r.rotation.lerp(wing_r_rot, blend)
 	_sword_mount.position.y = lerpf(_sword_mount.position.y, sword_y, blend)

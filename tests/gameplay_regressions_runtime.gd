@@ -119,13 +119,16 @@ func _check_combat(game: Node) -> void:
 	var hp: float = wolf.hp
 	game.apply_stun(0.5)
 	game.perform_action("punch")
-	_check(wolf.hp == hp, "Punch bypassed stun")
+	_check(wolf.hp == hp and game.melee_cooldown == 0.0, "Punch bypassed stun")
 	game.stun_timer = 0.0
 	game.perform_action("kick")
-	_check(wolf.hp < hp, "Kick failed to hit a nearby enemy")
+	_check(wolf.hp == hp, "Kick applied damage before contact")
+	for i in 12:
+		await physics_frame
+	_check(is_equal_approx(wolf.hp, hp - 11.0), "Kick failed to hit a nearby enemy exactly once")
 	hp = wolf.hp
 	game.perform_action("punch")
-	_check(wolf.hp == hp, "Punch bypassed kick cooldown")
+	_check(wolf.hp == hp and game.player.active_action == "kick", "Punch bypassed kick cooldown")
 
 	# A kill just north of the zone boundary must still credit the wolf quest.
 	var stones: int = game.save_data.inventory.count("nguyen_thach")
@@ -164,7 +167,7 @@ func _run() -> void:
 	game.hud.close_modal()
 	game._process(0.05)
 	_check(game.save_data.cultivation.nurturing, "Closing cultivation panel cancelled nurturing")
-	_check_combat(game)
+	await _check_combat(game)
 	var outside := _visible_loot(game)
 	_check(outside.size() == 3, "Expected exactly one set of boss drops")
 	game.apply_dialog_choice("enter_hoa_tuu")

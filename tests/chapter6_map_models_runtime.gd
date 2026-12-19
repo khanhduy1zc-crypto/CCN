@@ -155,6 +155,8 @@ func _run() -> void:
 	if not _check(main.world != null and main.world.map_id != "bi_dong_hoa_tuu" and main.player.global_position.z < -70.0, "exit_hoa_tuu did not return near deep_cave"):
 		failures += 1
 
+	if not _check(is_instance_valid(main._impact_sound) and main._impact_sound.is_inside_tree(), "Lost combat audio after returning from cave"):
+		return
 	# 4) Regression: Gu keys 0..9 + mobility fallback Vector2 + auto cave portal trigger
 	main.start_mobility_qa()
 	for s in range(0, 10):

@@ -18,6 +18,13 @@ func _key(code: Key) -> void:
 	event.pressed = false
 	root.push_input(event)
 
+func _touch(control: Control, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 3
+	event.position = control.get_global_rect().get_center()
+	event.pressed = pressed
+	root.push_input(event, true)
+
 func _run() -> void:
 	var game: Node = load("res://scenes/Main.tscn").instantiate()
 	game.qa_mobility_session = true
@@ -27,8 +34,9 @@ func _run() -> void:
 	var inventory: GuInventory021 = game.save_data.inventory
 	await process_frame
 	await process_frame
-	for label in [hud.player_name, hud.header_left, hud.player_stats, hud.shield_label]:
+	for label in [hud.player_name, hud.header_left, hud.player_stats, hud.essence_stats, hud.shield_label]:
 		_check(hud.header_panel.get_rect().encloses(label.get_rect()), "Player text exceeds header")
+	_check(not hud.flight.panel.visible and not hud.flight.up.visible, "Flight controls visible on ground")
 	for button in hud.skill_buttons:
 		_check(button.icon != null, "Missing icon on a populated hotbar")
 	game.use_gu(7)
@@ -83,7 +91,19 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(not hud.skill_cd_labels[5].visible, "Cooldown obscured the active landing button")
+	_check(hud.flight.panel.visible and hud.flight.readout.text.contains("m") and hud.flight.instructions.text.contains("Ô 5"), "Altitude or manual landing hint missing")
+	_check(hud.flight.up.visible and not hud.flight.up.get_rect().intersects(hud.buttons["Hút"].get_rect()), "Flight button overlaps action")
+	_check(hud.get_viewport_rect().encloses(hud.flight.down.get_rect()), "Flight controls exceed viewport")
+	hud.joystick.active_finger = 2
+	_touch(hud.flight.up, true)
+	_check(game.flight_touch_axis == 1.0 and hud.joystick.active_finger == 2, "Second finger could not ascend while moving")
+	_touch(hud.flight.up, false)
+	_check(game.flight_touch_axis == 0.0, "Altitude input remained after release")
+	_touch(hud.flight.down, true)
+	_check(game.flight_touch_axis == -1.0, "Failed to descend via touch")
 	hud.show_aperture()
+	_check(game.flight_touch_axis == 0.0, "Opening a modal retained altitude input")
+	_touch(hud.flight.down, false)
 	_check(hud.nurture_button.disabled, "Cultivation still enabled while flying")
 	hud.close_modal()
 	hud.show_inventory()
@@ -93,6 +113,9 @@ func _run() -> void:
 	hud.close_modal()
 	game.use_gu(5)
 	_check(not game.mobility.active(), "Unable to land after editing loadout")
+	await process_frame
+	await process_frame
+	_check(not hud.flight.panel.visible and not hud.flight.up.visible, "Flight controls visible after landing")
 	game.queue_free()
 	await process_frame
 	for failure in failures:

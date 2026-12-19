@@ -82,6 +82,19 @@ func _run() -> void:
 	_check(is_equal_approx(game.gu_system.shield_cooldown, 10.5), "Lost shield cooldown")
 	_check(is_equal_approx(game.gu_system.buffs.get("strength", 0.0), 14.5), "Lost active strength buff")
 	_check(is_equal_approx(game.save_data.inventory.cooldown_until.get("cuong_luc", 0.0), 7.5), "Wrong remaining skill cooldown")
+	game.save_data.inventory.obtain_gu("canh_duc")
+	game.save_data.inventory.equip("canh_duc", 5, game.gu_system.database)
+	game.use_gu(5)
+	game.player.global_position.y += 6.25
+	game.save_now(false)
+	game.queue_free()
+	await process_frame
+	game = _open_game()
+	_check(game.mobility.is_airborne(), "Airborne targeting lost on reload")
+	_check(absf(game.player.get_air_height() - 6.25) < 0.05, "Flight height lost on reload")
+	for i in 20:
+		await physics_frame
+	_check(absf(game.player.get_air_height() - 6.25) < 0.05, "Flight height drifted after reload")
 	game.queue_free()
 	await process_frame
 	for suffix in ["", ".bak"]:

@@ -23,6 +23,8 @@ const DURATIONS: Dictionary = {
 	"sword_launch": 0.40,
 	"wing_launch": 0.40,
 	"flight_trail": 0.24,
+	"wing_trail": 0.24,
+	"flight_land": 0.32,
 	"foot_dust": 0.28,
 	"boss_stomp": 0.48
 }
@@ -68,7 +70,7 @@ func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_
 	if flat.length_squared() > 0.0001:
 		flat = flat.normalized()
 		_root.rotation.y = atan2(-flat.x, -flat.z)
-	if kind in ["punch", "punch_2", "kick", "melee_contact", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail"]:
+	if kind in ["punch", "punch_2", "kick", "melee_contact", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail", "flight_trail", "wing_trail"]:
 		_root.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
 	# Self casts arrive at the torso. Their geometry is measured from the feet.
 	if kind in ["speed_burst", "jade_activate", "jade_shatter", "strength_burst", "sword_launch", "wing_launch"]:
@@ -254,8 +256,10 @@ func _build_effect() -> void:
 			_build_sword_launch()
 		"wing_launch":
 			_build_wing_launch()
-		"flight_trail":
+		"flight_trail", "wing_trail":
 			_build_flight_trail()
+		"flight_land":
+			_build_landing()
 		"foot_dust":
 			_build_foot_dust()
 		"boss_stomp":
@@ -512,24 +516,23 @@ func _build_scout_pulse() -> void:
 func _build_sword_launch() -> void:
 	var cyan := Color(0.68, 0.95, 1.0, 0.92)
 	var core := Color(0.96, 1.0, 1.0, 0.96)
-	_add_torus(0.50, 0.62, cyan, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.2, 2.6)
-	var blade := Vector3(0.25, 2.1, 0.12)
-	var lift := Vector3.UP * 2.6
-	_add_piece(facet_mesh(), core, Vector3.UP, Vector3.ZERO, blade * 0.7, blade, lift)
-	var guard := Vector3(0.11, 0.95, 0.12)
-	_add_piece(facet_mesh(), cyan, Vector3.UP * 0.74, Vector3(0, 0, PI * 0.5), guard, guard * 0.75, lift)
-	for i in range(3):
-		var a := TAU * i / 3.0 + 0.4
-		var radial := Vector3(cos(a), 0, sin(a))
-		var size := Vector3(0.11, 0.7, 0.11)
-		_add_piece(facet_mesh(), cyan, radial * 0.55 + Vector3.UP * 0.4, Vector3.ZERO, size, size * 0.4, radial + Vector3.UP * randf_range(2.2, 3.6))
-	_add_light(cyan, 2.2, 4.5, Vector3(0.0, 1.0, 0.0))
+	_add_wind_ring(cyan, 0.15)
+	# A pair of outward-canted spirit blades frames the rider, clear of the head.
+	for side: float in [-1.0, 1.0]:
+		var axis := Vector3(0.24 * side, 0.97, 0)
+		var hilt := Vector3(0.60 * side, 0.16, 0.05)
+		var blade := Vector3(0.16, 1.17, 0.12)
+		var guard := Vector3(0.075, 0.45, 0.09)
+		var tilt := Vector3(0, 0, -side * 0.24)
+		_add_piece(facet_mesh(), core, hilt + axis * 0.38, tilt, blade * 0.65, blade, axis * 2.9)
+		_add_piece(facet_mesh(), cyan, hilt, tilt + Vector3.BACK * PI * 0.5, guard, guard * 0.75, axis * 2.9)
 
 func _build_wing_launch() -> void:
 	var white := Color(0.94, 0.96, 0.90, 0.88)
 	var sky := Color(0.76, 0.92, 0.96, 0.80)
+	_add_wind_ring(Color("78edc899"), 0.10)
 	for side in [-1.0, 1.0]:
-		for i in range(4):
+		for i in range(3):
 			var size := Vector3(0.26, 1.65 - i * 0.21, 0.14)
 			var base := Vector3(0.42 * side, 0.95 - i * 0.11, 0)
 			var tilt := Vector3(0, 0, -side * (0.78 + i * 0.27))
@@ -537,13 +540,35 @@ func _build_wing_launch() -> void:
 			_add_piece(facet_mesh(), white if i % 2 == 0 else sky, base, tilt, size * 0.44, size, vel, Vector3(0, 0, side * 0.68))
 
 func _build_flight_trail() -> void:
-	var trail := Color(0.84, 0.96, 0.98, 0.62)
-	for i in range(2):
-		var side_x: float = -0.25 if i == 0 else 0.25
-		var mote := _small_sphere()
-		mote.radius = 0.08
-		mote.height = 0.16
-		_add_piece(mote, trail, Vector3(side_x, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, Vector3(0.0, 0.35, -1.4), Vector3.ZERO, 1.8)
+	# Local +Z follows the wake, including when flying backwards or vertically.
+	var wings := kind == "wing_trail"
+	var color := Color("94ffde9a") if wings else Color("77c9ffa8")
+	var length := 2.0 if empowered else 1.25
+	var width := 0.88 if wings else 0.21
+	for side: float in [-1.0, 1.0]:
+		var origin := Vector3(side * width, 0.0, length * 0.48)
+		var size := Vector3(0.08, length, 0.048)
+		var velocity := Vector3(side * (0.65 if wings else 0.18), 0, 2.2)
+		var roll := side * (0.24 if wings else 0.05)
+		_add_piece(facet_mesh(), color, origin, Vector3(PI * 0.5, roll, 0), size, size * Vector3(0.12, 1.5, 0.12), velocity)
+	if empowered or absf(direction.y) > 0.28:
+		var glint := Color("ffe9a9be") if empowered else Color("ddf9ffb0")
+		var scale_from := Vector3(0.62, 0.62, 0.5)
+		_add_crescent_arc(width, 2.6, 5, 0.065, glint, Vector3.BACK * 0.6, Vector3(PI * 0.5, 0, 0), scale_from, Vector3.ONE, Vector3.BACK * 4.0)
+
+func _add_wind_ring(color: Color, height: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		var angle := Vector3(0, side * PI * 0.5, 0)
+		_add_crescent_arc(0.75, 2.7, 6, 0.067, color, Vector3.UP * height, angle, Vector3.ONE * 0.35, Vector3.ONE * 1.85, Vector3.UP * 0.24, 3.0)
+
+func _build_landing() -> void:
+	_add_wind_ring(Color("bbf4e7ad"), 0.025)
+	for i in 5:
+		var angle := TAU * i / 5.0
+		var outward := Vector3(sin(angle), 0, cos(angle))
+		var size := Vector3(0.085, 0.42, 0.055)
+		var tilt := Vector3(1.16, angle, 0)
+		_add_piece(facet_mesh(), Color("ddfff6c2"), outward * 0.26 + Vector3.UP * 0.06, tilt, size, size * 0.16, outward * 3.3 + Vector3.UP * 0.8)
 
 func _build_foot_dust() -> void:
 	var dust_col := Color(0.78, 0.74, 0.62, 0.44)

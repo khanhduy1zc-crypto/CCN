@@ -79,7 +79,8 @@ func _run_checks() -> void:
 	# 4. Verify 3-hit left-click melee combo
 	var combo_seq: Array[String] = []
 	for _c in range(4):
-		game.melee_cooldown = 0.0
+		for _frame in 28:
+			await physics_frame
 		combo_seq.append(game.perform_melee_combo())
 	if combo_seq != ["punch", "punch_2", "kick", "punch"]:
 		errors.append("Unexpected 3-hit combo sequence: " + str(combo_seq))

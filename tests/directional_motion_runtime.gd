@@ -134,20 +134,24 @@ func _check_strike(action: String, part: String) -> void:
 	if game.perform_melee_combo() != action or not is_equal_approx(actor.action_timer, 0.36):
 		errors.append("Unexpected combo action or timing for " + action)
 	var expected := hp - (8.5 if hit else 0.0)
-	if not is_equal_approx(target.hp, expected) or _contact():
-		errors.append("Expected immediate damage and no early flash for " + action)
+	if not is_equal_approx(target.hp, hp) or _contact():
+		errors.append("Damage or flash during windup for " + action)
 	var peak := -INF
 	var flash: GuVfx3D
 	var reach := 0.0
-	for i in 22:
+	# Allow local hitstop in addition to the 0.36 s action.
+	for i in 30:
 		actor._physics_process(DT)
 		reach = (_center(limb) - actor.global_position).dot(Vector3.RIGHT)
 		peak = maxf(peak, reach)
-		if not game._strike_fx.is_empty():
-			game._update_strike_fx()
 		var impact := _contact()
+		if not flash and not impact and not is_equal_approx(target.hp, hp):
+			errors.append("Damage preceded impact for " + action)
+			return
 		if impact and not flash:
 			flash = impact
+			if not is_equal_approx(target.hp, expected) or i >= 12:
+				errors.append("Damage and contact frame out of sync for " + action)
 			if reach < 0.5 or impact.global_position.distance_to(target.global_position + Vector3.UP * 0.85) > 0.5:
 				errors.append("Impact appeared outside target or before extension for " + action)
 	if hit != is_instance_valid(flash) or not is_equal_approx(target.hp, expected):

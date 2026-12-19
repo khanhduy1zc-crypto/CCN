@@ -2,6 +2,7 @@ extends Node3D
 class_name HoaTuuCavern3D
 
 const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
+const SceneryCollision := preload("res://world3d/scenery_collision_3d.gd")
 const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
 
 const WORLD_HALF: float = 45.0
@@ -413,7 +414,11 @@ func _create_stone_bridge(parent: Node3D, bridge_name: String, cx: float, bz: fl
 	for px in [-2.6, 2.6]:
 		_add_box_mesh(root, Vector3(px, -0.95, 0.0), Vector3(0.95, 2.3, 4.7), _mats["basalt"])
 
+	var rails := StaticBody3D.new()
+	rails.collision_mask = 0
+	root.add_child(rails)
 	for side_z in [-2.28, 2.28]:
+		_add_box_collider(rails, Vector3(0, 0.72, side_z), Vector3(9.95, 1.25, 0.30), Vector3.ZERO)
 		for post_x in [-4.8, 0.0, 4.8]:
 			var pt: float = (post_x + BRIDGE_HALF_LEN_X) / total_len
 			var py: float = sin(pt * PI) * 0.56
@@ -604,10 +609,14 @@ func _build_sanctum_architecture() -> void:
 	_add_omni_light(holder, Vector3(0.0, 6.5, -20.0), Color(0.40, 0.88, 0.72), 24.0, 1.25)
 
 	# Central avenue braziers leading north
+	var braziers := StaticBody3D.new()
+	braziers.collision_mask = 0
+	holder.add_child(braziers)
 	for bz in [24.0, 14.0, 4.0, -6.0]:
 		for bx in [-4.8, 4.8]:
 			var by: float = get_terrain_height(bx, bz)
 			_add_cyl_mesh(holder, Vector3(bx, by + 0.65, bz), 0.26, 0.34, 1.3, _mats["stone_carved"])
+			_add_cyl_collider(braziers, Vector3(bx, by + 0.65, bz), 0.32, 1.3)
 			_add_sphere_mesh(holder, Vector3(bx, by + 1.45, bz), 0.22, _mats["brazier_glow"])
 		_add_omni_light(holder, Vector3(0.0, get_terrain_height(0.0, bz) + 2.4, bz), Color(0.98, 0.72, 0.30), 14.0, 0.85)
 
@@ -915,6 +924,7 @@ func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: floa
 	inst.scale = scale_vec
 	parent.add_child(inst)
 	WuxiaStyleScript.style_model(inst, _mats, Color(0.61, 0.69, 0.70))
+	SceneryCollision.packed_prop(inst, path)
 	return inst
 
 func _create_wine_jar_cluster(parent: Node3D, pos: Vector3) -> void:
