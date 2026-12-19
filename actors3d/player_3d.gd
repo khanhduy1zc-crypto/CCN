@@ -840,13 +840,18 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 	elif mode == "sword":
 		anim_time += delta * (4.6 if actually_moved else 2.6)
 		var hover_wave: float = sin(anim_time)
-		hips_y = BASE_HIPS_Y + 0.13 + hover_wave * 0.025
-		hips_rot = Vector3(0.0, 0.32, 0.0)
-		torso_rot = Vector3(0.16 if actually_moved else 0.03, -0.24, 0.0)
-		leg_l_rot = Vector3(-0.14, 0.0, 0.10)
-		shin_l_rot = Vector3(0.22, 0.0, 0.0)
-		leg_r_rot = Vector3(0.16, 0.0, -0.10)
-		shin_r_rot = Vector3(0.20, 0.0, 0.0)
+		# Ride the blade with staggered feet. Match pitch to ascent and lean
+		# into lateral motion without rotating the player's aim or collider.
+		var bank := -_local_travel.x * 0.11 if actually_moved else 0.0
+		var pitch := clampf(-velocity.y * 0.023, -0.14, 0.14)
+		var crouch := absf(pitch) * 0.45
+		hips_y = BASE_HIPS_Y + 0.095 + hover_wave * 0.025 - crouch * 0.32
+		hips_rot = Vector3(pitch, 0.32, bank)
+		torso_rot = Vector3(0.16 if actually_moved else 0.03, -0.24, bank * 0.5)
+		leg_l_rot = Vector3(-0.34 - crouch, 0.0, 0.025)
+		shin_l_rot = Vector3(0.33 + crouch * 2.0, 0.0, 0.0)
+		leg_r_rot = Vector3(0.08 - crouch, 0.0, -0.025)
+		shin_r_rot = Vector3(0.18 + crouch * 2.0, 0.0, 0.0)
 		# Sword-immortal stance: right hand in sword seal forward, left hand behind back
 		arm_r_rot = Vector3(-0.78, 0.15, -0.18)
 		forearm_r_rot = Vector3(-0.82, 0.0, 0.0)
@@ -854,7 +859,7 @@ func _animate_procedural(delta: float, state: String, speed_ratio: float, mode: 
 		forearm_l_rot = Vector3(-0.55, 0.0, 0.0)
 		hair_rot.x = (0.42 if actually_moved else 0.12) + hover_wave * 0.06
 		sword_y = 0.06 + hover_wave * 0.025
-		sword_rot = Vector3(-0.05 if actually_moved else 0.0, 0.0, sin(anim_time * 0.5) * 0.03)
+		sword_rot = Vector3(pitch, 0.0, bank + sin(anim_time * 0.5) * 0.018)
 		_last_step_half = -1
 	else:
 		anim_time += delta * 2.4

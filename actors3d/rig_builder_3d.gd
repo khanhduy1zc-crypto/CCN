@@ -612,41 +612,97 @@ static func _build_bone_wing(wing_name: String, side_sign: float, bone_mat: Mate
 		_add_mesh(wing, "FeatherEdgeGlow%d" % idx, _box(Vector3(rib_lens[i] * 0.88, 0.024, 0.012)), edge_glow_mat, Vector3(cx - side_sign * 0.09, cy - 0.17, cz - 0.015 * float(i)), Vector3(0.0, -side_sign * (0.20 - float(i) * 0.04), ang + side_sign * 0.22), false)
 	return wing
 
+# A station is (distance along the blade, lateral offset, half width, half thickness).
+# Sweep the same section on both faces. Each band has its own hard edge, so
+# the jade spine, steel facets and bright cutting edges stay distinct in flight.
+static func _jian_strip(tool: SurfaceTool, rows: Array[Vector4], section: Array[Vector2], bands: Array[Color], transform := Transform3D.IDENTITY) -> void:
+	for row in range(1, rows.size()):
+		var a := rows[row - 1]
+		var b := rows[row]
+		for side in [1.0, -1.0]:
+			for i in bands.size():
+				var l := section[i]
+				var r := section[i + 1]
+				var p := transform * Vector3(a.y + l.x * a.z, side * l.y * a.w, a.x)
+				var q := transform * Vector3(a.y + r.x * a.z, side * r.y * a.w, a.x)
+				var s := transform * Vector3(b.y + l.x * b.z, side * l.y * b.w, b.x)
+				var t := transform * Vector3(b.y + r.x * b.z, side * r.y * b.w, b.x)
+				tool.set_color(bands[i])
+				if p != q:
+					for v in ([p, q, s] if side > 0 else [p, s, q]):
+						tool.add_vertex(v)
+				if s != t:
+					for v in ([q, t, s] if side > 0 else [q, s, t]):
+						tool.add_vertex(v)
+
+static func _jade_jian() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var edge := Color("e8ffff")
+	var jade := Color("158d8b")
+	var ice := Color("68fbef")
+	var gold := Color("ffda82")
+	var bronze := Color("ae6028")
+	var ink := Color("12344c")
+	var facet: Array[Vector2] = [Vector2(-1, 0), Vector2(-0.64, 0.8), Vector2(0, 1), Vector2(0.64, 0.8), Vector2(1, 0)]
+	var gilded: Array[Color] = [bronze, gold, Color("e39c43"), bronze]
+	_jian_strip(tool, [
+		Vector4(-0.74, 0, 0.18, 0.029), Vector4(-0.46, 0, 0.236, 0.036),
+		Vector4(0.82, 0, 0.20, 0.033), Vector4(1.41, 0, 0.163, 0.025),
+		Vector4(1.68, 0, 0.11, 0.02), Vector4(1.95, 0, 0, 0)
+	], [
+		Vector2(-1, 0), Vector2(-0.77, 0.46), Vector2(-0.24, 0.95), Vector2(-0.08, 1),
+		Vector2(0.08, 1), Vector2(0.24, 0.95), Vector2(0.77, 0.46), Vector2(1, 0)
+	], [edge, Color("9de8ef"), ink, ice, ink, Color("4595ab"), edge])
+
+	# Gilt lozenge set with a raised jade eye beyond the rider's toes.
+	_jian_strip(tool, [Vector4(0.59, 0, 0, 0.037), Vector4(1.01, 0, 0.105, 0.053), Vector4(1.5, 0, 0, 0.031)], facet, [gold, jade, jade, gold])
+	_jian_strip(tool, [Vector4(0.85, 0, 0, 0.05), Vector4(1.01, 0, 0.042, 0.07), Vector4(1.21, 0, 0, 0.046)], facet, [ink, edge, ice, ink])
+
+	# Paired upswept quillons with inward curls. The left wing uses the same
+	# geometry turned over to preserve winding on both sides of the guard.
+	for side in [1.0, -1.0]:
+		var guard := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3(side, side, 1)), Vector3(0, 0, -0.71))
+		_jian_strip(tool, [
+			Vector4(0, 0, 0.14, 0.056), Vector4(0.20, 0.02, 0.08, 0.05),
+			Vector4(0.33, -0.03, 0.084, 0.046), Vector4(0.41, -0.135, 0.066, 0.035),
+			Vector4(0.445, -0.25, 0, 0)
+		], facet, [gold, jade, bronze, gold], guard)
+		_jian_strip(tool, [Vector4(0.1, 0, 0, 0), Vector4(0.25, -0.102, 0.055, 0.042), Vector4(0.28, -0.25, 0, 0)], facet, gilded, guard)
+	_jian_strip(tool, [Vector4(-0.94, 0, 0, 0), Vector4(-0.72, 0, 0.17, 0.089), Vector4(-0.34, 0, 0, 0.039)], facet, gilded)
+	_jian_strip(tool, [Vector4(-0.83, 0, 0, 0.051), Vector4(-0.72, 0, 0.094, 0.114), Vector4(-0.53, 0, 0, 0.069)], facet, [ink, ice, jade, ink])
+
+	# Dark wrapped grip, gold ferrules and a forked pair of silk streamers.
+	_jian_strip(tool, [Vector4(-1.34, 0, 0.059, 0.05), Vector4(-0.77, 0, 0.057, 0.05)], facet, [jade, ink, ink, jade])
+	for z in [-1.32, -1.21, -1.1, -0.99, -0.88]:
+		_jian_strip(tool, [Vector4(z - 0.03, 0, 0, 0), Vector4(z, 0, 0.077, 0.063), Vector4(z + 0.03, 0, 0, 0)], facet, gilded)
+	_jian_strip(tool, [Vector4(-1.5, 0, 0, 0), Vector4(-1.38, 0, 0.122, 0.085), Vector4(-1.27, 0, 0, 0)], facet, [gold, ice, jade, gold])
+	for side in [1.0, -1.0]:
+		_jian_strip(tool, [
+			Vector4(-1.95 + side * 0.075, side * 0.17, 0, 0),
+			Vector4(-1.73, side * 0.105, 0.054, 0.016),
+			Vector4(-1.60, side * 0.09, 0.036, 0.018),
+			Vector4(-1.4, 0, 0.018, 0.012)
+		], facet, [jade, ice, jade, ink], Transform3D(Basis(Vector3.RIGHT, -0.2), Vector3(0, 0.28, 0)))
+	tool.generate_normals()
+	var mat := _make_mat(Color.WHITE, 0.27, 0.26)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	tool.set_material(mat)
+	return tool.commit()
+
+static var _sword_mesh: ArrayMesh
+
 static func _build_flying_sword() -> Node3D:
 	var sword := Node3D.new()
 	sword.name = "SwordMount"
-	var blade_mat := _make_mat(Color(0.76, 0.94, 1.0), 0.16, 0.80, Color(0.28, 0.86, 1.0), 1.15)
-	var bevel_mat := _make_mat(Color(0.88, 0.98, 1.0), 0.12, 0.86, Color(0.45, 0.92, 1.0), 0.65)
-	var guard_mat := _make_mat(Color(0.78, 0.64, 0.30), 0.28, 0.84, Color(0.24, 0.56, 0.72), 0.32)
-	var hilt_mat := _make_mat(Color(0.12, 0.22, 0.28), 0.48, 0.38)
-	var gem_mat := _make_mat(Color(0.48, 0.98, 1.0), 0.10, 0.22, Color(0.35, 0.94, 1.0), 1.80)
-	var tassel_mat := _make_mat(Color(0.36, 0.92, 1.0), 0.40, 0.10, Color(0.26, 0.85, 0.98), 0.95)
-
-	# Sleek bevelled blade + glowing runic core ridge along +Z under player's boots
-	_add_mesh(sword, "BladeCore", _box(Vector3(0.20, 0.028, 1.44)), blade_mat, Vector3(0.0, 0.0, 0.22))
-	_add_mesh(sword, "BladeBevelL", _box(Vector3(0.045, 0.014, 1.42)), bevel_mat, Vector3(0.11, 0.0, 0.22), Vector3(0.0, 0.0, -0.22))
-	_add_mesh(sword, "BladeBevelR", _box(Vector3(0.045, 0.014, 1.42)), bevel_mat, Vector3(-0.11, 0.0, 0.22), Vector3(0.0, 0.0, 0.22))
-	_add_mesh(sword, "RunicCoreRidge", _box(Vector3(0.056, 0.046, 1.38)), gem_mat, Vector3(0.0, 0.0, 0.20))
-	for i in range(4):
-		_add_mesh(sword, "BladeRune%d" % i, _box(Vector3(0.12, 0.038, 0.045)), gem_mat, Vector3(0.0, 0.0, -0.22 + float(i) * 0.30))
-
-	# Bevelled spear-jian blade tip
-	_add_mesh(sword, "BladeTipCenter", _cyl(0.004, 0.11, 0.38, 4), blade_mat, Vector3(0.0, 0.0, 1.13), Vector3(PI * 0.5, PI * 0.25, 0.0))
-	_add_mesh(sword, "BladeTipEdge", _cyl(0.002, 0.055, 0.40, 4), bevel_mat, Vector3(0.0, 0.0, 1.14), Vector3(PI * 0.5, PI * 0.25, 0.0))
-
-	# Lotus-shaped bronze crossguard
-	_add_mesh(sword, "LotusBase", _box(Vector3(0.42, 0.052, 0.11)), guard_mat, Vector3(0.0, 0.0, -0.52))
-	_add_mesh(sword, "LotusPetalL", _box(Vector3(0.18, 0.046, 0.14)), guard_mat, Vector3(0.22, 0.0, -0.47), Vector3(0.0, -0.46, 0.0))
-	_add_mesh(sword, "LotusPetalR", _box(Vector3(0.18, 0.046, 0.14)), guard_mat, Vector3(-0.22, 0.0, -0.47), Vector3(0.0, 0.46, 0.0))
-	_add_mesh(sword, "LotusCup", _cyl(0.095, 0.065, 0.075, 8), guard_mat, Vector3(0.0, 0.0, -0.51), Vector3(PI * 0.5, 0.0, 0.0))
-	_add_mesh(sword, "GuardGem", _sphere(0.042, 0.064, 8), gem_mat, Vector3(0.0, 0.022, -0.51))
-
-	# Hilt + Pommel + Trailing Cyan Tassel
-	_add_mesh(sword, "Hilt", _cyl(0.036, 0.042, 0.32, 10), hilt_mat, Vector3(0.0, 0.0, -0.72), Vector3(PI * 0.5, 0.0, 0.0))
-	_add_mesh(sword, "PommelGem", _sphere(0.054, 0.108, 10), gem_mat, Vector3(0.0, 0.0, -0.90))
-	_add_mesh(sword, "PommelRing", _torus(0.032, 0.048, 10, 6), guard_mat, Vector3(0.0, 0.0, -0.97))
-	_add_mesh(sword, "SwordTasselL", _cyl(0.010, 0.024, 0.34, 6), tassel_mat, Vector3(0.035, -0.02, -1.16), Vector3(PI * 0.48, 0.12, 0.0), false)
-	_add_mesh(sword, "SwordTasselR", _cyl(0.008, 0.020, 0.28, 6), tassel_mat, Vector3(-0.035, -0.03, -1.13), Vector3(PI * 0.46, -0.14, 0.0), false)
+	if _sword_mesh == null:
+		_sword_mesh = _jade_jian()
+	var blade := MeshInstance3D.new()
+	blade.mesh = _sword_mesh
+	blade.name = "JadeJian"
+	sword.add_child(blade)
 	return sword
 
 static func build_wolf_rig(variant: String = "wolf", scale_val: float = 1.0) -> Dictionary:
