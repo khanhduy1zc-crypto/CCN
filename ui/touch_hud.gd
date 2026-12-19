@@ -27,6 +27,7 @@ var nurture_button: Button
 var _slot_ids: Array[String] = []
 var header_right: Label
 var boss_label: Label
+var boss_cue: Label
 var quest_label: Label
 var banner: Label
 var toast: Label
@@ -172,6 +173,12 @@ func _make_ui() -> void:
 	add_child(boss_portrait)
 	boss_label = _label("", 16)
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_cue = _label("", 16)
+	boss_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_cue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	boss_cue.add_theme_stylebox_override("normal", _panel_style(Color("0a2029de")))
+	boss_cue.hide()
+	add_child(boss_cue)
 	banner = _label("", 22)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast = _label("", 17)
@@ -378,6 +385,8 @@ func _layout_all() -> void:
 	boss_label.size = Vector2(boss_w, 22.0)
 	boss_bar.position = Vector2(boss_x, 34.0)
 	boss_bar.size = Vector2(boss_w, 12.0)
+	boss_cue.position = Vector2(boss_x - 42.0, 52)
+	boss_cue.size = Vector2(boss_w + 42.0, 32)
 	banner.position = Vector2(w * 0.30, 76.0)
 	banner.size = Vector2(w * 0.40, 36.0)
 	toast.position = Vector2(w * 0.18, h * 0.62)
@@ -431,6 +440,38 @@ func _layout_all() -> void:
 	if dialog_text != null and is_instance_valid(dialog_text):
 		dialog_text.custom_minimum_size.x = maxf(200.0, modal_width - 196.0)
 
+func _update_boar_cue(boss) -> void:
+	if not boss is Boar3D or game.dialog_open:
+		boss_cue.hide()
+		return
+	var ink := Color("ffd889")
+	match boss.state:
+		"alert", "charge":
+			var locked: bool = boss.lane_locked
+			boss_cue.text = "HÚC  ·  Né ngang khỏi vệt đỏ" if locked else "Ngắm hướng  ·  Chờ vệt đỏ"
+			if locked:
+				ink = Color("ffaca0")
+		"stomp":
+			var bag: GuInventory021 = game.save_data.inventory
+			var slot := bag.loadout.find("nguyet_quang")
+			var cult: Cultivation021 = game.save_data.cultivation
+			var ready: bool = slot >= 0 and float(bag.cooldown_until.get("nguyet_quang", 0)) <= game.elapsed
+			ready = ready and game.stun_timer <= 0.0 and not cult.absorbing and cult.essence >= float(game.gu_system.database.nguyet_quang.mp)
+			boss_cue.text = "GIẬM  ·  Ra khỏi vòng đỏ"
+			if ready:
+				boss_cue.text = "GIẬM  ·  Bắn Nguyệt Quang [%d] hoặc né" % slot
+		"recover":
+			if boss.stomp_broken:
+				ink = Color("94f5eb")
+				boss_cue.text = "ĐÃ NGẮT  ·  Áp sát đánh  %.1f s" % boss.recovery_time
+			else:
+				boss_cue.text = "Hở sườn  ·  Phản công"
+		_:
+			boss_cue.hide()
+			return
+	boss_cue.modulate = ink
+	boss_cue.show()
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
@@ -477,6 +518,7 @@ func _process(delta: float) -> void:
 	boss_label.text = "%s  %d / %d HP" % [boss.display_title().to_upper(), int(boss.hp), int(boss.max_hp)] if boss != null else ""
 	boss_bar.visible = boss != null
 	boss_portrait.visible = boss != null
+	_update_boar_cue(boss)
 	if boss != null:
 		var boss_id: String = ModelPortraitCatalog0222.enemy_id(boss.spec)
 		if boss_portrait_id != boss_id:

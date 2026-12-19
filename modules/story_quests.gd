@@ -47,7 +47,7 @@ static func current_objective(save_data) -> Dictionary:
 		return {
 			"chapter": "Chương 2 · Ngoại Trại Dã Trư",
 			"target_id": "boss_thiet_bi_tru_vuong",
-			"goal": "Ra Ngoại Trại (Đông) hạ Thiết Bì Trư Vương",
+			"goal": "Hạ Thiết Bì Trư Vương ở phía Đông. Dùng Nguyệt Quang ngắt cú giậm.",
 			"completed": false
 		}
 	if not bool(qp.get("boss_duoi_chan_nui", false)):
@@ -168,7 +168,7 @@ static func on_enemy_defeated(save_data, map_id: String, enemy_id: String, is_bo
 	if map_id == "ngoai_trai" and enemy_id == "boss_thiet_bi_tru_vuong":
 		qp["boss_ngoai_trai"] = true
 		return {
-			"milestone": "Đã hạ Thiết Bì Trư Vương! Tiến về Chợ Dưới Chân Núi (Tây) diệt Cuồng Lang Vương.",
+			"milestone": "Hạ Thiết Bì Trư Vương · +8 nguyên thạch! Nhặt chiến lợi phẩm rồi xem mục tiêu trên bản đồ.",
 			"reward_stones": 8,
 			"grant_gu": ""
 		}
@@ -232,7 +232,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 			return {
 				"lines": [
 					"Ta theo dấu ở Ngoại Trại đã mấy hôm: con Thiết Bì Trư Vương da dày như sắt, húc đổ cả thân trúc!",
-					"Khi thấy vòng đỏ dưới chân nó rực lên thì phải né sang bên ngay, đừng đứng trực diện đón cú húc và cú giậm đất.",
+					"Vệt đỏ vừa hiện thì né ngang. Đợi nó giơ chân giậm đất, bắn Nguyệt Quang trúng mình nó rồi xông vào đánh!",
 					guide
 				],
 				"options": [

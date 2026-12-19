@@ -324,6 +324,8 @@ func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
 		position = prev_pos.lerp(next_pos, nearest_t)
 		if nearest_enemy.has_method("take_hit"):
 			nearest_enemy.call("take_hit", damage)
+			if kind == "moon" and is_instance_valid(nearest_enemy) and nearest_enemy.has_method("on_moon_contact"):
+				nearest_enemy.call("on_moon_contact")
 		GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction)
 		consumed = true
 		queue_free()

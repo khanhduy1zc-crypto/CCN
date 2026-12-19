@@ -991,7 +991,7 @@ func apply_dialog_choice(action_id: String) -> void:
 			hud.close_modal()
 			_notice("Tiếp nhận Truyền Thừa Hoa Tửu! Nhận Tửu Trùng, +15 nguyên thạch & hồi đầy chân nguyên.")
 		"rumor":
-			_notice("Tin đồn: Thiết Bì Trư Vương đang chiếm khu đầm lầy Ngoại Trại, Cuồng Lang Vương chặn đường Tây!")
+			_notice("Trư Vương ở phía Đông. Né ngang khi vệt đỏ hiện ra. Lúc thấy vòng tròn, bắn Nguyệt Quang hoặc chạy ra ngoài!")
 
 func _check_cave_portal_entry(delta: float) -> void:
 	_portal_prompt_cooldown = maxf(0.0, _portal_prompt_cooldown - delta)
@@ -1327,7 +1327,10 @@ func _award_boss_progress(enemy_id: String, z_at: String, at: Vector3) -> void:
 						save_data.inventory.equip(grant_gu, slot_idx, gu_system.database)
 						break
 		GuVfx3DScript.spawn(actors_root, at + Vector3(0.0, 0.8, 0.0), "heal_bloom")
-		_notice(str(story_reward.get("milestone", "")))
+		# A Gu activation on the killing frame must not suppress the quest reward.
+		if hud != null:
+			hud.show_message(str(story_reward.get("milestone", "")))
+			toast_throttle = 0.25
 	elif is_boss_enemy:
 		_notice("Đã hạ Boss %s!" % enemy_id)
 
