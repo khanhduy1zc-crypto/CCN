@@ -37,6 +37,17 @@ func _target(distance: float) -> Enemy3D:
 	return enemy
 
 func _run() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	for i in 10:
+		for kind in ["moon_impact", "fire_impact", "blood_bloom", "flight_land"]:
+			var fx := GuVfx3D.spawn(stage, Vector3(i, 0, 0), kind)
+			_check(not fx._pieces.is_empty(), "Light budget hid a skill")
+	_check(get_node_count_in_group(&"gu_flash") == 4, "Unbounded simultaneous flashes")
+	for i in 33:
+		await process_frame
+	_check(stage.get_child_count() == 0 and get_node_count_in_group(&"gu_flash") == 0, "Effect or flash leaked")
+	stage.queue_free()
 	_open()
 	game.apply_dialog_choice("awaken")
 	game.hud.close_modal()

@@ -218,7 +218,12 @@ static func _small_sphere() -> SphereMesh:
 	return sphere
 
 func _add_light(color: Color, energy: float, light_range: float, local_pos: Vector3 = Vector3(0.0, 0.8, 0.0)) -> void:
+	# Keep the emissive geometry on every cast, but share a scene-wide
+	# budget for the short flashes that illuminate nearby objects.
+	if is_inside_tree() and get_tree().get_node_count_in_group(&"gu_flash") >= 4:
+		return
 	var light := OmniLight3D.new()
+	light.add_to_group(&"gu_flash")
 	light.position = local_pos
 	light.light_color = Color(color.r, color.g, color.b)
 	light.light_energy = energy
