@@ -1,6 +1,7 @@
 extends Node3D
 class_name OpenWorld3D
 
+const Garden = preload("res://world3d/garden_3d.gd")
 const SceneryBatch = preload("res://world3d/scenery_batch_3d.gd")
 const SceneryCollision := preload("res://world3d/scenery_collision_3d.gd")
 const ClanHouse = preload("res://world3d/clan_house_3d.gd")
@@ -550,6 +551,7 @@ func _create_arched_bridge(parent: Node3D, bridge_name: String, bz: float) -> vo
 	parent.add_child(root)
 
 	# Visual arched timber & stone deck segments
+	var deck := SceneryBatch.new()
 	var segs: int = 11
 	var total_len: float = BRIDGE_HALF_LEN_X * 2.0
 	var seg_len: float = total_len / float(segs)
@@ -559,7 +561,18 @@ func _create_arched_bridge(parent: Node3D, bridge_name: String, bz: float) -> vo
 		var ly: float = sin(t * PI) * 0.85
 		var slope_angle: float = atan2(cos(t * PI) * PI * 0.85 / total_len, 1.0)
 		var is_edge: bool = i == 0 or i == segs - 1
-		_add_box_mesh(root, Vector3(lx, ly - 0.14, 0.0), Vector3(seg_len + 0.12, 0.28, 4.5), _mats["stone"] if is_edge else _mats["wood"], Vector3(0.0, 0.0, slope_angle))
+		var rotation_z := Vector3(0.0, 0.0, slope_angle)
+		deck.box(Vector3(lx, ly - 0.14, 0.0), Vector3(seg_len + 0.12, 0.28, 4.5), _mats.stone if is_edge else _mats.wood, rotation_z)
+		if not is_edge:
+			# Cross planks and a pair of pegged sleepers following the arch.
+			for offset: float in [-0.5, 0.5]:
+				var seam := Vector3(lx + offset * seg_len * 0.5, ly + 0.013 + tan(slope_angle) * offset * seg_len * 0.5, 0)
+				deck.box(seam, Vector3(0.026, 0.018, 4.47), _mats.wood_dark, rotation_z)
+				var sleeper := Vector3(lx, ly + 0.016, offset * 3.6)
+				deck.box(sleeper, Vector3(seg_len + 0.04, 0.06, 0.18), _mats.wood_dark, rotation_z)
+				deck.cylinder(sleeper + Vector3.UP * 0.035, 0.047, 0.055, 0.022, _mats.gold_trim, rotation_z, 6)
+	deck.commit(root)
+	_build_lotus_bank(parent, bz)
 
 	# Bridge piers down into riverbed & curved stone arch fascia
 	for px in [-4.2, 4.2]:
@@ -600,6 +613,20 @@ func _create_arched_bridge(parent: Node3D, bridge_name: String, bz: float) -> vo
 	_add_box_collider(body, Vector3(5.5, 0.26, 0.0), Vector3(6.6, 0.36, 4.6), Vector3(0.0, 0.0, -0.135))
 	for side_z in [-2.12, 2.12]:
 		_add_box_collider(body, Vector3(0, 0.85, side_z), Vector3(total_len - 1.2, 1.65, 0.19), Vector3.ZERO)
+
+func _build_lotus_bank(holder: Node3D, bz: float) -> void:
+	var garden := Garden.new(410 + int(bz))
+	for side: float in [-1.0, 1.0]:
+		for direction: float in [-1.0, 1.0]:
+			var z := bz + direction * (5.65 if side == direction else 6.3)
+			garden.lotus(Vector3(get_river_center_x(z) + side * 2.85, WATER_LEVEL + 0.02, z))
+			for i in 24:
+				var rz := bz + direction * (3.35 + i * 0.39)
+				var rx := get_river_center_x(rz) + side * (5.68 + 0.49 * sin(i * 1.97))
+				var ry := get_terrain_height(rx, rz)
+				if ry > WATER_LEVEL - 0.12 and Vector2(rx - 76.0, rz - 10.0).length() > 7.0:
+					garden.tussock(Vector3(rx, ry - 0.15, rz), 0.62 + 0.26 * cos(i * 0.73), true)
+	garden.commit(holder, "LotusBankSouth" if bz > 0 else "LotusBankNorth")
 
 # ---------------------------------------------------------------------------
 # Zone 1: Co Nguyet Son Trai (Village Plateau)
@@ -723,12 +750,20 @@ func _build_plaza_flowers(holder: Node3D) -> void:
 		batch.cylinder(pot + Vector3.UP * 0.29, 0.72, 0.70, 0.06, _mats.stone)
 		batch.cylinder(pot + Vector3.UP * 0.32, 0.60, 0.60, 0.03, _mats.wood_dark)
 		_flower_clump(batch, pot + Vector3.UP * 0.34, i)
-	# Low sprays frame the academy entrance without obstructing the main road.
+	# Irregular banks of flowers frame the academy and trace the plaza's edge.
+	var garden := Garden.new(221)
 	for side: float in [-1.0, 1.0]:
-		for i in range(6):
-			var x := side * (5.0 + 0.89 * i)
-			var z := 28.7 + 0.36 * sin(i * 1.81)
-			_flower_clump(batch, Vector3(x, get_terrain_height(x, z), z), i)
+		for i in 26:
+			var t := i / 25.0
+			var x := side * (3.6 + t * 5.5)
+			var z := 30.05 + t * t * 3.8 + 0.24 * sin(i * 0.7)
+			for row in 3:
+				var p := Vector3(x + 0.11 * cos(i * 1.81), 1.38, z - row * 0.38 + 0.16 * sin(i * 2.83 + row))
+				var height := 0.25 + 0.09 * row + 0.07 * sin(i * 2.36)
+				garden.tussock(p, height, false)
+				if (i + row) % 3 == 0:
+					garden.bloom(p + Vector3.UP * height * 0.86, 0.15 + 0.035 * row, i % 7 < 5)
+	garden.commit(holder, "AcademyBorders")
 	batch.commit(holder)
 
 func _flower_clump(batch: SceneryBatch, center: Vector3, variation: int) -> void:
