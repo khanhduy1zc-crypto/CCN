@@ -76,8 +76,14 @@ static func animate_silk(rig: Dictionary, phase: float) -> void:
 		var elbow: Node3D = rig.forearm_l if i == 0 else rig.forearm_r
 		var sleeve: Node3D = rig.sleeves[i]
 		var guard := smoothstep(0.25, 1.75, -elbow.rotation.x)
-		sleeve.rotation.y = -side * (0.18 + guard * 0.69)
-		sleeve.scale.z = 1.0 - guard * 0.30
+		# Fold the bell towards the outside of the elbow as the arm drops
+		# next to the ribs. The cuff clears the belt without driving the hand.
+		var arm: Node3D = rig.arm_l if i == 0 else rig.arm_r
+		var close := 1.0 - smoothstep(0.12, 0.56, arm.rotation.z * side)
+		var fold := close * (1.0 - smoothstep(0.45, 1.46, absf(arm.rotation.x)))
+		sleeve.rotation = Vector3(0.0, -side * (0.22 + guard * 0.58), side * (0.08 + fold * 0.12))
+		sleeve.scale = Vector3(1.0 - 0.215 * fold, 1.0, 1.0 - guard * 0.32)
+		sleeve.position.x = side * fold * 0.033
 
 		# The knee drives the front split. A folded shin can still catch the
 		# rear hem even when its thigh is already moving forward.
