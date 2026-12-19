@@ -214,6 +214,7 @@ func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
 	if consumed:
 		return
 	position = hit_pos
+	var effect := "%s_fizzle" % kind
 	if allow_splash and game != null and is_instance_valid(game):
 		var enemies_val: Variant = game.get("active_enemies")
 		if enemies_val is Array:
@@ -247,7 +248,8 @@ func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
 					splash_enemy = enemy_node
 			if splash_enemy != null and is_instance_valid(splash_enemy) and splash_enemy.has_method("take_hit"):
 				splash_enemy.call("take_hit", damage)
-	GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction)
+				effect = "%s_impact" % kind
+	GuVfx3D.spawn(_fx_parent(), position, effect, direction)
 	consumed = true
 	queue_free()
 

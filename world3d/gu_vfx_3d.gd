@@ -12,6 +12,8 @@ const DURATIONS: Dictionary = {
 	"fire_muzzle": 0.20,
 	"fire_impact": 0.34,
 	"fire_trail": 0.18,
+	"moon_fizzle": 0.15,
+	"fire_fizzle": 0.15,
 	"strength_burst": 0.40,
 	"jade_activate": 0.38,
 	"jade_shatter": 0.34,
@@ -32,6 +34,8 @@ const DURATIONS: Dictionary = {
 # Geometry is shared across repeated casts. Each instance fades independently.
 static var _blades: Dictionary[Vector4, ArrayMesh] = {}
 static var _facet: SphereMesh
+static var _rays: ArrayMesh
+static var _rings: Dictionary[Vector2, TorusMesh] = {}
 static var _halo: GradientTexture2D
 
 var kind: String = "moon_muzzle"
@@ -155,12 +159,15 @@ func _add_piece(mesh: Mesh, color: Color, origin: Vector3, base_rot: Vector3, st
 	return mat
 
 func _add_torus(inner_r: float, outer_r: float, color: Color, origin: Vector3, base_rot: Vector3, start_scale: Vector3, end_scale: Vector3, energy: float = 2.2, delay: float = 0.0) -> void:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = inner_r
-	mesh.outer_radius = outer_r
-	mesh.rings = 40
-	mesh.ring_segments = 5
-	_add_piece(mesh, color, origin, base_rot, start_scale, end_scale, Vector3.ZERO, Vector3.ZERO, energy, delay)
+	var key := Vector2(inner_r, outer_r)
+	if not _rings.has(key):
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = inner_r
+		mesh.outer_radius = outer_r
+		mesh.rings = 40
+		mesh.ring_segments = 5
+		_rings[key] = mesh
+	_add_piece(_rings[key], color, origin, base_rot, start_scale, end_scale, Vector3.ZERO, Vector3.ZERO, energy, delay)
 
 # A single continuous blade with a diamond cross section stays visible edge-on.
 static func crescent_mesh(radius: float, span: float, segments: int, thickness: float) -> ArrayMesh:
@@ -236,6 +243,8 @@ func _build_effect() -> void:
 			_build_fire_impact()
 		"fire_trail":
 			_build_fire_trail()
+		"moon_fizzle", "fire_fizzle":
+			_build_fizzle()
 		"strength_burst":
 			_build_strength_burst()
 		"jade_activate":
@@ -347,28 +356,66 @@ func _build_moon_muzzle() -> void:
 		_add_piece(mote, cyan, Vector3(0.0, 0.0, -0.1), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, v, Vector3.ZERO, 2.5)
 	_add_light(cyan, 1.8, 3.5, Vector3(0.0, 0.1, -0.2))
 
+# Twelve tapered rays, one shared surface. A clear center keeps the target visible.
+static func _burst_mesh() -> ArrayMesh:
+	if _rays != null:
+		return _rays
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in 12:
+		var a := TAU * i / 12.0
+		var radial := Vector3(cos(a), 0, sin(a))
+		var tangent := Vector3(-radial.z, 0, radial.x)
+		var edge := radial * 0.32
+		var tip := radial * (1.0 if i % 3 == 0 else 0.66) + Vector3.UP * (0.16 if i % 2 else 0.0)
+		vertices.append(edge - tangent * 0.054)
+		vertices.append(edge + tangent * 0.054)
+		vertices.append(tip)
+		colors.append(Color.WHITE)
+		colors.append(Color.WHITE)
+		colors.append(Color(1, 1, 1, 0.10))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	_rays = ArrayMesh.new()
+	_rays.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _rays
+
+func _build_fizzle() -> void:
+	# Hard scenery stops the projectile with a few cool fragments or hot cinders.
+	var tint := Color("80d5f7ae") if kind == "moon_fizzle" else Color("ff9d44bd")
+	for i in 3:
+		var side := float(i - 1)
+		var size := Vector3(0.07, 0.38, 0.07)
+		var velocity := Vector3(side * 2.1, 2.7 - absf(side), 1.55)
+		_add_piece(facet_mesh(), tint, Vector3.ZERO, Vector3(0.65, 0, -side * 0.9), size, size * 0.12, velocity)
+
 func _build_moon_impact() -> void:
 	var cyan := Color(0.12, 0.71, 1, 0.92)
 	var ice := Color(0.94, 1.0, 1.0, 0.96)
-	_add_torus(0.532, 0.56, Color(cyan, 0.38), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 2.4, 2.8)
-	_add_halo(Vector3.ZERO, Color(cyan, 0.55), 2.0)
-	_add_flash(Vector3.ZERO, ice, 1.6)
+	_add_torus(0.514, 0.56, Color(cyan, 0.78), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 3.2, 2.8, 0.13)
+	_add_halo(Vector3.ZERO, Color(cyan, 0.64), 3.0)
+	_add_flash(Vector3.ZERO, ice, 2.1)
+	_add_piece(_burst_mesh(), cyan, Vector3.ZERO, Vector3(0, 0.24, 0), Vector3.ONE * 0.6, Vector3.ONE * 2.55)
 	for side in [-1.0, 1.0]:
-		var tilt := Vector3(0.42, side * PI * 0.5, 0.0)
-		_add_crescent_arc(0.70, 2.5, 7, 0.16, ice, Vector3.ZERO, tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.65, Vector3.ZERO, 3.5, 3.0)
-	var shard := _small_sphere()
-	shard.radius = 0.045
-	shard.height = 0.44
-	for i in range(6):
-		var a: float = float(i) * (TAU / 6.0) + randf_range(-0.2, 0.2)
+		var tilt := Vector3(0.42, side * PI * 0.5, side * 0.40)
+		_add_crescent_arc(0.90, 2.5, 7, 0.20, ice, Vector3.ZERO, tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.93, Vector3.ZERO, 5.2, 3.0)
+	var shard := Vector3(0.12, 0.62, 0.12)
+	for i in range(5):
+		var a: float = float(i) * (TAU / 5.0) + randf_range(-0.2, 0.2)
 		var vel := Vector3(cos(a), randf_range(0.15, 0.55), sin(a)) * randf_range(2.8, 4.8)
 		var col: Color = ice if i % 2 == 0 else cyan
-		_add_piece(shard, col, Vector3(cos(a), 0.0, sin(a)) * 0.15, Vector3(PI * 0.5, PI * 0.5 - a, 0.0), Vector3.ONE, Vector3.ONE * 0.3, vel, Vector3(randf_range(-5, 5), randf_range(-5, 5), 0.0), 2.8)
+		_add_piece(facet_mesh(), col, Vector3(cos(a), 0.0, sin(a)) * 0.15, Vector3(PI * 0.5, PI * 0.5 - a, 0.0), shard, shard * 0.3, vel, Vector3(randf_range(-5, 5), randf_range(-5, 5), 0.0), 2.8)
 	_add_light(cyan, 2.5, 4.8, Vector3(0.0, 0.2, 0.0))
 
 func _build_moon_trail() -> void:
-	var cyan := Color(0.20, 0.74, 1.0, 0.50)
-	_add_crescent_arc(0.57, 2.15, 6, 0.09, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.9, Vector3.ONE * 0.45, Vector3(0.0, 0.0, 0.8), 0.0, 2.0)
+	var cyan := Color(0.12, 0.80, 1.0, 0.61)
+	_add_crescent_arc(0.70, 2.5, 6, 0.13, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.42, Vector3.BACK * 0.8)
+	for side: float in [-1.0, 1.0]:
+		var size := Vector3(0.075, 1.65, 0.075)
+		var shift := Vector3(side * 0.62, 0, 0.48)
+		_add_piece(facet_mesh(), Color("9defffbc"), shift, Vector3(PI * 0.5, -side * 0.11, 0), size, size * 0.18, Vector3(-side * 1.3, 0, 1.8))
 
 func _build_fire_muzzle() -> void:
 	var orange := Color(1.0, 0.52, 0.12, 0.34)
@@ -390,26 +437,25 @@ func _build_fire_muzzle() -> void:
 func _build_fire_impact() -> void:
 	var red_orange := Color(0.96, 0.28, 0.08, 0.86)
 	var gold := Color(1.0, 0.78, 0.24, 0.95)
-	_add_halo(Vector3.ZERO, Color(1.0, 0.34, 0.07, 0.95), 2.8)
-	_add_flash(Vector3.ZERO, Color(1, 0.96, 0.65), 2.0)
+	_add_halo(Vector3.ZERO, Color(1.0, 0.32, 0.04, 0.95), 3.6)
+	_add_flash(Vector3.ZERO, Color(1, 0.96, 0.65), 2.4)
+	_add_piece(_burst_mesh(), gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.62, Vector3.ONE * 2.7)
 	# A rising spray with an incandescent center, distinct from the moon ripple.
 	_add_piece(facet_mesh(), gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.74, Vector3(0.05, 1.15, 0.05), Vector3.UP * 1.7)
-	var ember := _small_sphere()
-	ember.radius = 0.12
-	ember.height = 0.82
-	for i in range(8):
-		var a: float = float(i) * (TAU / 8.0) + randf_range(-0.22, 0.22)
+	var ember := Vector3(0.38, 1.22, 0.38)
+	for i in range(7):
+		var a: float = float(i) * (TAU / 7.0) + randf_range(-0.22, 0.22)
 		var radial := Vector3(cos(a), 0.0, sin(a))
 		var vel := radial * randf_range(2.4, 4.8) + Vector3.UP * randf_range(1.8, 4.4)
 		var tilt := Vector3(vel.angle_to(Vector3.UP), PI * 0.5 - a, 0)
-		_add_piece(ember, gold if i % 2 == 0 else red_orange, radial * 0.16, tilt, Vector3.ONE, Vector3.ONE * 0.2, vel, Vector3.ZERO, 3.0)
+		_add_piece(facet_mesh(), gold if i % 2 == 0 else red_orange, radial * 0.16, tilt, ember, ember * 0.22, vel, Vector3.ZERO, 3.0, 0.09 * (i % 3))
 	_add_light(gold, 3.2, 5.5, Vector3(0.0, 0.25, 0.0))
 
 func _build_fire_trail() -> void:
 	for i in range(2):
 		var side := float(i * 2 - 1)
 		var tint := Color("ff5016af") if i == 0 else Color("ffbf35dc")
-		var size := Vector3(0.14, 0.85, 0.14) if i == 0 else Vector3(0.08, 0.46, 0.08)
+		var size := Vector3(0.26, 1.54, 0.26) if i == 0 else Vector3(0.13, 1.14, 0.13)
 		var velocity := Vector3(side * randf_range(0.2, 0.8), randf_range(0.65, 1.8), 0.75)
 		_add_piece(facet_mesh(), tint, Vector3(side * 0.065, 0, 0), Vector3(1.48, 0, 0), size, size * 0.16, velocity)
 
@@ -514,18 +560,20 @@ func _build_scout_pulse() -> void:
 	_add_light(emerald, 2.4, 6.0, Vector3(0.0, 1.0, 0.0))
 
 func _build_sword_launch() -> void:
-	var cyan := Color(0.68, 0.95, 1.0, 0.92)
-	var core := Color(0.96, 1.0, 1.0, 0.96)
+	var cyan := Color("59f6e8e6")
+	var core := Color("ebfffbf6")
 	_add_wind_ring(cyan, 0.15)
+	_add_piece(_burst_mesh(), Color("ffe39ecc"), Vector3.UP * 0.1, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.0)
+	_add_torus(0.514, 0.56, cyan, Vector3.UP * 0.25, Vector3.ZERO, Vector3.ONE * 1.8, Vector3.ONE * 0.24, 2.0, 0.18)
 	# A pair of outward-canted spirit blades frames the rider, clear of the head.
 	for side: float in [-1.0, 1.0]:
 		var axis := Vector3(0.24 * side, 0.97, 0)
 		var hilt := Vector3(0.60 * side, 0.16, 0.05)
-		var blade := Vector3(0.16, 1.17, 0.12)
-		var guard := Vector3(0.075, 0.45, 0.09)
+		var blade := Vector3(0.23, 1.45, 0.16)
+		var guard := Vector3(0.098, 0.57, 0.09)
 		var tilt := Vector3(0, 0, -side * 0.24)
 		_add_piece(facet_mesh(), core, hilt + axis * 0.38, tilt, blade * 0.65, blade, axis * 2.9)
-		_add_piece(facet_mesh(), cyan, hilt, tilt + Vector3.BACK * PI * 0.5, guard, guard * 0.75, axis * 2.9)
+		_add_piece(facet_mesh(), Color("ffdb85"), hilt, tilt + Vector3.BACK * PI * 0.5, guard, guard * 0.75, axis * 2.9)
 
 func _build_wing_launch() -> void:
 	var white := Color(0.94, 0.96, 0.90, 0.88)
@@ -562,7 +610,8 @@ func _add_wind_ring(color: Color, height: float) -> void:
 		_add_crescent_arc(0.75, 2.7, 6, 0.067, color, Vector3.UP * height, angle, Vector3.ONE * 0.35, Vector3.ONE * 1.85, Vector3.UP * 0.24, 3.0)
 
 func _build_landing() -> void:
-	_add_wind_ring(Color("bbf4e7ad"), 0.025)
+	_add_wind_ring(Color("bbf4e7cd"), 0.025)
+	_add_piece(_burst_mesh(), Color("72f5d8cd"), Vector3.UP * 0.06, Vector3.ZERO, Vector3.ONE * 0.28, Vector3.ONE * 2.1)
 	for i in 5:
 		var angle := TAU * i / 5.0
 		var outward := Vector3(sin(angle), 0, cos(angle))
