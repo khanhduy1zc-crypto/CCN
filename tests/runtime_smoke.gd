@@ -28,7 +28,7 @@ func run_checks() -> void:
 			errors.append("Minimap missing")
 		if game.save_data.cultivation == null:
 			errors.append("Cultivation missing")
-		if game.area.map_id != "co_nguyet_trai" and game.area.map_id not in ["ngoai_trai", "nui_thanh_mao", "duoi_chan_nui"]:
+		if game.area.map_id != "co_nguyet_trai" and game.area.map_id not in ["ngoai_trai", "nui_thanh_mao", "duoi_chan_nui", "dam_nguyet_quang"]:
 			errors.append("Area unknown")
 	for sprite_name in ["herb", "hide", "meat", "ore", "material", "fang"]:
 		if not ResourceLoader.exists("res://assets/world_pickups/%s.png" % sprite_name):

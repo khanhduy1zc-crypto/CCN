@@ -11,7 +11,7 @@ if not PRIOR_ZIP.exists():
     PRIOR_ZIP=Path('/mnt/data/CoTrung_Godot_v024_1_Source.zip')
 
 
-def test_four_map_chunk_coverage_and_sizes():
+def test_all_map_chunk_coverage_and_sizes():
     for path in sorted((PROJECT/'data/maps').glob('*.json')):
         data=json.loads(path.read_text(encoding='utf8'))
         w,h=data['width'],data['height']

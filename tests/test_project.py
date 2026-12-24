@@ -8,8 +8,8 @@ MAPS=ROOT/'data'/'maps'
 GDS=list(ROOT.rglob('*.gd'))
 
 
-def test_four_maps():
-    expected={'co_nguyet_trai','ngoai_trai','nui_thanh_mao','duoi_chan_nui'}
+def test_five_maps():
+    expected={'co_nguyet_trai','ngoai_trai','nui_thanh_mao','duoi_chan_nui','dam_nguyet_quang'}
     actual={x.stem for x in MAPS.glob('*.json')}
     assert actual==expected
     for area_id in expected:

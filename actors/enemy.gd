@@ -25,23 +25,19 @@ var path: PackedVector2Array = PackedVector2Array()
 var waypoint_idx: int = 0
 var repath_timer: float = 0.0
 var sprite: DirectionSprite021
-var shadow: Polygon2D
+var shadow: ActorGroundShadow
 var hp_label: Label
 var move_velocity: Vector2 = Vector2.ZERO
 var _stride_clock: float = 0.0
 var _last_step_frame: int = -1
 var _base_sprite_scale: Vector2 = Vector2.ONE
+var _base_modulate: Color = Color.WHITE
+var _hp_bar_shown: bool = false
 
-func _build_shadow(rx: float = 18.0, ry: float = 8.0) -> Polygon2D:
-	var poly := Polygon2D.new()
-	poly.name = "shadow"
-	var pts := PackedVector2Array()
-	for i in range(16):
-		var a: float = float(i) * TAU / 16.0
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-	poly.polygon = pts
-	poly.color = Color(0.03, 0.05, 0.04, 0.30)
-	return poly
+func _build_shadow(rx: float = 22.0, ry: float = 9.0) -> ActorGroundShadow:
+	var ground_shadow := ActorGroundShadow.new()
+	ground_shadow.configure(rx, ry, 1.0)
+	return ground_shadow
 
 func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	spec = data.duplicate(true)
@@ -55,7 +51,7 @@ func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	awareness = 270.0 if is_boss() else (235.0 if is_elite() else 200.0)
 
 func _ready() -> void:
-	shadow = _build_shadow(28.0 if is_boss() else 18.0, 12.0 if is_boss() else 8.0)
+	shadow = _build_shadow(34.0 if is_boss() else 22.0, 13.5 if is_boss() else 9.0)
 	add_child(shadow)
 	sprite = DirectionSprite021.new()
 	add_child(sprite)
@@ -67,9 +63,16 @@ func _ready() -> void:
 		_base_sprite_scale = Vector2(boss_scale, boss_scale)
 		sprite.scale = _base_sprite_scale
 		sprite.modulate = Color(0.94, 0.56, 0.80) if is_mini_boss() else Color(0.84, 0.77, 0.95)
+	_base_modulate = sprite.modulate
 	hp_label = Label.new()
-	hp_label.position = Vector2(-34, -90 if is_boss() else -68)
+	hp_label.position = Vector2(-70, -90 if is_boss() else -68)
+	hp_label.size = Vector2(140, 18)
+	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp_label.add_theme_font_size_override("font_size", 12)
+	hp_label.add_theme_color_override("font_color", Color("ffe9d6"))
+	hp_label.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.02, 0.95))
+	hp_label.add_theme_constant_override("outline_size", 4)
 	add_child(hp_label)
 	_refresh_hp()
 
@@ -130,6 +133,8 @@ func _apply_beast_gait(anim_state: String, actual_speed: float, ref_speed: float
 	sprite.position.y = -bob_wave * (3.2 if is_fast else 1.3)
 	var stride_sq: float = (0.045 if is_fast else 0.020) * (bob_wave - 0.5) * 2.0
 	sprite.scale = _base_sprite_scale * Vector2(1.0 - stride_sq, 1.0 + stride_sq)
+	if shadow != null:
+		shadow.set_stride_pulse(bob_wave)
 	if is_fast:
 		if sprite.frame != _last_step_frame and (sprite.frame == 1 or sprite.frame == 4):
 			_last_step_frame = sprite.frame
@@ -146,16 +151,20 @@ func _reset_beast_gait() -> void:
 		sprite.speed_scale = 1.0
 		sprite.position.y = 0.0
 		sprite.scale = _base_sprite_scale
+	if shadow != null:
+		shadow.set_stride_pulse(0.0)
 
 func _physics_process(delta: float) -> void:
 	if game == null or game.player == null or area == null or state == "dead":
 		return
 	if position.distance_to(game.player.position) > 1500.0:
 		return
+	_refresh_hp_bar_visibility()
 	attack_timer = maxf(0.0, attack_timer - delta)
 	if flinch_timer > 0.0:
 		flinch_timer = maxf(0.0, flinch_timer - delta)
 		_reset_beast_gait()
+		_apply_flinch_flash()
 		sprite.play_state("hit", sprite.facing(facing))
 		return
 	var distance: float = position.distance_to(game.player.position)
@@ -244,12 +253,14 @@ func take_hit(damage: float) -> void:
 		return
 	hp = maxf(0.0, hp - damage)
 	flinch_timer = 0.16
+	_apply_flinch_flash()
 	sprite.play_state("hit", sprite.facing(facing))
 	if game != null:
 		game.show_damage_feedback(position, damage, is_boss())
 	_refresh_hp()
 	if hp <= 0.0:
 		state = "dead"
+		sprite.modulate = _base_modulate
 		_reset_beast_gait()
 		queue_redraw()
 		sprite.play_state("death", sprite.facing(facing))
@@ -257,6 +268,41 @@ func take_hit(damage: float) -> void:
 		var tween: Tween = create_tween()
 		tween.tween_property(self, "modulate:a", 0.0, 0.75)
 		tween.tween_callback(queue_free)
+
+# Red-white hit flash that preserves the variant/boss tint (and the boar's
+# concealment alpha) instead of stomping sprite.modulate back to white.
+func _apply_flinch_flash() -> void:
+	if sprite == null:
+		return
+	if flinch_timer <= 0.0:
+		var restored: Color = _base_modulate
+		restored.a = sprite.modulate.a
+		sprite.modulate = restored
+		return
+	var flash: Color = _base_modulate.lerp(Color(1.6, 0.55, 0.45), 0.75)
+	flash.a = sprite.modulate.a
+	sprite.modulate = flash
+
+func _hp_bar_wanted() -> bool:
+	return state != "dead" and (hp < max_hp or is_boss() or is_elite() or state in ["chase", "windup", "alert", "charge", "recover"])
+
+func _refresh_hp_bar_visibility() -> void:
+	var wanted: bool = _hp_bar_wanted()
+	if wanted != _hp_bar_shown:
+		_hp_bar_shown = wanted
+		queue_redraw()
+
+func _draw_hp_bar() -> void:
+	if not revealed or not _hp_bar_wanted() or hp_label == null:
+		return
+	var bar_w: float = 76.0 if is_boss() else 48.0
+	var bar_y: float = hp_label.position.y + 17.0
+	var ratio: float = clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
+	var fill: Color = Color(0.85, 0.25, 0.18).lerp(Color(0.45, 0.85, 0.35), ratio) if ratio > 0.35 else Color(0.90, 0.30, 0.16)
+	if ratio > 0.35 and ratio <= 0.65:
+		fill = Color(0.92, 0.68, 0.22)
+	draw_rect(Rect2(-bar_w * 0.5 - 1.0, bar_y - 1.0, bar_w + 2.0, 7.0), Color(0.02, 0.03, 0.02, 0.72))
+	draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w * ratio, 5.0), fill)
 
 func _draw() -> void:
 	if state == "windup" and telegraph > 0.0:
@@ -273,7 +319,10 @@ func _draw() -> void:
 			draw_circle(Vector2.ZERO, 40.0, Color(0.95, 0.20, 0.16, 0.14 * pulse))
 			draw_arc(Vector2.ZERO, 40.0, 0.0, TAU, 24, Color(1.0, 0.28, 0.20, 0.78 * pulse), 2.0)
 			draw_line(Vector2(0, -12), facing * 42.0 + Vector2(0, -12), Color(1.0, 0.35, 0.22, 0.80), 2.5)
+	_draw_hp_bar()
 
 func _refresh_hp() -> void:
 	if hp_label != null:
 		hp_label.text = "%s %d/%d" % [display_title(), int(hp), int(max_hp)]
+	_refresh_hp_bar_visibility()
+	queue_redraw()

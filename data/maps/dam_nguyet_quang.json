@@ -1,0 +1,1194 @@
+{
+  "id": "dam_nguyet_quang",
+  "name": "Đầm Nguyệt Quang · Rừng Trúc",
+  "biome": "pond",
+  "width": 76,
+  "height": 62,
+  "tileSize": [
+    84,
+    48
+  ],
+  "tiles": {
+    "legend": {
+      "G": "grass_0",
+      "g": "grass_1",
+      "F": "forest_0",
+      "f": "forest_1",
+      "D": "dirt_0",
+      "d": "dirt_1",
+      "R": "road_0",
+      "r": "road_2",
+      "M": "mountain_0",
+      "m": "mountain_1",
+      "X": "mountain_1",
+      "W": "water_0",
+      "w": "water_1"
+    },
+    "rows": [
+      "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "XFfFFFFFfFFfFFfFffFffGGfGFFFFffFffFFfFFFFFffFGfFGGFFFfGGFFfFGFGFFFFfmMmmMFmX",
+      "XfFGfFFFffGfFFffFfGfGFFfFFGfGFFFGFfGffFfFFfFFGFFFGfFGGFGfGffGFFmFFfFFMmmmMMX",
+      "XFFFFGFfFFfFFffFFffFFFFFFfffGFfFFGfFFFfffFFfFFfFFFFFGFFFFFfFFFGGfmFfmmMMMMMX",
+      "XFFFFGFGfFGFFGFFfFFGGFFFGFGFGfFFFFffFGFfFFFfFffFFFFFFFFFFFFFfGFFFfFFXXXFMFMX",
+      "XfFfFfGFFGFFffFGFGFfFfFFFFGfGFFFGGFGFGfFFFFfFGFFGGGFFFfFFfFFFFFGmfFXXXXXmMmX",
+      "XfFFGffFGFFffGFfFGFFFFFffFGFGFfFFFFFGFGGFGGGFFFFFFFFFfFFFFFFFFfFmffXXXXXXXMX",
+      "XFFGfFFFFFFGFFFFFdDDFfFGGFFFfFfffFFGFfffFFffFFFFFFGGGFfGfGFGFFfmFfFXXXXXXXXX",
+      "XffffFFFFffGfGGGdDDdDFFFFFGFFFfFffGfFFFFFfFFFFFFFFffFFFFGfFFFFGmfFGGXXXXXXXX",
+      "XfGFfGGFfGFfFFFFDDdDDFfFffFFFFGFFFFfFfFFfFFFFGGFFfFffFfFGFFGFGfffFffFFXXXXXX",
+      "XFFFFFFFFfFfFFFFDdDDdFFFGFfFFFGfFfGfFFFfFFFfGFFfFFfFfGGfGFFFfFfFmFmmFmMXXXMX",
+      "XfFFfFGGFFfFGfFFFDDdfFFFGFFFFfFGFGFFfFFfFFFGFFFFFGFfFGGFffffFFFfmffFGMFmMFFX",
+      "XFFfFfFFFGFFFFFFFGDFFFFfFFGFFFGFFGFFfffFFFFfFffFfFfGfffFFFffFfGFFmmFmMMMMMMX",
+      "XFFFFFFfFFFGdWwWdDGFffFFFGFFGFfFfFGGFFFFffFFfFFFfFFfffFFFGFfGFFfmFfmGFFMmmMX",
+      "XFfFfFFfGFFdWwWWwdFGFfFfFFFFFFFffFFFFFfFfFGFFGGfFFGGFGFFGFGGFFFmfmGFmMmFFMMX",
+      "XfFFFGFFFfFWwWWwWDfFFFFGFGGFFGfffFFFFFFfFGFfGFfFFFFFFfFFFFfFffFFFDdDfMMMMmmX",
+      "XGFgffgGfGfdWWwWWdGGGGfgfGGffGgGffgGfgGfgffggGGGGGGggGFGFGGGGGGFDdDDdMMFFFFX",
+      "XfGfffggggGgDwWWdDFGFffGGGgGGfgfGGGfGgggGGGGggGGGGfGGGgGGgFgFGFGdDDdDMMmMmmX",
+      "XGfgGfGGffgFGGgGDdGFGfGGgGGGgGGfGGfGfgfgDdDdDgGGgGfGfGFFGFGGGGGGDDdDDMmMmMmX",
+      "XGGGGffGGgGGGFgFdGGGGGGgGgGgGgfGfGFDDdddDDWDdddDDDGfGGGGGGGGfGfFmdDDfMmMmFFX",
+      "XGgGgfffGgGgGFGgdDDFGGGgfGfgGGFFdDDWWwWWwWWwWWwWWwDDdgfGfgfffGgFFGDGFMMFFMMX",
+      "XGGGfGffGgGFFgGdDDdDfGgGGGGggGDddwWWwWWwWWwWWwWWwWWwDDDfGGGGGgGmFDfmFFmFmMMX",
+      "XGGGGfgGgGffFgdDDdDDdfgfGGffDDDWwWWwWWwWWwWWwWWwWWwWWwdddGgGggfmmrmmGMmMXXXX",
+      "XGfGfGGGGffgGGDDdDDdDgGgfGgDDWWwWWwWWwWWwWWwWWwWWwWWwWWwdDGGgGGmrDFFFMMXXXXX",
+      "XGgGGGgGffffffDdDDdDDGGfGGddWWwWWwWWwWWwWWwWWwWWwWWwWWwWWDDGGGGmDFFmFMMXXXXX",
+      "XGGGGgGGgfGGgffDDdDDGgGGGDdWWwWWwWWwWWwWWwWWwWWwWWwWWwWWwWdDGfgDrFFGGmFXXXXX",
+      "XgffgGfGgGGfffgddDDfgGfgfddWwWWwWWwWWwWWwggGWWwWWwWWwWWwWWdDGGfrFmmGmFFmXXXX",
+      "XfgfGfgGfGggGgGDGgGgfffGddWwWWwWWwWWwWGGggGGGgGWwWWwWWwWWwWDdfrDfGmmfMmMmMMX",
+      "rRrRgGFgggGGGfGdgGgGGGGGDDwWWwWWwWWwWggGDdDDDgggWWwWWwWWwWWDdrDFmGGfmMFMmFMX",
+      "RrRrFGGGGGGFGGGDGfffgRDrDRrRRrRRrRRrRRrRdDDdDRRrRRrRRrRRrRRrrDrRFFfFfmmMMmFX",
+      "rRrRgGGFFGGFgGfdfDDrDDrDDrRRrRRrRRrRRrRRDDdDDRrRRrRRrRRrRRrRDrRRrFFmFMmFMMmX",
+      "RrRrDDrDDrDDrDDrDDrDDrDDrRRrRRrRRrRRrRRrDdDDdrRRrRRrRRrRRrRRrRdrfmfmfMFmMFMX",
+      "rRrRDrDDrDDrDDrDDrDDrDDGdDWWwWWwWWwWWGGgDDDdDGggWwWWwWWwWWwddfDdmGfGGFMMMMMX",
+      "RrRrrDDrDDrDDrDDrDgGdGGGDDWwWWwWWwWWwWggGGGgGGGWwWWwWWwWWwWDDffDdfGGFMMMmMmX",
+      "rRrRGgGgGFGFgGgGGgGGDdFgGddWWwWWwWWwWWwWWgggwWWwWWwWWwWWwWDdGGfFDFfmFMMMMmFX",
+      "XggGGGGGgGGgGGgfGfgGGDgGFdDWwWWwWWwWWwWWwWWwWWwWWwWWwWWwWWddfGGFdDfmFmFMmMMX",
+      "XGGGfffGGgfGGfgGGgGGGdDFFgDdWWwWWwWWwWWwWWwWWwWWwWWwWWwWWDDfGfGfmdFFFmmmmFFX",
+      "XGGGGffGgffGGfgGGfgfGGdGGFGdDwWWwWWwWWwWWwWWwWWwWWwWWwWWDDgGgfGmFFdGmMMMMMMX",
+      "XGgfgGfGGfGgGGgGfffgfgDdGFFgdDDwWWwWWwWWwWWwWWwWWwWWwWdDDGfGGgGGmFDmmMMmMXXX",
+      "XggggGGgffGgGfGGgGfGGfGDGFgGGgDdDwWWwWWwWWwWWwWWwWWwDDdfgfGGgGfFFfdDFMMMXXXX",
+      "XgGGggGGfGfGfGGGfgfGgGGdDgfGgGGGDDdwWWwWWwWWwWWwWWDdDGGGGGfGGfGmmFmdFFmmXXXX",
+      "XggFgGfgGGGGGgGfGGGgGGfGdfffGgGGGffDDdDdddWddDDDddGGfgfGfgGfGgFFfGfDmFmMXXXX",
+      "XGgFGgfGGGgfGGfgfggGfGfGGdGfGfGGGgGGGfGGDdDDdgGFGFgGgGfGGfFFGGGGFFGFDFMmFXXX",
+      "XFGFggGffggGffffggffGfGGGDdGGgGGGgGfgGgfgGGGGGGFGGgfGGGgfFGFGGFmfmmmdmFFMMFX",
+      "XGGGFFFffgGfGGGfGGffgGGgfgDdgfffgGfGgGGgfFgFFGgGgGGgGffGFFGFGgGfmmFGFmFmMMFX",
+      "XgggGGFFGGffggfgGGgGFFGgfgfDdfffgfffgGGgffgfgGGGGGGgfGffDdDGGGFFmFGGmmMMmmFX",
+      "XggGgGgGfffGggfFGGGFFGGFGGGgDdgfffGfGggfffgGGGGGGgffGfDWwWWwdgGGFGGFfFMFMMmX",
+      "XGgGGGGfGffffGfgggGggGGGfgfGgDdgGfGGfGgfggfffgfGGgGGGDWwWWwWWdDfFmGFFmMMmMFX",
+      "XgGggfGfGffGGGGggDGgGDGGGGGGgGDdGgffGgGGfgGGGfGgfGgggWwWWwWWwWDfGfFmFMmFmmFX",
+      "XfGGGGGGGGgGGgfGGDGgDGGDggGGGggfgGGGGGGgggGGgGGgfGGGfDWWwWWwWDfFFGFfFFMMMMMX",
+      "XGGGGgGGGGfGGGfgggDDGGDgfGggGgfGGgfGGGGgGGGGGGGGgGgGffDwWWwWDGGmFGffFMXXXmFX",
+      "XfGGGfGfffGGGGGGDDgGGGDgfGGfGGGffGGgGgDGDggGfffGfGfggGGgddDGGggmGmGmGXXXXXFX",
+      "XgGGGgGfgfffggffGDggfgGfffgfGGgGGDgDGDGGGGGfGGGfGGGfffGGGGfgfGffGGFFmXXXXXMX",
+      "XggfGfgGGgGGGGGgGGGGGgffGggGGGfgDDDDGgGgDGggGgGgGfGgGGfGGGfGgGGmGGmFFXXXXXFX",
+      "XGffGfGGGfGfGGgfGGGfgGGfGGGfgGGggDGgGgggGGGfgGffgfGgGGGgfgGffgfffmfFmMXXXFmX",
+      "XfGGGGfgGGfGfGGgGfGgGgGGGgGfGfgGGGgGDGggGGggggGGfgGfDGGDGGfgGfgfmfmFfMMFMmmX",
+      "XGfGGGgGfGGgGGGGGGGGGGffGfGGGGGGfggGDGgDGfgGgGGgfgGGGgGggGDGGfgFGFfmmmMMMMmX",
+      "XGGfGGGGGGGGgfGGGggggGGGGfGgGfGGgGGggGfgGGfGfgGGfgggGgGDGgGDgGfGmmFFGmmMmmMX",
+      "XGGGGfGfgfGfgGGGGfgGGGGgGGgGgGGggfGggGGgGGGgGGGGGgDDGGDGGDgGGGfmGmFfFmMmMMFX",
+      "XfGfgGGGfGGgGGDDGgGGGfgGfffGfffGfGfgGGfffGfgGfGGGGDGGDgDggGGgffmfmfGfMFMMFmX",
+      "XGfGGgfgGGGGGDgGGgGGGfGfgGggffGGfGGgfGfGffgGGgGGggGGgGDgGGGgGffmGmmFmmMMMFMX",
+      "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+    ]
+  },
+  "objects": {
+    "buildings": [
+      {
+        "id": "nguyet_dinh",
+        "x": 42,
+        "y": 27,
+        "kind": "nguyet_dinh",
+        "label": "Nguyệt Đình",
+        "interact": "shrine",
+        "rad": 1.8
+      },
+      {
+        "id": "leu_giu_dam",
+        "x": 17,
+        "y": 23,
+        "kind": "cottage_0",
+        "label": "Lều giữ đầm",
+        "interact": "watch",
+        "rad": 1.8
+      },
+      {
+        "id": "be_da_trang",
+        "x": 66,
+        "y": 17,
+        "kind": "shrine_1",
+        "label": "Bệ đá trăng",
+        "interact": "shrine",
+        "rad": 1.5
+      }
+    ],
+    "npcs": [
+      {
+        "id": "a_lam",
+        "name": "Người giữ đầm A Lam",
+        "x": 39,
+        "y": 32,
+        "role": "cultivator",
+        "special": "herbalist",
+        "stationary": true
+      },
+      {
+        "id": "tuan_dam",
+        "name": "Tuần đầm Cổ Nguyệt",
+        "x": 9,
+        "y": 28,
+        "role": "guard",
+        "special": "guard",
+        "stationary": true
+      },
+      {
+        "id": "hai_thuoc",
+        "name": "Tộc nhân hái thuốc",
+        "x": 31,
+        "y": 47,
+        "role": "cultivator",
+        "stationary": false
+      }
+    ],
+    "decorations": [
+      {
+        "x": 7,
+        "y": 27,
+        "kind": "bien_chi"
+      },
+      {
+        "x": 12,
+        "y": 27,
+        "kind": "den_da"
+      },
+      {
+        "x": 12,
+        "y": 34,
+        "kind": "den_da"
+      },
+      {
+        "x": 28,
+        "y": 27,
+        "kind": "den_da"
+      },
+      {
+        "x": 28,
+        "y": 33,
+        "kind": "den_da"
+      },
+      {
+        "x": 36,
+        "y": 27,
+        "kind": "den_da"
+      },
+      {
+        "x": 36,
+        "y": 33,
+        "kind": "den_da"
+      },
+      {
+        "x": 48,
+        "y": 27,
+        "kind": "den_da"
+      },
+      {
+        "x": 48,
+        "y": 33,
+        "kind": "den_da"
+      },
+      {
+        "x": 56,
+        "y": 27,
+        "kind": "den_da"
+      },
+      {
+        "x": 56,
+        "y": 33,
+        "kind": "den_da"
+      },
+      {
+        "x": 38,
+        "y": 28,
+        "kind": "den_da"
+      },
+      {
+        "x": 46,
+        "y": 28,
+        "kind": "den_da"
+      },
+      {
+        "x": 64,
+        "y": 16,
+        "kind": "den_da"
+      },
+      {
+        "x": 68,
+        "y": 19,
+        "kind": "den_da"
+      },
+      {
+        "x": 45,
+        "y": 27,
+        "kind": "nguyet_thach"
+      },
+      {
+        "x": 69,
+        "y": 27,
+        "kind": "nguyet_thach"
+      },
+      {
+        "x": 63,
+        "y": 45,
+        "kind": "nguyet_thach"
+      },
+      {
+        "x": 20,
+        "y": 8,
+        "kind": "nguyet_thach"
+      },
+      {
+        "x": 32,
+        "y": 21,
+        "kind": "lau_say"
+      },
+      {
+        "x": 41,
+        "y": 19,
+        "kind": "lau_say"
+      },
+      {
+        "x": 41,
+        "y": 34,
+        "kind": "lau_say"
+      },
+      {
+        "x": 50,
+        "y": 20,
+        "kind": "lau_say"
+      },
+      {
+        "x": 46,
+        "y": 41,
+        "kind": "lau_say"
+      },
+      {
+        "x": 44,
+        "y": 33,
+        "kind": "lau_say"
+      },
+      {
+        "x": 58,
+        "y": 25,
+        "kind": "lau_say"
+      },
+      {
+        "x": 31,
+        "y": 39,
+        "kind": "lau_say"
+      },
+      {
+        "x": 58,
+        "y": 51,
+        "kind": "lau_say"
+      },
+      {
+        "x": 14,
+        "y": 18,
+        "kind": "lau_say"
+      },
+      {
+        "x": 26,
+        "y": 34,
+        "kind": "lau_say"
+      },
+      {
+        "x": 26,
+        "y": 26,
+        "kind": "lau_say"
+      },
+      {
+        "x": 60,
+        "y": 46,
+        "kind": "lau_say"
+      },
+      {
+        "x": 53,
+        "y": 39,
+        "kind": "lau_say"
+      },
+      {
+        "x": 62,
+        "y": 48,
+        "kind": "lau_say"
+      },
+      {
+        "x": 45,
+        "y": 19,
+        "kind": "lau_say"
+      },
+      {
+        "x": 28,
+        "y": 23,
+        "kind": "lau_say"
+      },
+      {
+        "x": 52,
+        "y": 48,
+        "kind": "lau_say"
+      },
+      {
+        "x": 25,
+        "y": 32,
+        "kind": "lau_say"
+      },
+      {
+        "x": 42,
+        "y": 42,
+        "kind": "lau_say"
+      },
+      {
+        "x": 11,
+        "y": 16,
+        "kind": "lau_say"
+      },
+      {
+        "x": 35,
+        "y": 41,
+        "kind": "lau_say"
+      },
+      {
+        "x": 27,
+        "y": 36,
+        "kind": "lau_say"
+      },
+      {
+        "x": 56,
+        "y": 37,
+        "kind": "lau_say"
+      },
+      {
+        "x": 35,
+        "y": 19,
+        "kind": "lau_say"
+      },
+      {
+        "x": 16,
+        "y": 17,
+        "kind": "lau_say"
+      },
+      {
+        "x": 67,
+        "y": 34,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 45,
+        "y": 11,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 41,
+        "y": 60,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 1,
+        "y": 19,
+        "kind": "pine_0"
+      },
+      {
+        "x": 66,
+        "y": 53,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 49,
+        "y": 55,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 43,
+        "y": 7,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 14,
+        "y": 10,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 5,
+        "y": 22,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 48,
+        "y": 3,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 2,
+        "y": 37,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 73,
+        "y": 5,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 61,
+        "y": 33,
+        "kind": "pine_0"
+      },
+      {
+        "x": 10,
+        "y": 22,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 41,
+        "y": 10,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 35,
+        "y": 55,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 51,
+        "y": 1,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 21,
+        "y": 18,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 64,
+        "y": 32,
+        "kind": "pine_0"
+      },
+      {
+        "x": 74,
+        "y": 18,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 71,
+        "y": 45,
+        "kind": "pine_0"
+      },
+      {
+        "x": 56,
+        "y": 10,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 19,
+        "y": 44,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 47,
+        "y": 56,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 5,
+        "y": 38,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 62,
+        "y": 25,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 20,
+        "y": 5,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 35,
+        "y": 4,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 9,
+        "y": 48,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 30,
+        "y": 50,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 28,
+        "y": 5,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 40,
+        "y": 3,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 36,
+        "y": 9,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 60,
+        "y": 18,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 50,
+        "y": 3,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 49,
+        "y": 48,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 23,
+        "y": 35,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 25,
+        "y": 41,
+        "kind": "pine_0"
+      },
+      {
+        "x": 57,
+        "y": 22,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 33,
+        "y": 18,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 33,
+        "y": 46,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 48,
+        "y": 42,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 11,
+        "y": 47,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 45,
+        "y": 53,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 6,
+        "y": 15,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 70,
+        "y": 35,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 26,
+        "y": 15,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 73,
+        "y": 32,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 6,
+        "y": 29,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 69,
+        "y": 25,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 31,
+        "y": 44,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 23,
+        "y": 18,
+        "kind": "pine_0"
+      },
+      {
+        "x": 50,
+        "y": 57,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 49,
+        "y": 50,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 48,
+        "y": 57,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 13,
+        "y": 24,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 5,
+        "y": 2,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 70,
+        "y": 24,
+        "kind": "pine_0"
+      },
+      {
+        "x": 54,
+        "y": 57,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 35,
+        "y": 57,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 32,
+        "y": 55,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 31,
+        "y": 9,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 56,
+        "y": 7,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 24,
+        "y": 17,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 12,
+        "y": 42,
+        "kind": "pine_0"
+      },
+      {
+        "x": 4,
+        "y": 39,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 74,
+        "y": 55,
+        "kind": "pine_0"
+      },
+      {
+        "x": 70,
+        "y": 57,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 41,
+        "y": 57,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 12,
+        "y": 2,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 14,
+        "y": 26,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 24,
+        "y": 15,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 38,
+        "y": 4,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 47,
+        "y": 32,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 43,
+        "y": 58,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 70,
+        "y": 1,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 12,
+        "y": 19,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 46,
+        "y": 48,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 70,
+        "y": 60,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 68,
+        "y": 2,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 54,
+        "y": 45,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 69,
+        "y": 32,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 67,
+        "y": 13,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 8,
+        "y": 44,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 2,
+        "y": 44,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 49,
+        "y": 16,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 21,
+        "y": 15,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 14,
+        "y": 49,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 42,
+        "y": 47,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 72,
+        "y": 19,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 9,
+        "y": 4,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 67,
+        "y": 8,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 52,
+        "y": 46,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 3,
+        "y": 46,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 30,
+        "y": 13,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 3,
+        "y": 53,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 3,
+        "y": 36,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 47,
+        "y": 4,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 24,
+        "y": 3,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 22,
+        "y": 34,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 50,
+        "y": 6,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 69,
+        "y": 43,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 3,
+        "y": 11,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 21,
+        "y": 39,
+        "kind": "pine_0"
+      },
+      {
+        "x": 39,
+        "y": 12,
+        "kind": "broadleaf_0"
+      },
+      {
+        "x": 31,
+        "y": 46,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 2,
+        "y": 40,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 63,
+        "y": 41,
+        "kind": "pine_0"
+      },
+      {
+        "x": 39,
+        "y": 5,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 52,
+        "y": 44,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 11,
+        "y": 4,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 36,
+        "y": 60,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 73,
+        "y": 44,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 12,
+        "y": 52,
+        "kind": "broadleaf_1"
+      },
+      {
+        "x": 60,
+        "y": 11,
+        "kind": "cedar_0"
+      },
+      {
+        "x": 23,
+        "y": 8,
+        "kind": "bamboo_0"
+      },
+      {
+        "x": 27,
+        "y": 55,
+        "kind": "broadleaf_1"
+      }
+    ],
+    "resources": [
+      {
+        "id": "dam_nguyet_quang_resource_0",
+        "x": 13,
+        "y": 36,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_1",
+        "x": 22,
+        "y": 40,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_2",
+        "x": 33,
+        "y": 44,
+        "kind": "herb",
+        "rare": true
+      },
+      {
+        "id": "dam_nguyet_quang_resource_3",
+        "x": 52,
+        "y": 43,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_4",
+        "x": 61,
+        "y": 47,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_5",
+        "x": 18,
+        "y": 13,
+        "kind": "herb",
+        "rare": true
+      },
+      {
+        "id": "dam_nguyet_quang_resource_6",
+        "x": 30,
+        "y": 18,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_7",
+        "x": 46,
+        "y": 32,
+        "kind": "clue",
+        "rare": true
+      },
+      {
+        "id": "dam_nguyet_quang_resource_8",
+        "x": 18,
+        "y": 8,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_9",
+        "x": 66,
+        "y": 20,
+        "kind": "clue",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_10",
+        "x": 65,
+        "y": 26,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_11",
+        "x": 70,
+        "y": 36,
+        "kind": "ore",
+        "rare": true
+      },
+      {
+        "id": "dam_nguyet_quang_resource_12",
+        "x": 67,
+        "y": 47,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_13",
+        "x": 63,
+        "y": 12,
+        "kind": "ore",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_14",
+        "x": 59,
+        "y": 20,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_15",
+        "x": 12,
+        "y": 44,
+        "kind": "stone",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_16",
+        "x": 44,
+        "y": 17,
+        "kind": "herb",
+        "rare": false
+      },
+      {
+        "id": "dam_nguyet_quang_resource_17",
+        "x": 36,
+        "y": 50,
+        "kind": "stone",
+        "rare": false
+      }
+    ],
+    "traversal_obstacles": [
+      {
+        "id": "dam_low_rock_0",
+        "x": 63,
+        "y": 34,
+        "kind": "low_rock",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "dam_low_bush_0",
+        "x": 64,
+        "y": 34,
+        "kind": "low_bush",
+        "traversal_flag": "low"
+      },
+      {
+        "id": "dam_low_rock_1",
+        "x": 21,
+        "y": 20,
+        "kind": "low_rock",
+        "traversal_flag": "low"
+      }
+    ]
+  },
+  "enemySpawns": [
+    {
+      "id": "dam_wolf_0",
+      "kind": "wolf",
+      "x": 24,
+      "y": 11,
+      "hp": 20,
+      "damage": 5
+    },
+    {
+      "id": "dam_wolf_1",
+      "kind": "wolf",
+      "x": 55,
+      "y": 13,
+      "hp": 20,
+      "damage": 5
+    },
+    {
+      "id": "dam_wolf_2",
+      "kind": "wolf",
+      "x": 48,
+      "y": 52,
+      "hp": 20,
+      "damage": 5
+    },
+    {
+      "id": "dam_boar_0",
+      "kind": "boar",
+      "x": 64,
+      "y": 39,
+      "hp": 30,
+      "damage": 6
+    },
+    {
+      "id": "dam_boar_1",
+      "kind": "boar",
+      "x": 58,
+      "y": 52,
+      "hp": 30,
+      "damage": 6
+    },
+    {
+      "id": "dam_crazy_wolf",
+      "kind": "crazy_wolf",
+      "x": 68,
+      "y": 31,
+      "hp": 42,
+      "damage": 7,
+      "elite": true
+    }
+  ],
+  "spawns": {
+    "start": [
+      5,
+      31
+    ],
+    "from_west": [
+      5,
+      31
+    ]
+  },
+  "exits": {
+    "west": {
+      "to": "ngoai_trai",
+      "entry": "east"
+    }
+  },
+  "traversal": {
+    "allow_aerial": true,
+    "terrain_flags": {
+      "X": "solid",
+      "W": "shallow_water",
+      "w": "shallow_water"
+    }
+  }
+}

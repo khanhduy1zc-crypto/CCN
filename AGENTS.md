@@ -19,8 +19,16 @@
 4. **Art & Sprite Changes:** When modifying or generating sprites/animations, use the scripts in `tools/`, update the relevant manifest in `docs/` if applicable, and generate/inspect preview images before finishing.
 
 ## Mandatory Verification Gate
-Before reporting any task as complete, run:
+Before reporting any task as complete, run the gate for your platform:
+
+Windows:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/verify.ps1
 ```
-If any check fails, read the failure output, fix the issue, and re-run until the gate passes.
+
+Linux/macOS (set `GODOT_BIN` to the Godot 4.7 executable):
+```bash
+GODOT_BIN=/path/to/godot bash tools/verify.sh
+```
+
+If any check fails, read the failure output, fix the issue, and re-run until the gate passes. Read `docs/STATUS.md` first for the current project state; versioned README/QA files are historical records.

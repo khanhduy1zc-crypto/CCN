@@ -10,6 +10,7 @@ var backing: ImageTexture
 var previous_area: String = ""
 var landmarks: Array = []
 var named_npcs: Array = []
+var exit_edges: Array = []
 var redraw_clock: float = 0.0
 
 func setup(main: Node) -> void:
@@ -17,7 +18,7 @@ func setup(main: Node) -> void:
 	custom_minimum_size = Vector2(WIDTH, HEIGHT)
 	size = Vector2(WIDTH, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Bản đồ khu vực · Ngọc: vị trí · Vàng: công trình · Lam: NPC trọng điểm"
+	tooltip_text = "Bản đồ khu vực · Ngọc: vị trí · Vàng: công trình · Lam: NPC trọng điểm · Trắng: lối sang khu vực khác"
 	refresh_area()
 
 func refresh_area() -> void:
@@ -44,6 +45,7 @@ func refresh_area() -> void:
 	backing = ImageTexture.create_from_image(img)
 	landmarks.clear()
 	named_npcs.clear()
+	exit_edges = world.map_data.get("exits", {}).keys()
 	var objects: Dictionary = world.map_data.get("objects", {})
 	for item in objects.get("buildings", []):
 		if str(item.get("label", "")) != "" and str(item.get("interact", "")) != "":
@@ -76,6 +78,21 @@ func _draw() -> void:
 		return
 	var rect: Rect2 = Rect2(Vector2(MAP_INSET, MAP_INSET), size - Vector2.ONE * MAP_INSET * 2.0)
 	draw_texture_rect(backing, rect, false)
+	# Area exits: pale ring markers on the map edge they leave through.
+	for edge in exit_edges:
+		var marker: Vector2 = rect.position + rect.size * 0.5
+		match str(edge):
+			"west":
+				marker.x = rect.position.x + 4.0
+			"east":
+				marker.x = rect.position.x + rect.size.x - 4.0
+			"north":
+				marker.y = rect.position.y + 4.0
+			"south":
+				marker.y = rect.position.y + rect.size.y - 4.0
+		draw_circle(marker, 4.6, Color(0.05, 0.12, 0.14, 0.9))
+		draw_arc(marker, 4.0, 0.0, TAU, 20, Color("f2ecd8"), 1.6)
+		draw_circle(marker, 1.6, Color("f2ecd8"))
 	for building in landmarks:
 		var cell: Vector2i = Vector2i(int(building.get("x", 0)), int(building.get("y", 0)))
 		var center: Vector2 = _point_for_cell(cell)

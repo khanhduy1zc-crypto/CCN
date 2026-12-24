@@ -1,33 +1,105 @@
 extends Node2D
 class_name GuSkillFx025
 
+# Pseudo-3D / volumetric Gu skill VFX for the 2D top-down game.
+# Every effect is still ONE node (budget unchanged) but draws a depth stack:
+# ground shadow + light pool -> back orbiters -> gradient light column ->
+# volumetric core -> front orbiters -> debris/sparkles. Orbiters circle a
+# vertical axis: those behind the actor shrink, dim and rise; those in front
+# grow, brighten and drop, each with its own ground shadow, which is what
+# sells the 3D volume without leaving the 2D renderer.
+
 const DURATIONS: Dictionary = {
-	"moon_muzzle": 0.18,
-	"moon_impact": 0.26,
-	"fire_muzzle": 0.18,
-	"fire_impact": 0.32,
-	"moon_trail": 0.16,
-	"fire_trail": 0.16,
-	"strength_burst": 0.36,
-	"jade_activate": 0.34,
-	"jade_shatter": 0.30,
-	"heal_bloom": 0.48,
-	"speed_burst": 0.30,
-	"speed_afterimage": 0.22,
-	"scout_pulse": 0.55,
-	"sword_launch": 0.38,
-	"wing_launch": 0.38,
-	"flight_trail": 0.24
+	"moon_muzzle": 0.22,
+	"moon_impact": 0.36,
+	"fire_muzzle": 0.22,
+	"fire_impact": 0.42,
+	"moon_trail": 0.18,
+	"fire_trail": 0.18,
+	"strength_burst": 0.50,
+	"jade_activate": 0.52,
+	"jade_shatter": 0.40,
+	"heal_bloom": 0.70,
+	"speed_burst": 0.44,
+	"speed_afterimage": 0.26,
+	"scout_pulse": 0.78,
+	"sword_launch": 0.56,
+	"wing_launch": 0.56,
+	"flight_trail": 0.26
 }
+
+const MAX_MOTES: int = 12
+const MAX_LIVE_FX: int = 72
+const TRAIL_KINDS: Array = ["moon_trail", "fire_trail", "flight_trail", "speed_afterimage"]
+const ECHO_KINDS: Array = [
+	"moon_impact", "fire_impact", "strength_burst", "jade_activate",
+	"jade_shatter", "heal_bloom", "speed_burst", "sword_launch", "wing_launch"
+]
+# Per-kind light language. lift = core height above the ground ellipse,
+# beam = light-column height (0 = none), orbit/orbits = circling shards,
+# orbs, petals... that give the effect its volume.
+const STYLES: Dictionary = {
+	"moon_muzzle": {"glow": Color(0.30, 0.82, 1.0), "accent": Color(0.90, 1.0, 1.0), "glow_radius": 27.0, "center": Vector2(8, -4), "ellipse": false, "lift": 10.0, "beam": 0.0, "orbit": "orb", "orbits": 3},
+	"moon_impact": {"glow": Color(0.30, 0.82, 1.0), "accent": Color(0.90, 1.0, 1.0), "glow_radius": 38.0, "center": Vector2(0, -6), "ellipse": true, "lift": 16.0, "beam": 34.0, "orbit": "shard", "orbits": 6},
+	"moon_trail": {"glow": Color(0.30, 0.82, 1.0), "accent": Color(0.90, 1.0, 1.0), "glow_radius": 15.0, "center": Vector2(0, 0), "ellipse": false, "lift": 4.0, "beam": 0.0, "orbit": "orb", "orbits": 2},
+	"fire_muzzle": {"glow": Color(1.0, 0.42, 0.08), "accent": Color(1.0, 0.88, 0.40), "glow_radius": 27.0, "center": Vector2(8, -4), "ellipse": false, "lift": 10.0, "beam": 0.0, "orbit": "ember", "orbits": 3},
+	"fire_impact": {"glow": Color(1.0, 0.40, 0.06), "accent": Color(1.0, 0.82, 0.30), "glow_radius": 40.0, "center": Vector2(0, -6), "ellipse": true, "lift": 18.0, "beam": 40.0, "orbit": "ember", "orbits": 7},
+	"fire_trail": {"glow": Color(1.0, 0.42, 0.08), "accent": Color(1.0, 0.88, 0.40), "glow_radius": 14.0, "center": Vector2(0, 0), "ellipse": false, "lift": 5.0, "beam": 0.0, "orbit": "ember", "orbits": 2},
+	"strength_burst": {"glow": Color(1.0, 0.60, 0.12), "accent": Color(1.0, 0.88, 0.38), "glow_radius": 48.0, "center": Vector2(0, -18), "ellipse": true, "lift": 26.0, "beam": 56.0, "orbit": "shard", "orbits": 7},
+	"jade_activate": {"glow": Color(0.26, 0.95, 0.66), "accent": Color(0.84, 1.0, 0.92), "glow_radius": 44.0, "center": Vector2(0, -26), "ellipse": true, "lift": 34.0, "beam": 84.0, "orbit": "shard", "orbits": 6},
+	"jade_shatter": {"glow": Color(0.26, 0.95, 0.66), "accent": Color(0.84, 1.0, 0.92), "glow_radius": 42.0, "center": Vector2(0, -24), "ellipse": true, "lift": 30.0, "beam": 0.0, "orbit": "shard", "orbits": 8},
+	"heal_bloom": {"glow": Color(0.32, 0.96, 0.54), "accent": Color(0.98, 0.90, 0.46), "glow_radius": 46.0, "center": Vector2(0, -16), "ellipse": true, "lift": 30.0, "beam": 88.0, "orbit": "petal", "orbits": 8},
+	"speed_burst": {"glow": Color(0.40, 0.74, 1.0), "accent": Color(0.74, 0.56, 1.0), "glow_radius": 46.0, "center": Vector2(0, -16), "ellipse": true, "lift": 24.0, "beam": 0.0, "orbit": "orb", "orbits": 6},
+	"speed_afterimage": {"glow": Color(0.40, 0.74, 1.0), "accent": Color(0.74, 0.56, 1.0), "glow_radius": 32.0, "center": Vector2(0, -26), "ellipse": true, "lift": 20.0, "beam": 0.0, "orbit": "orb", "orbits": 3},
+	"scout_pulse": {"glow": Color(0.28, 0.97, 0.58), "accent": Color(0.82, 1.0, 0.88), "glow_radius": 50.0, "center": Vector2(0, -12), "ellipse": true, "lift": 22.0, "beam": 64.0, "orbit": "orb", "orbits": 5},
+	"sword_launch": {"glow": Color(0.52, 0.90, 1.0), "accent": Color(0.96, 1.0, 1.0), "glow_radius": 46.0, "center": Vector2(0, -24), "ellipse": true, "lift": 38.0, "beam": 96.0, "orbit": "rune", "orbits": 6},
+	"wing_launch": {"glow": Color(0.94, 0.90, 0.76), "accent": Color(0.78, 0.93, 0.97), "glow_radius": 48.0, "center": Vector2(0, -20), "ellipse": true, "lift": 32.0, "beam": 72.0, "orbit": "feather", "orbits": 7},
+	"flight_trail": {"glow": Color(0.78, 0.92, 0.96), "accent": Color(1.0, 1.0, 1.0), "glow_radius": 16.0, "center": Vector2(0, 0), "ellipse": false, "lift": 4.0, "beam": 0.0, "orbit": "orb", "orbits": 2}
+}
+const EXTRA_LAYERS: Dictionary = {
+	"moon_muzzle": "volumetric_crescent", "moon_impact": "shockwave_shards",
+	"moon_trail": "tapered_ribbon", "fire_muzzle": "volumetric_flame",
+	"fire_impact": "fireball_debris", "fire_trail": "rising_embers",
+	"strength_burst": "ground_cracks_pillars", "jade_activate": "extruded_hex_prism",
+	"jade_shatter": "prism_shards", "heal_bloom": "helix_petals",
+	"speed_burst": "wind_ribbons", "speed_afterimage": "ghost_echoes",
+	"scout_pulse": "perspective_radar", "sword_launch": "extruded_blade_runes",
+	"wing_launch": "layered_feather_wings", "flight_trail": "twin_ribbons"
+}
+const DEPTH_LAYERS: Array = [
+	"depth_shadow", "ground_ellipse", "volumetric_beam",
+	"orbiters_back", "orbiters_front", "shockwave"
+]
+
+static var _live_count: int = 0
 
 var kind: String = "moon_muzzle"
 var direction: Vector2 = Vector2.RIGHT
 var age: float = 0.0
 var duration: float = 0.25
 var motes: Array[Dictionary] = []
+var layer_names: Array[String] = []
+var glow_color: Color = Color.WHITE
+var accent_color: Color = Color.WHITE
+var glow_radius: float = 20.0
+var _seed: float = 0.0
+
+static func live_count() -> int:
+	return _live_count
+
+# Attack/decay rhythm shared by glow and sparkles: fast bloom, soft tail.
+static func envelope_at(t: float) -> float:
+	var clamped: float = clampf(t, 0.0, 1.0)
+	var attack: float = clampf(clamped / 0.16, 0.0, 1.0)
+	var smooth_attack: float = attack * attack * (3.0 - 2.0 * attack)
+	return smooth_attack * pow(1.0 - clamped, 0.65)
 
 static func spawn(parent: Node, at: Vector2, fx_kind: String, dir: Vector2 = Vector2.RIGHT) -> GuSkillFx025:
 	if parent == null:
+		return null
+	# Trails are emitted every few frames; under heavy load they are the
+	# first thing dropped so one-shot skill flashes always stay readable.
+	if _live_count >= MAX_LIVE_FX and TRAIL_KINDS.has(fx_kind):
 		return null
 	var fx: GuSkillFx025 = new()
 	parent.add_child(fx)
@@ -37,6 +109,12 @@ static func spawn(parent: Node, at: Vector2, fx_kind: String, dir: Vector2 = Vec
 func _init() -> void:
 	z_index = 4
 
+func _enter_tree() -> void:
+	_live_count += 1
+
+func _exit_tree() -> void:
+	_live_count = maxi(0, _live_count - 1)
+
 func configure(at: Vector2, fx_kind: String, dir: Vector2 = Vector2.RIGHT) -> void:
 	z_index = 4
 	position = at
@@ -44,6 +122,17 @@ func configure(at: Vector2, fx_kind: String, dir: Vector2 = Vector2.RIGHT) -> vo
 	direction = dir.normalized() if dir.length_squared() > 0.001 else Vector2.RIGHT
 	age = 0.0
 	duration = float(DURATIONS.get(fx_kind, 0.25))
+	var style: Dictionary = STYLES.get(fx_kind, STYLES["moon_muzzle"])
+	glow_color = style["glow"]
+	accent_color = style["accent"]
+	glow_radius = float(style["glow_radius"])
+	_seed = randf_range(0.0, TAU)
+	layer_names = ["glow_halo", "light_pool", "core", "motes", "sparkles"]
+	for layer in DEPTH_LAYERS:
+		layer_names.append(str(layer))
+	if ECHO_KINDS.has(fx_kind):
+		layer_names.append("echo_ring")
+	layer_names.append(str(EXTRA_LAYERS.get(fx_kind, "accent")))
 	_seed_motes()
 	queue_redraw()
 
@@ -54,138 +143,79 @@ func _process(delta: float) -> void:
 		return
 	queue_redraw()
 
+func _style() -> Dictionary:
+	return STYLES.get(kind, STYLES["moon_muzzle"])
+
+func _ground_center() -> Vector2:
+	var style: Dictionary = _style()
+	var center: Vector2 = style["center"]
+	if bool(style["ellipse"]):
+		return Vector2(center.x, 2.0)
+	return Vector2(center.x, center.y + 10.0)
+
 func _seed_motes() -> void:
 	motes.clear()
 	var base_angle: float = direction.angle()
-	match kind:
-		"moon_muzzle":
-			for i in range(4):
-				var spread: float = lerpf(-0.75, 0.75, float(i) / 3.0) + randf_range(-0.12, 0.12)
-				motes.append({
-					"shape": "circle",
-					"origin": Vector2.from_angle(base_angle + spread) * randf_range(4.0, 9.0),
-					"vel": Vector2.from_angle(base_angle + spread) * randf_range(55.0, 95.0),
-					"size": randf_range(1.8, 3.0),
-					"color": Color(0.76, 0.99, 1.0) if i % 2 == 0 else Color(0.42, 0.88, 0.98)
-				})
-		"moon_impact":
-			for i in range(6):
-				var angle: float = base_angle + PI + float(i) * (TAU / 6.0) + randf_range(-0.18, 0.18)
-				motes.append({
-					"shape": "shard",
-					"origin": Vector2.from_angle(angle) * 5.0,
-					"vel": Vector2.from_angle(angle) * randf_range(65.0, 115.0),
-					"size": randf_range(6.0, 10.0),
-					"rot": angle,
-					"spin": randf_range(-4.0, 4.0),
-					"color": Color(0.84, 0.99, 1.0) if i % 2 == 0 else Color(0.45, 0.88, 0.98)
-				})
-		"fire_muzzle":
-			for i in range(3):
-				var spread: float = randf_range(-0.55, 0.55)
-				motes.append({
-					"shape": "circle",
-					"origin": Vector2.from_angle(base_angle + spread) * 6.0,
-					"vel": Vector2.from_angle(base_angle + spread) * randf_range(60.0, 105.0),
-					"size": randf_range(1.8, 2.8),
-					"color": Color(1.0, 0.88, 0.40)
-				})
-		"fire_impact":
-			for i in range(8):
-				var angle: float = float(i) * (TAU / 8.0) + randf_range(-0.22, 0.22)
-				motes.append({
-					"shape": "circle",
-					"origin": Vector2.from_angle(angle) * randf_range(3.0, 8.0),
-					"vel": Vector2.from_angle(angle) * randf_range(42.0, 92.0) + Vector2(0.0, -34.0),
-					"size": randf_range(2.0, 3.6),
-					"color": Color(1.0, 0.78, 0.25) if i % 2 == 0 else Color(0.96, 0.34, 0.12)
-				})
-		"strength_burst":
-			for i in range(8):
-				var x_off: float = lerpf(-28.0, 28.0, float(i) / 7.0) + randf_range(-3.0, 3.0)
-				motes.append({
-					"shape": "streak",
-					"origin": Vector2(x_off, randf_range(-10.0, 4.0)),
-					"vel": Vector2(x_off * 0.35, randf_range(-125.0, -75.0)),
-					"size": randf_range(12.0, 20.0),
-					"rot": -PI * 0.5,
-					"color": Color(1.0, 0.80, 0.28) if i % 2 == 0 else Color(0.92, 0.52, 0.14)
-				})
-		"jade_shatter":
-			for i in range(8):
-				var angle: float = float(i) * (TAU / 8.0) + randf_range(-0.15, 0.15)
-				motes.append({
-					"shape": "shard",
-					"origin": Vector2.from_angle(angle) * randf_range(8.0, 14.0) + Vector2(0.0, -24.0),
-					"vel": Vector2.from_angle(angle) * randf_range(68.0, 120.0),
-					"size": randf_range(6.5, 10.5),
-					"rot": angle,
-					"spin": randf_range(-6.0, 6.0),
-					"color": Color(0.55, 0.99, 0.78) if i % 2 == 0 else Color(0.28, 0.86, 0.60)
-				})
-		"heal_bloom":
-			for i in range(8):
-				var angle: float = float(i) * (TAU / 8.0)
-				motes.append({
-					"shape": "petal",
-					"origin": Vector2(cos(angle) * randf_range(8.0, 22.0), sin(angle) * 6.0 - 6.0),
-					"vel": Vector2(cos(angle) * 14.0, randf_range(-78.0, -48.0)),
-					"size": randf_range(4.2, 6.2),
-					"rot": randf_range(-0.6, 0.6),
-					"phase": randf_range(0.0, TAU),
-					"color": Color(0.45, 0.96, 0.62) if i % 2 == 0 else Color(0.96, 0.88, 0.42)
-				})
-		"speed_burst":
-			for i in range(7):
-				var lateral: float = lerpf(-18.0, 18.0, float(i) / 6.0)
-				var side: Vector2 = Vector2(-direction.y, direction.x)
-				motes.append({
-					"shape": "streak",
-					"origin": side * lateral + Vector2(0.0, -18.0),
-					"vel": -direction * randf_range(95.0, 155.0),
-					"size": randf_range(14.0, 24.0),
-					"rot": base_angle,
-					"color": Color(0.52, 0.84, 1.0) if i % 2 == 0 else Color(0.68, 0.56, 0.98)
-				})
-		"sword_launch":
-			for i in range(4):
-				var angle: float = float(i) * (TAU / 4.0) + 0.4
-				motes.append({
-					"shape": "shard",
-					"origin": Vector2(cos(angle) * 14.0, sin(angle) * 6.0 - 12.0),
-					"vel": Vector2(cos(angle) * 26.0, randf_range(-95.0, -60.0)),
-					"size": randf_range(5.5, 8.5),
-					"rot": -PI * 0.5,
-					"spin": 0.0,
-					"color": Color(0.76, 0.96, 1.0)
-				})
-		"wing_launch":
-			for i in range(6):
-				var angle: float = float(i) * (TAU / 6.0) + randf_range(-0.2, 0.2)
-				motes.append({
-					"shape": "feather",
-					"origin": Vector2(cos(angle) * 10.0, sin(angle) * 6.0 - 16.0),
-					"vel": Vector2(cos(angle) * randf_range(44.0, 74.0), randf_range(-42.0, 12.0)),
-					"size": randf_range(6.0, 9.0),
-					"rot": angle,
-					"phase": randf_range(0.0, TAU),
-					"color": Color(0.95, 0.96, 0.90) if i % 2 == 0 else Color(0.76, 0.90, 0.94)
-				})
-		"flight_trail":
-			for i in range(2):
-				var side: Vector2 = Vector2(-direction.y, direction.x)
-				motes.append({
-					"shape": "circle",
-					"origin": side * (-4.0 if i == 0 else 4.0),
-					"vel": -direction * randf_range(24.0, 42.0) + Vector2(0.0, -8.0),
-					"size": randf_range(1.6, 2.5),
-					"color": Color(0.84, 0.96, 0.98)
-				})
+	var style: Dictionary = _style()
+	var lift: float = float(style["lift"])
+	# Debris with real ballistic arcs: launched up/out, gravity pulls it
+	# back toward its ground shadow (drawn in _draw_motes).
+	var debris: int = 2 if TRAIL_KINDS.has(kind) else 7
+	if kind in ["moon_muzzle", "fire_muzzle"]:
+		debris = 5
+	for i in range(debris):
+		var angle: float = base_angle + randf_range(-1.1, 1.1) if kind in ["moon_muzzle", "fire_muzzle"] else randf_range(0.0, TAU)
+		var speed: float = randf_range(46.0, 118.0)
+		var shape: String = str(style["orbit"])
+		if shape == "rune":
+			shape = "shard"
+		motes.append({
+			"shape": shape,
+			"origin": Vector2(cos(angle) * 6.0, -lift * 0.7 + sin(angle) * 4.0),
+			"vel": Vector2(cos(angle) * speed, randf_range(-128.0, -64.0)),
+			"size": randf_range(3.2, 6.4),
+			"rot": angle,
+			"spin": randf_range(-7.0, 7.0),
+			"phase": randf_range(0.0, TAU),
+			"color": accent_color if i % 2 == 0 else glow_color
+		})
+	if kind == "fire_impact":
+		for i in range(2):
+			motes.append({
+				"shape": "smoke",
+				"origin": Vector2(randf_range(-10.0, 10.0), -14.0),
+				"vel": Vector2(randf_range(-12.0, 12.0), randf_range(-58.0, -40.0)),
+				"size": randf_range(6.0, 9.0),
+				"rot": 0.0, "spin": 0.0, "phase": 0.0,
+				"color": Color(0.23, 0.20, 0.20)
+			})
+	var spark_count: int = 1 if TRAIL_KINDS.has(kind) else 3
+	var center: Vector2 = style["center"]
+	for i in range(spark_count):
+		var angle: float = randf_range(0.0, TAU)
+		motes.append({
+			"shape": "spark",
+			"origin": center + Vector2.from_angle(angle) * glow_radius * randf_range(0.4, 0.85),
+			"vel": Vector2.from_angle(angle) * randf_range(12.0, 30.0) + Vector2(0.0, -18.0),
+			"size": randf_range(4.0, 6.5),
+			"rot": 0.0, "spin": 0.0,
+			"phase": randf_range(0.0, TAU),
+			"color": accent_color
+		})
+	if motes.size() > MAX_MOTES:
+		motes.resize(MAX_MOTES)
 
 func _draw() -> void:
 	var t: float = clampf(age / maxf(duration, 0.001), 0.0, 1.0)
-	var ease_out: float = 1.0 - (1.0 - t) * (1.0 - t)
+	var ease_out: float = 1.0 - pow(1.0 - t, 3.0)
 	var fade: float = 1.0 - t * t
+	var env: float = envelope_at(t)
+	_draw_ground(t, ease_out, env)
+	_draw_orbiters(false, t, ease_out, env)
+	var beam_h: float = float(_style()["beam"])
+	if beam_h > 0.0:
+		_draw_beam(beam_h, glow_radius * 0.52, t, ease_out, env)
+	_draw_glow_halo(t, ease_out, env)
 	match kind:
 		"moon_muzzle":
 			_draw_moon_muzzle(t, ease_out, fade)
@@ -196,19 +226,19 @@ func _draw() -> void:
 		"fire_impact":
 			_draw_fire_impact(t, ease_out, fade)
 		"moon_trail":
-			_draw_moon_trail(t, fade)
+			_draw_trail(t, fade, true)
 		"fire_trail":
-			_draw_fire_trail(t, fade)
+			_draw_trail(t, fade, false)
 		"strength_burst":
-			_draw_strength_burst(ease_out, fade)
+			_draw_strength_burst(t, ease_out, fade)
 		"jade_activate":
 			_draw_jade_activate(t, ease_out, fade)
 		"jade_shatter":
-			_draw_jade_shatter(ease_out, fade)
+			_draw_jade_shatter(t, ease_out, fade)
 		"heal_bloom":
 			_draw_heal_bloom(t, ease_out, fade)
 		"speed_burst":
-			_draw_speed_burst(ease_out, fade)
+			_draw_speed_burst(t, ease_out, fade)
 		"speed_afterimage":
 			_draw_speed_afterimage(t, fade)
 		"scout_pulse":
@@ -219,87 +249,423 @@ func _draw() -> void:
 			_draw_wing_launch(t, ease_out, fade)
 		"flight_trail":
 			_draw_flight_trail(t, fade)
-	_draw_seeded_motes(t, fade)
+	_draw_orbiters(true, t, ease_out, env)
+	_draw_motes(t, fade)
+
+# ---------------------------------------------------------------- helpers
+
+func _c(color: Color, alpha: float) -> Color:
+	return Color(color.r, color.g, color.b, clampf(alpha, 0.0, 1.0))
+
+func _mix(a: Color, b: Color, w: float, alpha: float) -> Color:
+	return Color(lerpf(a.r, b.r, w), lerpf(a.g, b.g, w), lerpf(a.b, b.b, w), clampf(alpha, 0.0, 1.0))
+
+func _filled_ellipse(center: Vector2, rx: float, ry: float, color: Color, segments: int = 32) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in range(segments):
+		var a: float = float(i) * TAU / float(segments)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, color)
+
+func _ellipse_ring(center: Vector2, rx: float, ry: float, color: Color, width: float, segments: int = 40) -> void:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in range(segments + 1):
+		var a: float = float(i) * TAU / float(segments)
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, color, width, true)
+
+# Thick perspective ring: stacked ellipse strokes fading outward, so the
+# shockwave reads as a band of light lying on the ground, not a wire circle.
+func _ground_ring(center: Vector2, rx: float, base: Color, accent: Color, alpha: float, thick: float = 7.0) -> void:
+	var ry: float = rx * 0.48
+	for i in range(5):
+		var w: float = float(i) / 4.0
+		var r: float = rx * (0.86 + 0.07 * float(i))
+		var a: float = alpha * (0.22 + 0.38 * sin(w * PI))
+		_ellipse_ring(center, r, r * 0.48, _mix(base, accent, w, a), thick * (1.0 - 0.12 * float(i)))
+	_ellipse_ring(center, rx, ry, _c(accent, alpha * 0.85), 1.8)
+
+func _draw_ground(t: float, ease_out: float, env: float) -> void:
+	var ground: Vector2 = _ground_center()
+	var radius: float = glow_radius * (0.62 + 0.55 * ease_out)
+	# Contact shadow first: grounds the effect in the world.
+	_filled_ellipse(ground + Vector2(0, 3), radius * 0.92, radius * 0.34, Color(0.02, 0.05, 0.06, env * 0.34))
+	# Light pool gradient.
+	for i in range(4):
+		var w: float = float(i) / 3.0
+		var r: float = radius * (1.12 - 0.24 * float(i))
+		_filled_ellipse(ground, r, r * 0.48, _mix(glow_color, accent_color, w, env * (0.05 + 0.055 * float(i))))
+	if bool(_style()["ellipse"]):
+		_ground_ring(ground, radius, glow_color, accent_color, env * 0.9)
+		if ECHO_KINDS.has(kind):
+			var t2: float = clampf((t - 0.16) / 0.84, 0.0, 1.0)
+			if t2 > 0.0:
+				var echo_r: float = glow_radius * lerpf(0.55, 1.85, 1.0 - pow(1.0 - t2, 3.0))
+				_ground_ring(ground, echo_r, glow_color, accent_color, (1.0 - t2) * 0.5, 5.0)
+
+# Vertical light column: horizontal gradient bands, wide and bright at the
+# ground, tapering and fading with height, plus a white-hot core shaft.
+func _draw_beam(height: float, half_w: float, t: float, ease_out: float, env: float) -> void:
+	var ground: Vector2 = _ground_center()
+	var top_y: float = ground.y - height * (0.35 + 0.65 * ease_out)
+	var bands: int = 16
+	for i in range(bands):
+		var v0: float = float(i) / float(bands)
+		var v1: float = float(i + 1) / float(bands)
+		var y0: float = lerpf(ground.y, top_y, v0)
+		var y1: float = lerpf(ground.y, top_y, v1)
+		var w0: float = half_w * (1.0 - 0.62 * v0) * (0.75 + 0.25 * ease_out)
+		var w1: float = half_w * (1.0 - 0.62 * v1) * (0.75 + 0.25 * ease_out)
+		var sway: float = sin(age * 7.0 + v0 * 4.0 + _seed) * 2.2 * v0
+		var a: float = env * 0.22 * pow(1.0 - v0, 1.5)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(ground.x - w0 + sway * 0.4, y0), Vector2(ground.x + w0 + sway * 0.4, y0),
+			Vector2(ground.x + w1 + sway, y1), Vector2(ground.x - w1 + sway, y1)
+		]), _mix(glow_color, accent_color, v0, a))
+		var cw0: float = w0 * 0.38
+		var cw1: float = w1 * 0.38
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(ground.x - cw0 + sway * 0.4, y0), Vector2(ground.x + cw0 + sway * 0.4, y0),
+			Vector2(ground.x + cw1 + sway, y1), Vector2(ground.x - cw1 + sway, y1)
+		]), _mix(accent_color, Color.WHITE, v0 * 0.7, env * 0.27 * pow(1.0 - v0, 1.3)))
+	# Rising rings climbing the column sell the upward energy flow.
+	for i in range(3):
+		var v: float = fmod(t * 1.6 + float(i) / 3.0, 1.0)
+		var ring_y: float = lerpf(ground.y - 4.0, top_y + 8.0, v)
+		var ring_r: float = half_w * (1.25 - 0.55 * v)
+		_ellipse_ring(Vector2(ground.x, ring_y), ring_r, ring_r * 0.36,
+			_c(accent_color, env * 0.55 * (1.0 - v)), 2.0)
+
+func _draw_glow_halo(t: float, ease_out: float, env: float) -> void:
+	var style: Dictionary = _style()
+	var center: Vector2 = style["center"]
+	center.y -= float(style["lift"]) * 0.35 * ease_out
+	var pulse: float = 1.0 + 0.07 * sin(age * 16.0 + _seed)
+	var radius: float = glow_radius * (0.78 + 0.42 * ease_out) * pulse
+	for i in range(4):
+		var w: float = float(i) / 3.0
+		draw_circle(center, radius * (1.0 - 0.24 * float(i)),
+			_mix(glow_color, accent_color, w, env * (0.045 + 0.04 * float(i))))
+
+# Volumetric sphere: outer glow, shaded body, rim light low-right,
+# specular highlight upper-left, white-hot core.
+func _draw_orb(center: Vector2, r: float, base: Color, accent: Color, alpha: float) -> void:
+	draw_circle(center, r * 2.1, _c(base, alpha * 0.14))
+	draw_circle(center, r * 1.45, _c(base, alpha * 0.22))
+	draw_circle(center, r, _mix(base, accent, 0.25, alpha * 0.92))
+	draw_circle(center + Vector2(-r * 0.28, -r * 0.30), r * 0.68, _mix(base, accent, 0.62, alpha * 0.95))
+	draw_circle(center + Vector2(-r * 0.34, -r * 0.38), r * 0.40, _mix(accent, Color.WHITE, 0.55, alpha))
+	draw_arc(center, r * 0.92, 0.15 * PI, 0.72 * PI, 12, _c(accent, alpha * 0.75), maxf(1.2, r * 0.22), true)
+	draw_circle(center + Vector2(-r * 0.42, -r * 0.48), maxf(0.8, r * 0.18), _c(Color.WHITE, alpha))
+
+# Extruded crystal shard: dark side face offset down-right, lit front face,
+# bright spine. Reads as a 3D gem instead of a flat diamond.
+func _draw_shard(center: Vector2, half_len: float, half_w: float, angle: float, base: Color, accent: Color, alpha: float) -> void:
+	var fwd: Vector2 = Vector2.from_angle(angle)
+	var side: Vector2 = Vector2(-fwd.y, fwd.x)
+	var extrude: Vector2 = Vector2(half_w * 0.55, half_w * 0.75)
+	var front: PackedVector2Array = PackedVector2Array([
+		center + fwd * half_len, center + side * half_w,
+		center - fwd * half_len, center - side * half_w
+	])
+	var back: PackedVector2Array = PackedVector2Array()
+	for pt in front:
+		back.append(pt + extrude)
+	draw_colored_polygon(back, _mix(base, Color(0.02, 0.06, 0.08), 0.55, alpha * 0.9))
+	draw_colored_polygon(PackedVector2Array([front[0], front[1], back[1], back[0]]),
+		_mix(base, Color.BLACK, 0.25, alpha * 0.9))
+	draw_colored_polygon(PackedVector2Array([front[1], front[2], back[2], back[1]]),
+		_mix(base, Color.BLACK, 0.42, alpha * 0.9))
+	draw_colored_polygon(front, _mix(base, accent, 0.35, alpha * 0.96))
+	draw_colored_polygon(PackedVector2Array([
+		center + fwd * half_len, center + side * half_w * 0.45, center - fwd * half_len * 0.55
+	]), _mix(accent, Color.WHITE, 0.35, alpha * 0.9))
+	draw_line(center - fwd * half_len, center + fwd * half_len, _c(Color.WHITE, alpha * 0.85), 1.4, true)
+
+func _draw_petal(center: Vector2, size: float, angle: float, base: Color, accent: Color, alpha: float) -> void:
+	var fwd: Vector2 = Vector2.from_angle(angle)
+	var side: Vector2 = Vector2(-fwd.y, fwd.x)
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in range(9):
+		var v: float = float(i) / 8.0
+		var w: float = sin(v * PI) * size * 0.52
+		pts.append(center + fwd * (v - 0.5) * size * 2.0 + side * w)
+	for i in range(8, -1, -1):
+		var v: float = float(i) / 8.0
+		var w: float = sin(v * PI) * size * 0.30
+		pts.append(center + fwd * (v - 0.5) * size * 2.0 - side * w)
+	draw_colored_polygon(pts, _mix(base, accent, 0.3, alpha * 0.92))
+	draw_line(center - fwd * size * 0.8, center + fwd * size * 0.9, _c(accent, alpha * 0.8), 1.3, true)
+
+# Orbiters around the vertical axis. front=false draws the far half
+# (smaller, dimmer, higher on screen) before the core; front=true draws
+# the near half after it. Each casts a soft shadow on the ground ellipse.
+func _draw_orbiters(front: bool, t: float, ease_out: float, env: float) -> void:
+	var style: Dictionary = _style()
+	var count: int = int(style["orbits"])
+	if count <= 0:
+		return
+	var ground: Vector2 = _ground_center()
+	var lift: float = float(style["lift"]) * (0.45 + 0.55 * ease_out)
+	var orbit_r: float = glow_radius * (0.72 + 0.38 * ease_out)
+	var speed: float = 5.2 if kind in ["speed_burst", "sword_launch", "jade_shatter"] else 3.6
+	if kind in ["heal_bloom", "wing_launch"]:
+		speed = -3.0
+	var shape: String = str(style["orbit"])
+	for i in range(count):
+		var a: float = _seed + float(i) * TAU / float(count) + age * speed
+		var depth: float = sin(a)
+		if (depth > 0.0) != front:
+			continue
+		var depth01: float = (depth + 1.0) * 0.5
+		var x: float = ground.x + cos(a) * orbit_r
+		var ground_y: float = ground.y + depth * orbit_r * 0.48
+		var bob: float = sin(age * 6.0 + float(i) * 1.7) * 2.5
+		var pos: Vector2 = Vector2(x, ground_y - lift - bob)
+		var scale_f: float = lerpf(0.55, 1.30, depth01)
+		var alpha: float = env * lerpf(0.45, 1.0, depth01)
+		var size: float = glow_radius * 0.16 * scale_f
+		_filled_ellipse(Vector2(x, ground_y + 2.0), size * 1.15, size * 0.42,
+			Color(0.02, 0.05, 0.06, alpha * 0.30))
+		_filled_ellipse(Vector2(x, ground_y + 2.0), size * 0.8, size * 0.3,
+			_c(glow_color, alpha * 0.22))
+		match shape:
+			"shard":
+				_draw_shard(pos, size * 1.5, size * 0.55, a + PI * 0.5, glow_color, accent_color, alpha)
+			"petal":
+				_draw_petal(pos, size * 1.15, a + PI * 0.5 + sin(age * 5.0 + float(i)) * 0.4, glow_color, accent_color, alpha)
+			"feather":
+				_draw_petal(pos, size * 1.35, a + PI * 0.62, Color(0.96, 0.94, 0.86), accent_color, alpha)
+			"rune":
+				_draw_shard(pos, size * 1.25, size * 0.42, -PI * 0.5 + sin(age * 4.0 + float(i)) * 0.3, glow_color, accent_color, alpha)
+				draw_circle(pos, size * 0.30, _c(Color.WHITE, alpha * 0.9))
+			"ember":
+				_draw_orb(pos, size * 0.72, Color(1.0, 0.38, 0.06), Color(1.0, 0.86, 0.36), alpha)
+			_:
+				_draw_orb(pos, size * 0.78, glow_color, accent_color, alpha)
+
+func _draw_rays(center: Vector2, count: int, length: float, base: Color, accent: Color, alpha: float, rot: float) -> void:
+	for i in range(count):
+		var a: float = rot + float(i) * TAU / float(count)
+		var dir_v: Vector2 = Vector2(cos(a), sin(a) * 0.72)
+		var from_pt: Vector2 = center + dir_v * length * 0.35
+		var to_pt: Vector2 = center + dir_v * length
+		draw_line(from_pt, to_pt, _c(base, alpha * 0.45), 4.5, true)
+		draw_line(from_pt, to_pt, _c(accent, alpha * 0.85), 1.8, true)
+
+# Filled crescent blade with gradient layers and a hot edge.
+func _draw_crescent(center: Vector2, radius: float, angle: float, alpha: float) -> void:
+	for layer in range(3):
+		var w: float = float(layer) / 2.0
+		var r: float = radius * (1.0 - 0.16 * float(layer))
+		var pts: PackedVector2Array = PackedVector2Array()
+		var span: float = lerpf(1.45, 1.05, w)
+		for i in range(17):
+			var a: float = angle - span + 2.0 * span * float(i) / 16.0
+			pts.append(center + Vector2.from_angle(a) * r)
+		for i in range(16, -1, -1):
+			var a: float = angle - span + 2.0 * span * float(i) / 16.0
+			var inner_r: float = r * (0.52 + 0.30 * pow(absf(float(i) / 16.0 - 0.5) * 2.0, 1.6))
+			pts.append(center + Vector2.from_angle(a) * inner_r - Vector2.from_angle(angle) * r * 0.10)
+		var col: Color = _mix(glow_color, accent_color, w, alpha * (0.55 + 0.40 * w))
+		if layer == 2:
+			col = _mix(accent_color, Color.WHITE, 0.5, alpha)
+		draw_colored_polygon(pts, col)
+
+# Layered teardrop flame with wobbling silhouette and white-hot heart.
+func _draw_flame(origin: Vector2, angle: float, reach: float, half_w: float, alpha: float) -> void:
+	var fwd: Vector2 = Vector2.from_angle(angle)
+	var side: Vector2 = Vector2(-fwd.y, fwd.x)
+	var layers: Array = [
+		[1.0, 1.0, Color(0.92, 0.20, 0.05), 0.75],
+		[0.80, 0.72, Color(1.0, 0.48, 0.10), 0.92],
+		[0.58, 0.46, Color(1.0, 0.78, 0.24), 0.98],
+		[0.36, 0.26, Color(1.0, 0.96, 0.62), 1.0]
+	]
+	for li in range(layers.size()):
+		var layer: Array = layers[li]
+		var pts: PackedVector2Array = PackedVector2Array()
+		for i in range(13):
+			var v: float = float(i) / 12.0
+			var wobble: float = sin(age * 26.0 + v * 7.0 + float(li) * 1.3) * half_w * 0.16 * v
+			var w: float = sin(pow(v, 0.72) * PI) * half_w * float(layer[1])
+			pts.append(origin + fwd * (v * reach * float(layer[0]) - reach * 0.18) + side * (w + wobble))
+		for i in range(12, -1, -1):
+			var v: float = float(i) / 12.0
+			var wobble: float = sin(age * 26.0 + v * 7.0 + float(li) * 1.3) * half_w * 0.16 * v
+			var w: float = sin(pow(v, 0.72) * PI) * half_w * float(layer[1])
+			pts.append(origin + fwd * (v * reach * float(layer[0]) - reach * 0.18) - side * (w - wobble))
+		draw_colored_polygon(pts, _c(layer[2], alpha * float(layer[3])))
+
+# Tapered ribbon through points: thick glowing head, thin fading tail.
+func _draw_ribbon(points: Array, head_w: float, base: Color, accent: Color, alpha: float) -> void:
+	for pass_i in range(2):
+		for i in range(points.size() - 1):
+			var w0: float = float(i) / float(maxi(1, points.size() - 1))
+			var width: float = head_w * (1.0 - w0 * 0.85) * (2.1 if pass_i == 0 else 1.0)
+			var col: Color = _c(base, alpha * 0.30) if pass_i == 0 else _mix(base, accent, w0, alpha * (1.0 - w0 * 0.6))
+			draw_line(points[i], points[i + 1], col, width, true)
+			draw_circle(points[i], width * 0.5, col)
+
+# ------------------------------------------------------------------- kinds
 
 func _draw_moon_muzzle(t: float, ease_out: float, fade: float) -> void:
 	var angle: float = direction.angle()
-	var center: Vector2 = direction * (4.0 + 10.0 * ease_out)
-	_draw_crescent(center, 12.0 + 10.0 * ease_out, angle, 1.15, Color(0.45, 0.92, 0.99, fade * 0.85), Color(0.95, 1.0, 1.0, fade * 0.95), 4.0 * (1.0 - 0.5 * t))
-	draw_circle(direction * 3.0, 5.5 * (1.0 - t), Color(0.85, 0.99, 1.0, fade * 0.7))
+	var center: Vector2 = direction * (6.0 + 14.0 * ease_out) + Vector2(0, -6)
+	# Light cone thrown forward.
+	var side: Vector2 = Vector2(-direction.y, direction.x)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(0, -6), center + direction * 34.0 + side * 17.0, center + direction * 34.0 - side * 17.0
+	]), _c(glow_color, fade * 0.13))
+	_draw_crescent(center - direction * 13.0, 15.0 + 9.0 * ease_out, angle, fade * 0.45)
+	_draw_crescent(center, 19.0 + 13.0 * ease_out, angle, fade)
+	_draw_orb(Vector2(0, -6), 6.5 * (1.0 - 0.4 * t), glow_color, accent_color, fade)
+	_draw_rays(center, 5, 30.0 * ease_out, glow_color, accent_color, fade * 0.7, angle)
 
 func _draw_moon_impact(t: float, ease_out: float, fade: float) -> void:
-	var ring_r: float = lerpf(8.0, 38.0, ease_out)
-	draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 26, Color(0.50, 0.93, 0.99, fade * 0.85), 3.2 * (1.0 - 0.6 * t), true)
-	draw_arc(Vector2.ZERO, ring_r * 0.72, 0.0, TAU, 20, Color(0.94, 1.0, 1.0, fade * 0.90), 1.8, true)
-	_draw_crescent(Vector2.ZERO, lerpf(10.0, 26.0, ease_out), direction.angle() + PI, 1.3, Color(0.62, 0.96, 1.0, fade * 0.85), Color(1.0, 1.0, 1.0, fade), 3.5)
+	var center: Vector2 = Vector2(0, -14.0 - 8.0 * ease_out)
+	_draw_orb(center, lerpf(9.0, 15.0, ease_out) * (1.0 - 0.35 * t), glow_color, accent_color, fade)
+	_draw_crescent(center, lerpf(16.0, 34.0, ease_out), direction.angle() + PI, fade * 0.95)
+	_draw_rays(center, 8, lerpf(22.0, 52.0, ease_out), glow_color, accent_color, fade * 0.8, _seed + age * 2.0)
 
 func _draw_fire_muzzle(t: float, ease_out: float, fade: float) -> void:
 	var angle: float = direction.angle()
-	var reach: float = lerpf(18.0, 30.0, ease_out)
-	var flare: float = 1.0 - 0.35 * t
-	_draw_flame_cone(angle, reach, 10.0 * flare, Color(0.90, 0.22, 0.08, fade * 0.88))
-	_draw_flame_cone(angle, reach * 0.76, 6.5 * flare, Color(1.0, 0.62, 0.14, fade * 0.95))
-	_draw_flame_cone(angle, reach * 0.48, 3.4 * flare, Color(1.0, 0.95, 0.58, fade))
+	var origin: Vector2 = Vector2(0, -6)
+	var side: Vector2 = Vector2(-direction.y, direction.x)
+	draw_colored_polygon(PackedVector2Array([
+		origin, origin + direction * 46.0 + side * 19.0, origin + direction * 46.0 - side * 19.0
+	]), _c(Color(1.0, 0.45, 0.10), fade * 0.12))
+	_draw_flame(origin, angle, lerpf(36.0, 60.0, ease_out), 18.0 * (1.0 - 0.3 * t), fade)
+	_draw_orb(origin, 6.0 * (1.0 - 0.35 * t), Color(1.0, 0.42, 0.08), Color(1.0, 0.90, 0.45), fade)
 
 func _draw_fire_impact(t: float, ease_out: float, fade: float) -> void:
-	var radius: float = lerpf(10.0, 36.0, ease_out)
-	draw_circle(Vector2.ZERO, radius * 0.55, Color(0.95, 0.28, 0.08, fade * 0.42))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 26, Color(1.0, 0.58, 0.14, fade * 0.85), 3.5 * (1.0 - 0.55 * t), true)
-	var burst_r: float = lerpf(8.0, 25.0, ease_out)
+	var center: Vector2 = Vector2(0, -16.0 - 10.0 * ease_out)
+	var r: float = lerpf(13.0, 24.0, ease_out) * (1.0 - 0.30 * t)
+	# Fireball body with licking flame tongues around the rim.
+	for i in range(7):
+		var a: float = _seed + float(i) * TAU / 7.0 + age * 3.0
+		var tongue_origin: Vector2 = center + Vector2.from_angle(a) * r * 0.55
+		_draw_flame(tongue_origin, a, r * 1.15, r * 0.34, fade * 0.85)
+	_draw_orb(center, r, Color(1.0, 0.40, 0.06), Color(1.0, 0.88, 0.40), fade)
+	_draw_rays(center, 8, lerpf(26.0, 58.0, ease_out), Color(1.0, 0.5, 0.1), accent_color, fade * 0.75, _seed)
+
+func _draw_trail(t: float, fade: float, moon: bool) -> void:
+	var side: Vector2 = Vector2(-direction.y, direction.x)
+	var points: Array = []
+	for i in range(6):
+		var v: float = float(i) / 5.0
+		points.append(-direction * (4.0 + v * 34.0) + side * sin(v * 5.0 + age * 14.0) * 3.5 + Vector2(0, -v * 5.0))
+	_draw_ribbon(points, 7.0 * (1.0 - 0.4 * t), glow_color, accent_color, fade * 0.85)
+	if moon:
+		_draw_crescent(Vector2(0, -2), 11.0 - 3.0 * t, direction.angle(), fade * 0.9)
+	else:
+		_draw_flame(Vector2(-8, 0), direction.angle(), 24.0 * (1.0 - 0.35 * t), 8.0, fade * 0.9)
+	_draw_orb(Vector2.ZERO, 4.2 * (1.0 - 0.4 * t), glow_color, accent_color, fade)
+
+func _draw_strength_burst(t: float, ease_out: float, fade: float) -> void:
+	var ground: Vector2 = _ground_center()
+	# Glowing ground cracks radiating in perspective.
+	for i in range(7):
+		var a: float = float(i) * TAU / 7.0 + 0.3
+		var dir_v: Vector2 = Vector2(cos(a), sin(a) * 0.48)
+		var mid: Vector2 = ground + dir_v * (24.0 + 22.0 * ease_out) + Vector2(sin(float(i) * 2.7) * 6.0, 0)
+		var tip: Vector2 = ground + dir_v * (42.0 + 40.0 * ease_out) + Vector2(sin(float(i) * 4.1) * 9.0, 0)
+		draw_polyline(PackedVector2Array([ground, mid, tip]), _c(glow_color, fade * 0.5), 5.0, true)
+		draw_polyline(PackedVector2Array([ground, mid, tip]), _c(accent_color, fade * 0.9), 2.0, true)
+	# Ring of small light pillars erupting around the actor.
+	for i in range(8):
+		var a: float = float(i) * TAU / 8.0 + age * 1.2
+		var px: float = ground.x + cos(a) * glow_radius * 0.95 * ease_out
+		var py: float = ground.y + sin(a) * glow_radius * 0.38 * ease_out
+		var pillar_h: float = (30.0 + 16.0 * sin(float(i) * 2.3)) * ease_out * (1.0 - 0.4 * t)
+		var pillar_w: float = 7.5 * (0.7 + 0.3 * (sin(a) + 1.0) * 0.5)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(px - pillar_w, py), Vector2(px + pillar_w, py),
+			Vector2(px + pillar_w * 0.35, py - pillar_h), Vector2(px - pillar_w * 0.35, py - pillar_h)
+		]), _mix(glow_color, accent_color, 0.4, fade * 0.42))
+		draw_line(Vector2(px, py), Vector2(px, py - pillar_h), _c(accent_color, fade * 0.8), 2.2, true)
+	_draw_orb(Vector2(0, -30.0 - 10.0 * ease_out), 10.0 * (1.0 - 0.3 * t), glow_color, accent_color, fade * 0.95)
+	_draw_rays(Vector2(0, -30), 8, lerpf(24.0, 54.0, ease_out), glow_color, accent_color, fade * 0.7, _seed + age * 1.5)
+
+func _hex_points(center: Vector2, radius: float, rot: float, squash: float) -> PackedVector2Array:
 	var pts: PackedVector2Array = PackedVector2Array()
-	for i in range(12):
-		var a: float = float(i) * (TAU / 12.0)
-		var r: float = burst_r if i % 2 == 0 else burst_r * 0.52
-		pts.append(Vector2.from_angle(a) * r)
-	draw_colored_polygon(pts, Color(1.0, 0.66, 0.18, fade * 0.80))
-	draw_circle(Vector2.ZERO, burst_r * 0.35, Color(1.0, 0.94, 0.55, fade * 0.95))
-
-func _draw_moon_trail(t: float, fade: float) -> void:
-	var drift: Vector2 = -direction * (8.0 * t)
-	_draw_crescent(drift, 8.0 - 2.5 * t, direction.angle(), 0.95, Color(0.45, 0.90, 0.98, fade * 0.62), Color(0.92, 1.0, 1.0, fade * 0.75), 2.2)
-
-func _draw_fire_trail(t: float, fade: float) -> void:
-	var drift: Vector2 = Vector2(0.0, -14.0 * t) - direction * (6.0 * t)
-	var r: float = 4.6 * (1.0 - 0.45 * t)
-	draw_circle(drift, r, Color(0.96, 0.35, 0.10, fade * 0.65))
-	draw_circle(drift, r * 0.55, Color(1.0, 0.82, 0.30, fade * 0.85))
-
-func _draw_strength_burst(ease_out: float, fade: float) -> void:
-	var r_outer: float = lerpf(12.0, 56.0, ease_out)
-	var r_inner: float = lerpf(8.0, 40.0, ease_out)
-	_draw_ellipse_ring(Vector2(0.0, -6.0), r_outer, r_outer * 0.48, Color(0.88, 0.46, 0.12, fade * 0.85), 4.0)
-	_draw_ellipse_ring(Vector2(0.0, -6.0), r_inner, r_inner * 0.48, Color(1.0, 0.80, 0.26, fade * 0.92), 2.5)
-	draw_arc(Vector2(0.0, -24.0), lerpf(14.0, 42.0, ease_out), -PI * 0.85, -PI * 0.15, 16, Color(1.0, 0.76, 0.24, fade * 0.70), 3.0, true)
+	for i in range(6):
+		var a: float = rot + float(i) * TAU / 6.0
+		pts.append(center + Vector2(cos(a) * radius, sin(a) * radius * squash))
+	return pts
 
 func _draw_jade_activate(t: float, ease_out: float, fade: float) -> void:
-	var center: Vector2 = Vector2(0.0, -26.0)
-	var hex_r: float = lerpf(14.0, 40.0, ease_out)
-	var rot: float = lerpf(0.0, 0.35, ease_out)
-	var fill_pts: PackedVector2Array = PackedVector2Array()
+	# Extruded hex prism hovering and slowly turning above the ground ring:
+	# top face, translucent side walls down to a squashed base hex.
+	var top_center: Vector2 = Vector2(0, -58.0 - 12.0 * ease_out)
+	var hex_r: float = lerpf(20.0, 42.0, ease_out)
+	var rot: float = _seed + age * 1.6
+	var top: PackedVector2Array = _hex_points(top_center, hex_r, rot, 0.62)
+	var base: PackedVector2Array = _hex_points(Vector2(0, -8), hex_r * 1.06, rot, 0.40)
 	for i in range(6):
-		fill_pts.append(center + Vector2.from_angle(rot + float(i) * (TAU / 6.0)) * hex_r)
-	draw_colored_polygon(fill_pts, Color(0.35, 0.94, 0.72, fade * 0.18))
-	_draw_polygon_ring(center, hex_r, 6, rot, Color(0.46, 0.99, 0.76, fade * 0.90), 2.6)
-	draw_arc(center, lerpf(10.0, 32.0, ease_out), 0.0, TAU, 28, Color(0.82, 1.0, 0.92, fade * 0.65), 1.6, true)
-	for pt in fill_pts:
-		draw_circle(pt, 2.4 * (1.0 - 0.5 * t), Color(0.86, 1.0, 0.94, fade * 0.88))
+		var j: int = (i + 1) % 6
+		var shade: float = 0.5 + 0.5 * cos(rot + float(i) * TAU / 6.0)
+		draw_colored_polygon(PackedVector2Array([top[i], top[j], base[j], base[i]]),
+			_mix(glow_color, accent_color, shade, fade * (0.10 + 0.13 * shade)))
+		draw_line(top[i], base[i], _c(accent_color, fade * 0.55), 1.6, true)
+	draw_colored_polygon(top, _c(glow_color, fade * 0.20))
+	var top_ring: PackedVector2Array = PackedVector2Array(top)
+	top_ring.append(top[0])
+	draw_polyline(top_ring, _c(accent_color, fade * 0.95), 2.6, true)
+	var inner: PackedVector2Array = _hex_points(top_center, hex_r * 0.58, -rot * 1.4, 0.62)
+	var inner_ring: PackedVector2Array = PackedVector2Array(inner)
+	inner_ring.append(inner[0])
+	draw_polyline(inner_ring, _c(Color.WHITE, fade * 0.7), 1.8, true)
+	for pt in top:
+		_draw_orb(pt, 3.0, glow_color, accent_color, fade)
+	_draw_orb(top_center, 8.5 * (1.0 - 0.25 * t), glow_color, accent_color, fade)
 
-func _draw_jade_shatter(ease_out: float, fade: float) -> void:
-	var center: Vector2 = Vector2(0.0, -24.0)
-	_draw_polygon_ring(center, lerpf(18.0, 44.0, ease_out), 6, 0.25, Color(0.46, 0.96, 0.74, fade * 0.65), 2.2)
+func _draw_jade_shatter(t: float, ease_out: float, fade: float) -> void:
+	var center: Vector2 = Vector2(0, -40.0)
+	_draw_orb(center, lerpf(14.0, 6.0, ease_out), glow_color, accent_color, fade)
+	_draw_rays(center, 9, lerpf(20.0, 60.0, ease_out), glow_color, accent_color, fade * 0.85, _seed)
+	var ring: PackedVector2Array = _hex_points(center, lerpf(24.0, 52.0, ease_out), 0.3 + age * 2.2, 0.66)
+	ring.append(ring[0])
+	draw_polyline(ring, _c(accent_color, fade * 0.8), 2.4, true)
 
 func _draw_heal_bloom(t: float, ease_out: float, fade: float) -> void:
-	var r1: float = lerpf(10.0, 46.0, ease_out)
-	var t2: float = clampf((t - 0.14) / 0.86, 0.0, 1.0)
-	var r2: float = lerpf(8.0, 38.0, 1.0 - (1.0 - t2) * (1.0 - t2))
-	_draw_ellipse_ring(Vector2(0.0, -8.0), r1, r1 * 0.45, Color(0.38, 0.95, 0.62, fade * 0.85), 2.5)
-	if t2 > 0.0:
-		_draw_ellipse_ring(Vector2(0.0, -14.0), r2, r2 * 0.45, Color(0.96, 0.86, 0.40, (1.0 - t2) * 0.80), 2.0)
+	# Helix of rising rings + a blooming lotus of petals at the top.
+	var ground: Vector2 = _ground_center()
+	for i in range(4):
+		var v: float = fmod(t * 1.3 + float(i) / 4.0, 1.0)
+		var ring_y: float = lerpf(ground.y - 6.0, ground.y - 78.0, v)
+		var ring_r: float = lerpf(44.0, 20.0, v) * (0.6 + 0.4 * ease_out)
+		_ground_ring(Vector2(ground.x, ring_y), ring_r, glow_color, accent_color,
+			fade * 0.75 * (1.0 - v), 4.5)
+	var bloom_center: Vector2 = Vector2(0, -62.0 - 14.0 * ease_out)
+	for i in range(8):
+		var a: float = float(i) * TAU / 8.0 + age * 1.1
+		var petal_pos: Vector2 = bloom_center + Vector2(cos(a) * 23.0 * ease_out, sin(a) * 10.0 * ease_out)
+		_draw_petal(petal_pos, 15.0 * ease_out, a + PI * 0.5, glow_color, accent_color, fade * 0.95)
+	_draw_orb(bloom_center, 7.0 * (1.0 - 0.25 * t), glow_color, accent_color, fade)
 
-func _draw_speed_burst(ease_out: float, fade: float) -> void:
-	var rx: float = lerpf(14.0, 48.0, ease_out)
-	_draw_ellipse_ring(Vector2(0.0, -6.0), rx, rx * 0.44, Color(0.45, 0.80, 1.0, fade * 0.86), 2.6)
-	_draw_ellipse_ring(Vector2(0.0, -14.0), rx * 0.75, rx * 0.34, Color(0.68, 0.52, 0.98, fade * 0.72), 2.0)
+func _draw_speed_burst(t: float, ease_out: float, fade: float) -> void:
+	# Curved wind ribbons whipping around the actor in perspective.
+	var ground: Vector2 = _ground_center()
+	for ribbon in range(3):
+		var points: Array = []
+		var phase: float = _seed + float(ribbon) * TAU / 3.0
+		for i in range(9):
+			var v: float = float(i) / 8.0
+			var a: float = phase + age * 7.0 - v * 2.4
+			var r: float = glow_radius * (0.85 + 0.25 * ease_out)
+			points.append(Vector2(ground.x + cos(a) * r,
+				ground.y + sin(a) * r * 0.48 - 26.0 - 14.0 * sin(v * PI) + float(ribbon) * 7.0))
+		_draw_ribbon(points, 6.5, glow_color, accent_color, fade * 0.9)
+	var side: Vector2 = Vector2(-direction.y, direction.x)
+	for i in range(3):
+		var chev_center: Vector2 = Vector2(0, -30) - direction * (20.0 + float(i) * 16.0 + 22.0 * t)
+		var s: float = 13.0 - float(i) * 2.5
+		draw_polyline(PackedVector2Array([
+			chev_center - direction * s + side * s,
+			chev_center + direction * s * 0.5,
+			chev_center - direction * s - side * s
+		]), _c(accent_color, fade * (0.85 - float(i) * 0.22)), 4.5 - float(i), true)
 
 func _draw_speed_afterimage(t: float, fade: float) -> void:
 	var body: PackedVector2Array = PackedVector2Array([
@@ -307,103 +673,156 @@ func _draw_speed_afterimage(t: float, fade: float) -> void:
 		Vector2(-8, -9), Vector2(8, -9), Vector2(12, -20),
 		Vector2(13, -41), Vector2(8, -48)
 	])
-	draw_colored_polygon(body, Color(0.42, 0.78, 0.98, fade * 0.34))
-	draw_polyline(body, Color(0.66, 0.62, 1.0, fade * 0.58), 1.6, true)
-	_draw_ellipse_ring(Vector2(0.0, -6.0), lerpf(14.0, 26.0, t), lerpf(6.0, 11.0, t), Color(0.50, 0.84, 1.0, fade * 0.55), 1.6)
+	for ghost in range(3, 0, -1):
+		var offset: Vector2 = -direction * (13.0 * float(ghost)) + Vector2(0, -2.0 * float(ghost))
+		var pts: PackedVector2Array = PackedVector2Array()
+		for pt in body:
+			pts.append(pt + offset)
+		draw_colored_polygon(pts, _mix(glow_color, accent_color, float(ghost) / 3.0,
+			fade * (0.30 - float(ghost) * 0.07)))
+	draw_colored_polygon(body, _c(glow_color, fade * 0.38))
+	var outline: PackedVector2Array = PackedVector2Array(body)
+	outline.append(body[0])
+	draw_polyline(outline, _c(accent_color, fade * 0.8), 2.0, true)
+	var points: Array = []
+	for i in range(6):
+		var v: float = float(i) / 5.0
+		points.append(Vector2(0, -24) - direction * (8.0 + v * 52.0) + Vector2(0, sin(v * 6.0 + age * 16.0) * 4.0))
+	_draw_ribbon(points, 6.0, glow_color, accent_color, fade * 0.8)
 
 func _draw_scout_pulse(t: float, ease_out: float, fade: float) -> void:
-	var center: Vector2 = Vector2(0.0, -12.0)
-	var outer_r: float = lerpf(16.0, 190.0, ease_out)
-	draw_arc(center, outer_r, 0.0, TAU, 56, Color(0.36, 0.96, 0.64, fade * 0.82), 2.6 * (1.0 - 0.4 * t), true)
+	# Perspective radar: the pulse is an ellipse lying on the ground,
+	# expanding far, with a sweeping wedge and blips that beam upward.
+	var ground: Vector2 = _ground_center()
+	var outer_r: float = lerpf(24.0, 205.0, ease_out)
+	_ground_ring(ground, outer_r, glow_color, accent_color, fade * 0.95, 6.0)
 	var t2: float = clampf((t - 0.12) / 0.88, 0.0, 1.0)
 	if t2 > 0.0:
-		var inner_r: float = lerpf(12.0, 148.0, 1.0 - (1.0 - t2) * (1.0 - t2))
-		draw_arc(center, inner_r, 0.0, TAU, 48, Color(0.64, 0.99, 0.78, (1.0 - t2) * 0.52), 1.6, true)
-	for i in range(4):
-		var a: float = t * 1.6 + float(i) * (TAU * 0.25)
-		draw_arc(center, outer_r - 5.0, a - 0.14, a + 0.14, 8, Color(0.84, 1.0, 0.90, fade * 0.85), 2.2, true)
+		_ground_ring(ground, lerpf(18.0, 158.0, 1.0 - pow(1.0 - t2, 3.0)),
+			glow_color, accent_color, (1.0 - t2) * 0.55, 4.5)
+	var sweep_a: float = -PI * 0.5 + t * TAU * 1.3
+	var wedge: PackedVector2Array = PackedVector2Array([ground])
+	for i in range(9):
+		var a: float = sweep_a - 0.6 + 0.6 * float(i) / 8.0
+		wedge.append(ground + Vector2(cos(a) * outer_r * 0.96, sin(a) * outer_r * 0.48 * 0.96))
+	draw_colored_polygon(wedge, _c(glow_color, fade * 0.16))
+	var sweep_tip: Vector2 = ground + Vector2(cos(sweep_a) * outer_r, sin(sweep_a) * outer_r * 0.48)
+	draw_line(ground, sweep_tip, _c(accent_color, fade * 0.85), 2.4, true)
+	for i in range(5):
+		var blip_a: float = float(i) * 1.27 + 0.5 + _seed
+		var blip_r: float = outer_r * (0.40 + 0.12 * float(i % 3))
+		var blip_ground: Vector2 = ground + Vector2(cos(blip_a) * blip_r, sin(blip_a) * blip_r * 0.48)
+		var pulse: float = pow(maxf(0.0, cos(sweep_a - blip_a)), 5.0)
+		if pulse > 0.04:
+			draw_line(blip_ground, blip_ground + Vector2(0, -26.0 * pulse), _c(accent_color, fade * pulse * 0.8), 2.0, true)
+			_draw_orb(blip_ground + Vector2(0, -28.0 * pulse), 3.4, glow_color, accent_color, fade * pulse)
+	_draw_orb(ground + Vector2(0, -34.0 - 10.0 * ease_out), 7.5, glow_color, accent_color, fade)
 
 func _draw_sword_launch(t: float, ease_out: float, fade: float) -> void:
-	var rx: float = lerpf(12.0, 46.0, ease_out)
-	_draw_ellipse_ring(Vector2(0.0, -8.0), rx, rx * 0.42, Color(0.68, 0.95, 1.0, fade * 0.88), 2.6)
-	var blade_h: float = lerpf(28.0, 72.0, ease_out)
-	var blade_w: float = 7.0 * (1.0 - 0.55 * t)
-	var base_y: float = -6.0 - 18.0 * ease_out
-	_draw_diamond(Vector2(0.0, base_y - blade_h * 0.45), blade_h * 0.55, blade_w, -PI * 0.5, Color(0.74, 0.96, 1.0, fade * 0.88))
-	_draw_diamond(Vector2(0.0, base_y - blade_h * 0.45), blade_h * 0.40, blade_w * 0.48, -PI * 0.5, Color(0.96, 1.0, 1.0, fade * 0.95))
+	# Extruded energy blade rising out of the ground ring, rune shards in
+	# orbit (drawn by the orbiter pass), light column behind it.
+	var rise: float = ease_out
+	var tip_y: float = lerpf(-44.0, -126.0, rise)
+	var base_y: float = lerpf(-16.0, -34.0, rise)
+	var half_w: float = 12.5 * (1.0 - 0.35 * t)
+	var extrude: Vector2 = Vector2(5.0, 4.0)
+	var front: PackedVector2Array = PackedVector2Array([
+		Vector2(0, tip_y), Vector2(half_w, lerpf(tip_y, base_y, 0.42)),
+		Vector2(half_w * 0.55, base_y), Vector2(-half_w * 0.55, base_y),
+		Vector2(-half_w, lerpf(tip_y, base_y, 0.42))
+	])
+	var back: PackedVector2Array = PackedVector2Array()
+	for pt in front:
+		back.append(pt + extrude)
+	draw_colored_polygon(back, _mix(glow_color, Color(0.03, 0.10, 0.16), 0.6, fade * 0.9))
+	draw_colored_polygon(PackedVector2Array([front[1], front[2], back[2], back[1]]),
+		_mix(glow_color, Color.BLACK, 0.3, fade * 0.9))
+	draw_colored_polygon(front, _mix(glow_color, accent_color, 0.4, fade * 0.96))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(0, tip_y + 6.0), Vector2(half_w * 0.42, lerpf(tip_y, base_y, 0.45)),
+		Vector2(0, base_y - 4.0), Vector2(-half_w * 0.42, lerpf(tip_y, base_y, 0.45))
+	]), _mix(accent_color, Color.WHITE, 0.6, fade))
+	draw_line(Vector2(0, tip_y), Vector2(0, base_y), _c(Color.WHITE, fade * 0.9), 2.0, true)
+	# Guard ellipse + pommel orb.
+	_ellipse_ring(Vector2(0, base_y + 3.0), half_w * 2.1, half_w * 0.8, _c(accent_color, fade * 0.9), 3.2)
+	_draw_orb(Vector2(0, base_y + 12.0), 5.5, glow_color, accent_color, fade)
+	_draw_rays(Vector2(0, lerpf(tip_y, base_y, 0.4)), 6, 44.0 * ease_out, glow_color, accent_color, fade * 0.55, _seed + age * 1.4)
 
 func _draw_wing_launch(t: float, ease_out: float, fade: float) -> void:
-	var r1: float = lerpf(14.0, 52.0, ease_out)
-	var r2: float = lerpf(10.0, 38.0, ease_out)
-	_draw_ellipse_ring(Vector2(0.0, -10.0), r1, r1 * 0.44, Color(0.92, 0.94, 0.88, fade * 0.84), 2.4)
-	_draw_ellipse_ring(Vector2(0.0, -22.0), r2, r2 * 0.42, Color(0.76, 0.92, 0.95, fade * 0.72), 1.8 * (1.0 - 0.4 * t))
+	# Layered filled feathers fanning out, shaded root-to-tip, flapping.
+	var flap: float = sin(age * 13.0) * 0.16 + ease_out * 0.5
+	for wing_side in [-1.0, 1.0]:
+		var shoulder: Vector2 = Vector2(wing_side * 10.0, -36.0)
+		for feather in range(5):
+			var v: float = float(feather) / 4.0
+			var length: float = lerpf(78.0, 46.0, v) * (0.45 + 0.55 * ease_out)
+			var angle: float = lerpf(1.18, -0.42, v) + flap
+			var dir_v: Vector2 = Vector2(wing_side * cos(angle), -sin(angle))
+			var center: Vector2 = shoulder + dir_v * length * 0.52
+			var shade: Color = _mix(Color(0.88, 0.86, 0.78), accent_color, 0.25 + v * 0.65, 1.0)
+			_draw_petal(center + Vector2(wing_side * 2.5, 3.5), length * 0.52, dir_v.angle(),
+				_mix(shade, Color(0.25, 0.32, 0.38), 0.45, 1.0), shade, fade * 0.85)
+			_draw_petal(center, length * 0.52, dir_v.angle(), shade, Color.WHITE, fade * (0.92 - v * 0.22))
+		_draw_orb(shoulder, 5.0, glow_color, accent_color, fade)
 
 func _draw_flight_trail(t: float, fade: float) -> void:
 	var side: Vector2 = Vector2(-direction.y, direction.x)
-	var p0: Vector2 = -direction * (4.0 + 10.0 * t)
-	var p1: Vector2 = p0 - direction * 18.0 + side * sin(t * PI) * 4.0
-	draw_line(p0, p1, Color(0.84, 0.95, 0.96, fade * 0.55), 2.0 * (1.0 - 0.5 * t), true)
+	for ribbon_side in [-1.0, 1.0]:
+		var points: Array = []
+		for i in range(7):
+			var v: float = float(i) / 6.0
+			points.append(-direction * (4.0 + v * 44.0)
+				+ side * ribbon_side * (5.0 + sin(v * 6.0 + age * 15.0) * 3.5)
+				+ Vector2(0, -v * 6.0))
+		_draw_ribbon(points, 5.5 * (1.0 - 0.4 * t), glow_color, accent_color, fade * 0.85)
+	_draw_orb(Vector2.ZERO, 4.0 * (1.0 - 0.4 * t), glow_color, accent_color, fade)
 
-func _draw_seeded_motes(t: float, fade: float) -> void:
+# Debris/sparkles with gravity arcs and ground shadows. Shapes reuse the
+# volumetric primitives so even the smallest mote has shading.
+func _draw_motes(t: float, fade: float) -> void:
+	var ground: Vector2 = _ground_center()
 	for mote in motes:
-		var pos: Vector2 = mote["origin"] + mote["vel"] * age
+		var vel: Vector2 = mote["vel"]
+		var pos: Vector2 = mote["origin"] + vel * age
+		var shape: String = str(mote["shape"])
+		if shape != "spark" and shape != "smoke":
+			pos.y += 150.0 * age * age
 		var col: Color = mote["color"]
-		var draw_col: Color = Color(col.r, col.g, col.b, col.a * fade)
-		var size: float = float(mote["size"])
-		match str(mote["shape"]):
-			"circle":
-				draw_circle(pos, maxf(0.6, size * (1.0 - 0.4 * t)), draw_col)
+		var size: float = float(mote["size"]) * (1.0 - 0.25 * t)
+		if shape != "spark" and shape != "smoke":
+			var height: float = clampf(ground.y - pos.y, 0.0, 90.0)
+			var shadow_a: float = fade * 0.30 * (1.0 - height / 110.0)
+			_filled_ellipse(Vector2(pos.x, ground.y + 2.0), size * 0.9, size * 0.34,
+				Color(0.02, 0.05, 0.06, shadow_a))
+		match shape:
 			"shard":
-				var rot: float = float(mote["rot"]) + float(mote.get("spin", 0.0)) * age
-				_draw_diamond(pos, size * (1.0 - 0.3 * t), size * 0.36, rot, draw_col)
+				var rot: float = float(mote["rot"]) + float(mote["spin"]) * age
+				_draw_shard(pos, size * 1.35, size * 0.5, rot, glow_color, col, fade)
 			"petal":
-				var sway: float = sin(t * 9.0 + float(mote.get("phase", 0.0))) * 5.0
-				var rot: float = float(mote["rot"]) + sway * 0.08
-				_draw_diamond(pos + Vector2(sway, 0.0), size, size * 0.46, rot, draw_col)
+				var sway: float = sin(t * 9.0 + float(mote["phase"])) * 5.0
+				_draw_petal(pos + Vector2(sway, 0), size * 1.1,
+					float(mote["rot"]) + sway * 0.08, glow_color, col, fade)
 			"feather":
-				var rock: float = sin(t * 11.0 + float(mote.get("phase", 0.0))) * 0.35
-				_draw_diamond(pos + Vector2(0.0, sin(t * 7.0) * 3.0), size, size * 0.32, float(mote["rot"]) + rock, draw_col)
-			"streak":
-				var rot: float = float(mote["rot"])
-				var end_pt: Vector2 = pos + Vector2.from_angle(rot) * size * (1.0 - 0.35 * t)
-				draw_line(pos, end_pt, draw_col, 2.2 * (1.0 - 0.4 * t), true)
-
-func _draw_ellipse_ring(center: Vector2, rx: float, ry: float, color: Color, width: float, segments: int = 28) -> void:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in range(segments + 1):
-		var a: float = float(i) * TAU / float(segments)
-		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_polyline(pts, color, width, true)
-
-func _draw_polygon_ring(center: Vector2, radius: float, sides: int, rot: float, color: Color, width: float) -> void:
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i in range(sides + 1):
-		var a: float = rot + float(i) * TAU / float(sides)
-		pts.append(center + Vector2.from_angle(a) * radius)
-	draw_polyline(pts, color, width, true)
-
-func _draw_diamond(center: Vector2, half_len: float, half_w: float, angle: float, color: Color) -> void:
-	var fwd: Vector2 = Vector2.from_angle(angle)
-	var side: Vector2 = Vector2(-fwd.y, fwd.x)
-	var pts: PackedVector2Array = PackedVector2Array([
-		center + fwd * half_len,
-		center + side * half_w,
-		center - fwd * half_len,
-		center - side * half_w
-	])
-	draw_colored_polygon(pts, color)
-
-func _draw_crescent(center: Vector2, radius: float, angle: float, span: float, outer_color: Color, core_color: Color, width: float) -> void:
-	draw_arc(center, radius, angle - span, angle + span, 14, outer_color, width, true)
-	draw_arc(center, radius * 0.82, angle - span * 0.72, angle + span * 0.72, 12, core_color, maxf(1.2, width * 0.55), true)
-
-func _draw_flame_cone(angle: float, reach: float, half_w: float, color: Color) -> void:
-	var fwd: Vector2 = Vector2.from_angle(angle)
-	var side: Vector2 = Vector2(-fwd.y, fwd.x)
-	var pts: PackedVector2Array = PackedVector2Array([
-		fwd * reach,
-		fwd * (reach * 0.25) + side * half_w,
-		-fwd * (reach * 0.16),
-		fwd * (reach * 0.25) - side * half_w
-	])
-	draw_colored_polygon(pts, color)
+				var rock: float = sin(t * 11.0 + float(mote["phase"])) * 0.4
+				_draw_petal(pos, size * 1.25, float(mote["rot"]) + rock,
+					Color(0.96, 0.94, 0.86), col, fade)
+			"ember":
+				_draw_orb(pos, size * 0.62, Color(1.0, 0.40, 0.07), col, fade)
+			"orb":
+				_draw_orb(pos, size * 0.66, glow_color, col, fade)
+			"spark":
+				var twinkle: float = 0.65 + 0.35 * sin(age * 24.0 + float(mote["phase"]))
+				var r: float = size * twinkle
+				draw_colored_polygon(PackedVector2Array([
+					pos + Vector2(0, -r), pos + Vector2(r * 0.26, 0),
+					pos + Vector2(0, r), pos + Vector2(-r * 0.26, 0)
+				]), _c(col, fade))
+				draw_colored_polygon(PackedVector2Array([
+					pos + Vector2(-r * 0.72, 0), pos + Vector2(0, -r * 0.24),
+					pos + Vector2(r * 0.72, 0), pos + Vector2(0, r * 0.24)
+				]), _c(col, fade * 0.85))
+				draw_circle(pos, 1.3, _c(Color.WHITE, fade))
+			"smoke":
+				draw_circle(pos, size * (0.8 + 1.1 * t), Color(col.r, col.g, col.b, fade * 0.18))
+				draw_circle(pos + Vector2(-size * 0.3, -size * 0.3), size * (0.5 + 0.7 * t),
+					Color(col.r + 0.08, col.g + 0.08, col.b + 0.08, fade * 0.14))

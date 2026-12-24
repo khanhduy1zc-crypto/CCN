@@ -52,4 +52,4 @@ def test_original_features_unchanged():
                    'actors/boar.gd','actors/enemy.gd','world/moon_projectile.gd',
                    'ui/minimap_controller.gd','world/pickup.gd']:
         assert (ROOT/module).exists()
-    assert len(list((ROOT/'data/maps').glob('*.json')))==4
+    assert len(list((ROOT/'data/maps').glob('*.json')))==5

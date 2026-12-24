@@ -136,6 +136,8 @@ func _apply_atmosphere(map_id: String) -> void:
 			tint_node.color = Color(0.98, 1.02, 0.99, 1.0)
 		"nui_thanh_mao":
 			tint_node.color = Color(0.97, 1.00, 1.04, 1.0)
+		"dam_nguyet_quang":
+			tint_node.color = Color(0.94, 1.00, 1.06, 1.0)
 		_:
 			tint_node.color = Color.WHITE
 	var motes: CPUParticles2D = camera.get_node_or_null("AmbientMotes")
@@ -156,7 +158,7 @@ func _apply_atmosphere(map_id: String) -> void:
 		motes.scale_amount_min = 1.5
 		motes.scale_amount_max = 3.0
 		camera.add_child(motes)
-	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else Color(0.76, 0.95, 0.84, 0.26)
+	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else (Color(0.78, 0.92, 1.0, 0.34) if map_id == "dam_nguyet_quang" else Color(0.76, 0.95, 0.84, 0.26))
 
 func _build_objects() -> void:
 	var objects: Dictionary = area.map_data.get("objects", {})
@@ -168,7 +170,8 @@ func _build_objects() -> void:
 	for tree in objects.get("decorations", []):
 		var kind: String = str(tree.get("kind", "pine_0"))
 		var tree_scale: float = 0.94 if kind == "broadleaf_1" else (1.06 if area.uses_environment_v025(kind) else 0.88)
-		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, true)
+		var sways: bool = kind not in ["den_da", "nguyet_thach", "bien_chi", "low_rock"]
+		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, sways)
 	for obstacle in objects.get("traversal_obstacles", []):
 		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.72, {}, false, false)
 	for data in objects.get("npcs", []):

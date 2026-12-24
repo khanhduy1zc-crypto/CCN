@@ -123,7 +123,10 @@ const ENVIRONMENT_V025: Dictionary = {
 	"courtyard_1": "ancestral_hall", "academy_1": "ancestral_hall",
 	"shrine_1": "ancestral_hall_dark", "inn_0": "two_story_inn",
 	"teahouse_0": "two_story_teahouse", "gu_shop_1": "herbal_shop",
-	"smith_0": "herbal_shop_smith"
+	"smith_0": "herbal_shop_smith",
+	# Stage 4 original props (tools/build_environment_stage4.py).
+	"nguyet_dinh": "nguyet_dinh", "den_da": "den_da", "lau_say": "lau_say",
+	"nguyet_thach": "nguyet_thach", "bien_chi": "bien_chi"
 }
 
 func uses_environment_v025(name: String) -> bool:

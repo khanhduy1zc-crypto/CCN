@@ -1055,6 +1055,10 @@
     "from_north": [
       42,
       5
+    ],
+    "from_east": [
+      79,
+      34
     ]
   },
   "exits": {
@@ -1069,6 +1073,10 @@
     "north": {
       "to": "nui_thanh_mao",
       "entry": "south"
+    },
+    "east": {
+      "to": "dam_nguyet_quang",
+      "entry": "west"
     }
   },
   "traversal": {

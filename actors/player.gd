@@ -16,7 +16,7 @@ var death_shown: bool = false
 var sprite: DirectionSprite021
 var mobility_visual: MobilityVisual023
 var wing_front: AnimatedSprite2D
-var shadow: Polygon2D
+var shadow: ActorGroundShadow
 var mouse_aim_enabled: bool = true
 
 const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)
@@ -27,16 +27,29 @@ var _impact_bounce: float = 0.0
 var move_velocity: Vector2 = Vector2.ZERO
 var _stride_clock: float = 0.0
 var _last_step_frame: int = -1
+var _breath_clock: float = 0.0
+var _facing_cue_visible: bool = false
+var _facing_cue_dir: Vector2 = Vector2.DOWN
 
-func _build_shadow() -> Polygon2D:
-	var poly := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in range(16):
-		var a: float = float(i) * TAU / 16.0
-		pts.append(Vector2(cos(a) * 16.0, sin(a) * 7.5))
-	poly.polygon = pts
-	poly.color = Color(0.03, 0.05, 0.04, 0.30)
-	return poly
+func _build_shadow() -> ActorGroundShadow:
+	var ground_shadow := ActorGroundShadow.new()
+	ground_shadow.configure(19.0, 8.5, 1.0)
+	return ground_shadow
+
+# Faint ground chevron toward the 360-degree aim facing. The sprite itself is
+# 8-direction, so this cue makes the true aim readable between sprite rows
+# without touching movement, collision or the aim rules. Drawn by the parent
+# node, i.e. behind the body and under the contact shadow.
+func _draw() -> void:
+	if not _facing_cue_visible:
+		return
+	var dir: Vector2 = _facing_cue_dir
+	var side: Vector2 = Vector2(-dir.y, dir.x)
+	var centre: Vector2 = Vector2(0, -2)
+	var tip: Vector2 = centre + dir * 31.0
+	var base: Vector2 = centre + dir * 22.0
+	var points := PackedVector2Array([tip, base + side * 5.5, base - side * 5.5])
+	draw_colored_polygon(points, Color(0.62, 0.92, 0.84, 0.30))
 
 func _ready() -> void:
 	shadow = _build_shadow()
@@ -154,11 +167,21 @@ func _physics_process(delta: float) -> void:
 	else:
 		_last_step_frame = -1
 	var altitude: float = game.mobility.altitude if travel_mode != "ground" else 0.0
-	sprite.position.y = -altitude + stride_bob_y
+	# Gentle idle breathing (render offset only; feet anchor and scale stay
+	# exact) so a standing hero does not look frozen between idle frames.
+	var breath_y: float = 0.0
+	if travel_mode == "ground" and move_action == "idle" and action_timer <= 0.0:
+		_breath_clock += delta
+		breath_y = -0.45 + 0.45 * sin(_breath_clock * 2.1)
+	sprite.position.y = -altitude + stride_bob_y + breath_y
 	if shadow != null:
-		var alt_ratio: float = clampf(altitude / 72.0, 0.0, 0.45)
-		shadow.scale = Vector2.ONE * (1.0 - alt_ratio)
-		shadow.color = Color(0.03, 0.05, 0.04, 0.30 * (1.0 - alt_ratio))
+		shadow.set_altitude_ratio(clampf(altitude / 72.0, 0.0, 0.45))
+		shadow.set_stride_pulse(absf(sin(_stride_clock)) if move_action in ["walk", "run"] and actually_moved else 0.0)
+	var cue_visible: bool = travel_mode == "ground" and not game.is_dialog_open()
+	if cue_visible != _facing_cue_visible or (cue_visible and facing.distance_squared_to(_facing_cue_dir) > 0.002):
+		_facing_cue_visible = cue_visible
+		_facing_cue_dir = facing
+		queue_redraw()
 	if mobility_visual != null:
 		# Keep wings/sword aligned with the ascending character, not on the floor.
 		mobility_visual.position.y = sprite.position.y

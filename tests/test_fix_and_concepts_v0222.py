@@ -44,4 +44,4 @@ def test_old_features_retained():
                  'actors/boar.gd','actors/enemy.gd','world/moon_projectile.gd',
                  'ui/minimap_controller.gd','modules/cultivation.gd']:
         assert (root/path).exists()
-    assert len(list((root/'data/maps').glob('*.json')))==4
+    assert len(list((root/'data/maps').glob('*.json')))==5

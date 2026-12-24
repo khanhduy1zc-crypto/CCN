@@ -47,7 +47,10 @@ try {
         "res://tests/runtime_smoke.gd",
         "res://tests/movement_aim_scale_runtime.gd",
         "res://tests/gu_skills_vfx_runtime.gd",
-        "res://tests/story_boss_progression_runtime.gd"
+        "res://tests/story_boss_progression_runtime.gd",
+        "res://tests/stage4_environment_runtime.gd",
+        "res://tests/stage4_actors_runtime.gd",
+        "res://tests/stage4_runtime.gd"
     )
     foreach ($script in $SmokeScripts) {
         $localPath = $script -replace "^res://", ""

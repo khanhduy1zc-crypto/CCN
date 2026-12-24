@@ -5,6 +5,7 @@ const IndicatorOverlayScript: GDScript = preload("res://world/indicator_overlay.
 const MoonProjectileScript: GDScript = preload("res://world/moon_projectile.gd")
 const FireProjectileScript: GDScript = preload("res://world/fire_projectile.gd")
 const AttackFxScript: GDScript = preload("res://world/attack_fx.gd")
+const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
 
 var _spawned: Array[Node] = []
 
@@ -31,6 +32,86 @@ func _has_heal_label(nodes: Array[Node]) -> bool:
 		if is_instance_valid(n) and n is Label and str((n as Label).text) == "+22 HP":
 			return true
 	return false
+
+# Stage 4: every effect kind must carry the layered treatment (glow halo,
+# light pool, core, motes, sparkles + a kind-specific accent), stay inside
+# the mote budget, use a distinct glow language per skill, respect the live
+# node cap for trails, and free itself when its duration ends.
+func _check_stage4_layers(errors: Array[String]) -> void:
+	var sandbox: Node2D = Node2D.new()
+	root.add_child(sandbox)
+	var all_kinds: Array[String] = [
+		"moon_muzzle", "moon_impact", "moon_trail",
+		"fire_muzzle", "fire_impact", "fire_trail",
+		"strength_burst", "jade_activate", "jade_shatter",
+		"heal_bloom", "speed_burst", "speed_afterimage",
+		"scout_pulse", "sword_launch", "wing_launch", "flight_trail"
+	]
+	var skill_kinds: Array[String] = [
+		"moon_muzzle", "fire_muzzle", "strength_burst", "jade_activate",
+		"heal_bloom", "speed_burst", "scout_pulse", "sword_launch", "wing_launch"
+	]
+	var glow_keys: Dictionary = {}
+	for i in range(all_kinds.size()):
+		var fx_kind: String = all_kinds[i]
+		var fx: Node = GuSkillFxScript.spawn(sandbox, Vector2(float(i) * 40.0, 0.0), fx_kind, Vector2.RIGHT)
+		if fx == null:
+			errors.append("stage4 spawn returned null for " + fx_kind)
+			continue
+		var layers: Array = fx.get("layer_names")
+		for required in ["glow_halo", "light_pool", "core", "motes", "sparkles", "depth_shadow", "ground_ellipse", "volumetric_beam", "orbiters_back", "orbiters_front", "shockwave"]:
+			if not layers.has(required):
+				errors.append(fx_kind + " missing layer " + required)
+		if layers.size() < 6:
+			errors.append(fx_kind + " has no kind-specific accent layer")
+		var mote_count: int = (fx.get("motes") as Array).size()
+		if mote_count < 1 or mote_count > GuSkillFxScript.MAX_MOTES:
+			errors.append(fx_kind + " mote count out of budget: " + str(mote_count))
+		if float(fx.get("glow_radius")) <= 0.0 or float(fx.get("duration")) <= 0.0:
+			errors.append(fx_kind + " missing glow radius/duration")
+		if skill_kinds.has(fx_kind):
+			var glow: Color = fx.get("glow_color")
+			glow_keys["%.2f,%.2f,%.2f" % [glow.r, glow.g, glow.b]] = true
+	if glow_keys.size() < 8:
+		errors.append("9 skills should have near-distinct glow colors, got " + str(glow_keys.size()))
+	# Envelope rhythm: bloom in, then decay.
+	if not (GuSkillFxScript.envelope_at(0.16) > GuSkillFxScript.envelope_at(0.0)
+			and GuSkillFxScript.envelope_at(0.16) > GuSkillFxScript.envelope_at(0.9)):
+		errors.append("envelope_at should peak early and decay")
+	# Projectile/attack/damage-feedback layering hooks.
+	var moon: Node = MoonProjectileScript.new()
+	var fire: Node = FireProjectileScript.new()
+	if float(moon.get("glow_radius")) <= 0.0 or float(fire.get("glow_radius")) <= float(moon.get("glow_radius")):
+		errors.append("projectile glow radii missing or fire not larger than moon")
+	moon.free()
+	fire.free()
+	var slash: Node = AttackFxScript.new()
+	slash.configure(Vector2.ZERO, Vector2.RIGHT, "punch", true)
+	if int(slash.get("spark_count")) < 8:
+		errors.append("empowered attack fx should fling extra sparks")
+	slash.free()
+	var feedback: Node = DamageFeedbackScript.new()
+	sandbox.add_child(feedback)
+	feedback.configure(Vector2(0.0, 80.0), 17.0, true)
+	if not bool(feedback.get("is_boss_hit")) or feedback.get("popup") == null:
+		errors.append("boss damage feedback not configured")
+	# Self-cleanup: longest effect is scout_pulse at 0.70s.
+	await create_timer(0.9).timeout
+	if sandbox.get_child_count() != 0:
+		errors.append("stage4 fx did not self-clean, left " + str(sandbox.get_child_count()))
+	# Live-node cap: flooding trails must be dropped past MAX_LIVE_FX.
+	var accepted: int = 0
+	for i in range(GuSkillFxScript.MAX_LIVE_FX + 30):
+		if GuSkillFxScript.spawn(sandbox, Vector2.ZERO, "flight_trail", Vector2.RIGHT) != null:
+			accepted += 1
+	if accepted > GuSkillFxScript.MAX_LIVE_FX:
+		errors.append("trail flood exceeded live fx cap: " + str(accepted))
+	if GuSkillFxScript.live_count() > GuSkillFxScript.MAX_LIVE_FX:
+		errors.append("live_count above cap: " + str(GuSkillFxScript.live_count()))
+	await create_timer(0.45).timeout
+	if sandbox.get_child_count() != 0:
+		errors.append("capped trails did not self-clean, left " + str(sandbox.get_child_count()))
+	sandbox.queue_free()
 
 func _run_checks() -> void:
 	var errors: Array[String] = []
@@ -200,8 +281,11 @@ func _run_checks() -> void:
 		errors.append("canh_duc moving did not emit flight_trail")
 	game.use_gu(8)
 
+	game.player.move_velocity = Vector2.ZERO
+	await _check_stage4_layers(errors)
+
 	if errors.is_empty():
-		print("PASS Gu skills VFX runtime checks (all 9 skills + WorldFx + trails)")
+		print("PASS Gu skills VFX runtime checks (all 9 skills + WorldFx + trails + stage4 layers/cap/cleanup)")
 	else:
 		for msg in errors:
 			push_error(msg)

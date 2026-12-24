@@ -12,7 +12,7 @@ var path: PackedVector2Array = PackedVector2Array()
 var waypoint_index: int = 0
 var sprite: DirectionSprite021
 var name_display: NameDisplay0212
-var shadow: Polygon2D
+var shadow: ActorGroundShadow
 const NPC_SCALE: Vector2 = Vector2(0.90, 0.90)
 const NPC_WALK_SPEED: float = 46.0
 const FootstepDustScript: GDScript = preload("res://world/footstep_dust.gd")
@@ -21,16 +21,21 @@ var _dir_name: String = "S"
 var move_velocity: Vector2 = Vector2.ZERO
 var _stride_clock: float = 0.0
 var _last_step_frame: int = -1
+var _breath_clock: float = 0.0
 
-func _build_shadow() -> Polygon2D:
-	var poly := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in range(16):
-		var a: float = float(i) * TAU / 16.0
-		pts.append(Vector2(cos(a) * 15.0, sin(a) * 7.0))
-	poly.polygon = pts
-	poly.color = Color(0.03, 0.05, 0.04, 0.28)
-	return poly
+func _build_shadow() -> ActorGroundShadow:
+	var ground_shadow := ActorGroundShadow.new()
+	ground_shadow.configure(17.5, 7.5, 0.92)
+	return ground_shadow
+
+# Idle breathing, phase-offset per NPC from its anchor so a crowd does not
+# bob in unison. Render offset only; the feet anchor never moves.
+func _apply_idle_breath(delta: float) -> void:
+	_breath_clock += delta
+	if sprite != null:
+		sprite.position.y = -0.4 + 0.4 * sin(_breath_clock * 1.9 + anchor.x * 0.013 + anchor.y * 0.017)
+	if shadow != null:
+		shadow.set_stride_pulse(0.0)
 
 func initialize(data: Dictionary, world_area: Node, main: Node) -> void:
 	npc_info = data.duplicate(true)
@@ -80,6 +85,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if bool(npc_info.get("stationary", false)):
 		_reset_gait()
+		_apply_idle_breath(delta)
 		_dir_name = DirectionResolver0212.resolve_stable(face, _dir_name)
 		sprite.play_state("idle", _dir_name)
 		return
@@ -90,6 +96,7 @@ func _physics_process(delta: float) -> void:
 	if dwell_timer > 0.0:
 		dwell_timer = maxf(0.0, dwell_timer - delta)
 		_reset_gait()
+		_apply_idle_breath(delta)
 		sprite.play_state("idle", _dir_name)
 		return
 	think_timer -= delta
@@ -113,6 +120,7 @@ func _physics_process(delta: float) -> void:
 	elif position.distance_to(destination) < 8.0:
 		dwell_timer = randf_range(1.4, 3.2)
 		_reset_gait()
+		_apply_idle_breath(delta)
 		sprite.play_state("idle", _dir_name)
 		return
 	var direction: Vector2 = (destination - position).normalized()
@@ -138,6 +146,8 @@ func _physics_process(delta: float) -> void:
 		_stride_clock += delta * 6.5
 		var bob_wave: float = absf(sin(_stride_clock))
 		sprite.position.y = -bob_wave * 0.9
+		if shadow != null:
+			shadow.set_stride_pulse(bob_wave)
 		var stride_sq: float = 0.015 * (bob_wave - 0.5) * 2.0
 		sprite.scale = NPC_SCALE * Vector2(1.0 - stride_sq, 1.0 + stride_sq)
 		if sprite.frame != _last_step_frame and (sprite.frame == 1 or sprite.frame == 4):

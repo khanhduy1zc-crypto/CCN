@@ -53,7 +53,7 @@ def test_world_pickup_not_inventory_icon():
 
 def test_all_world_maps_have_explicit_flags_safe_village():
     maps=list((ROOT/'data/maps').glob('*.json'))
-    assert len(maps)==4
+    assert len(maps)==5
     for f in maps:
         d=json.loads(f.read_text(encoding='utf8'))
         assert 'traversal' in d

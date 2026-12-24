@@ -1,4 +1,6 @@
-# CỔ TRÙNG v0.24 — ART REBOOT & CANON VISUAL PASS
+# CỔ TRÙNG — Bắt đầu tại đây
+
+> Trạng thái hiện tại: xem [`docs/STATUS.md`](docs/STATUS.md). Nội dung v0.24 bên dưới là ghi chú lịch sử của mốc art reboot, không còn là trạng thái mới nhất.
 
 Đây là source Godot 4 tiếp tục trực tiếp từ v0.23.2. Runtime hiện dùng bộ
 sprite mới tại `assets/v024/`; art v0.23 vẫn được giữ trong source để đối

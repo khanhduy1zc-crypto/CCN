@@ -102,7 +102,7 @@ def test_loot_and_ui_inventory_content_retained():
 
 
 def test_previous_maps_and_native_systems_preserved():
-    assert {p.stem for p in (P/'data/maps').glob('*.json')} == {'co_nguyet_trai','ngoai_trai','nui_thanh_mao','duoi_chan_nui'}
+    assert {p.stem for p in (P/'data/maps').glob('*.json')} == {'co_nguyet_trai','ngoai_trai','nui_thanh_mao','duoi_chan_nui','dam_nguyet_quang'}
     for f in ['modules/cultivation.gd','modules/gu_system.gd','modules/save_data.gd','ui/minimap_controller.gd']:
         assert (P/f).exists()
     assert 'run/main_scene="res://scenes/Main.tscn"' in source('project.godot')

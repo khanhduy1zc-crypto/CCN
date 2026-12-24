@@ -84,8 +84,8 @@ def test_hud_retains_gameplay_and_new_visual_layers():
         assert identifier in main
 
 
-def test_four_json_maps_and_save_format_unchanged():
-    assert len(list((ROOT/'data/maps').glob('*.json')))==4
+def test_five_json_maps_and_save_format_unchanged():
+    assert len(list((ROOT/'data/maps').glob('*.json')))==5
     save=src('modules/save_data.gd')
     assert 'user://co_trung_v021.json' in save
     assert '"save_version": 21' in save

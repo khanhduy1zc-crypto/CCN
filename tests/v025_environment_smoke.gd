@@ -19,7 +19,7 @@ func _run_check() -> void:
 		printerr("FAIL: Game has no active area after loading")
 		quit(1)
 		return
-	for area_id in ["co_nguyet_trai", "ngoai_trai", "nui_thanh_mao", "duoi_chan_nui"]:
+	for area_id in ["co_nguyet_trai", "ngoai_trai", "nui_thanh_mao", "duoi_chan_nui", "dam_nguyet_quang"]:
 		game._open_area(area_id, "start", true)
 		await process_frame
 		active_area = game.get("area")

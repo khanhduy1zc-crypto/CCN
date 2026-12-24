@@ -25,6 +25,7 @@ var showing_mode: String = "ground"
 var finishing: float = 0.0
 var last_mode: String = "ground"
 var _cache: Dictionary = {}
+var _glow_clock: float = 0.0
 
 func _ready() -> void:
 	visual = AnimatedSprite2D.new()
@@ -113,6 +114,15 @@ func animate(mode: String, face: String, moving: bool, delta: float, facing_vec:
 	elif finishing > 0.0:
 		state = "end"
 		finishing = maxf(0.0, finishing - delta)
+	# Stage 4: soft energy pulse on sword/wings and a fade through the
+	# activate/end transitions, so the rig reads as a Gu effect rather than a
+	# static attachment. Alpha/brightness only; offsets and frames unchanged.
+	_glow_clock += delta
+	var glow: float = 0.97 + 0.05 * sin(_glow_clock * 3.2)
+	var fade: float = 1.0 - clampf(absf(finishing) / 0.48, 0.0, 1.0) * 0.30
+	visual.modulate = Color(glow, glow, glow, fade)
+	if front_visual != null:
+		front_visual.modulate = visual.modulate
 	var anim: String = "%s_%s" % [state, face]
 	_play_if_available(visual, anim)
 	if front_visual != null and front_visual.visible:
