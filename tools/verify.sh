@@ -40,7 +40,8 @@ for script in \
     tests/story_boss_progression_runtime.gd \
     tests/stage4_environment_runtime.gd \
     tests/stage4_actors_runtime.gd \
-    tests/stage4_runtime.gd
+    tests/stage4_runtime.gd \
+    tests/stage4_text_only_runtime.gd
 do
     if [ -f "$script" ]; then
         echo "Running res://$script ..."

@@ -329,3 +329,10 @@ chạy lại mục 1.1 + phần checklist liên quan.
 9. **Preview**: chạy lại `tools/preview_stage4.py` sau thay đổi map/asset
    cuối cùng và xem ảnh trước khi commit; ảnh là contact sheet dữ liệu,
    không phải screenshot — đừng dùng để kết luận chất lượng in-game.
+
+10. **Checkout text-only**: branch GitHub thiếu binary stage 4 vẫn phải
+    chạy được. 5 prop đầm rasterise procedural
+    (`world/procedural_prop_fallback.gd`), chunk thiếu thì vẽ tile fallback,
+    atlas thiếu bản polish thì dùng atlas cũ. Workflow sinh asset chỉ là
+    tùy chọn để có binary đầy đủ, không chặn PR. Gate gồm
+    `tests/stage4_text_only_runtime.gd` ép đường fallback này.

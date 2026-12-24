@@ -25,7 +25,7 @@ func configure(master: Node, origin: Vector2i, dimensions: Vector2i) -> void:
 	bounds = Rect2(minp - Vector2(100, 80), maxp - minp + Vector2(200, 160))
 	# Baked texture is visual-only. Fallback to v0.24.1 tiles if asset missing.
 	var bake_path: String = world_area.terrain_chunk_asset(origin)
-	terrain_bake = load(bake_path) if ResourceLoader.exists(bake_path) else null
+	terrain_bake = load(bake_path) if FileAccess.file_exists(bake_path) else null
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	queue_redraw()
 

@@ -6,6 +6,7 @@ const TILE_HALF_WIDTH: float = 42.0
 const TILE_HALF_HEIGHT: float = 24.0
 const BLOCKED_TILES: Array[String] = ["W", "w", "X"]
 const TileChunkScript: GDScript = preload("res://world/tile_chunk.gd")
+const ProceduralPropFallbackScript: GDScript = preload("res://world/procedural_prop_fallback.gd")
 
 @export var initial_area_id: String = ""
 
@@ -27,6 +28,8 @@ var traversal_settings: Dictionary = {}
 var navigation: AStarGrid2D = AStarGrid2D.new()
 var chunks: Array[TileChunk021] = []
 var culled_timer: float = 0.0
+# Test hook: pretend stage 4 binary props are absent (text-only checkout).
+var force_procedural_prop_fallback: bool = false
 
 func load_map(id: String) -> bool:
 	var file_path: String = "res://data/maps/%s.json" % id
@@ -108,7 +111,7 @@ func tile_texture(cell: Vector2i) -> Texture2D:
 	if textures.has(key):
 		return textures[key]
 	var path: String = "res://assets/terrain_v0241/%s.png" % key
-	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else texture_for_name(str(tiles_by_char.get(tile_char(cell), "grass_0")))
+	var tex: Texture2D = load(path) if FileAccess.file_exists(path) else texture_for_name(str(tiles_by_char.get(tile_char(cell), "grass_0")))
 	textures[key] = tex
 	return tex
 
@@ -142,21 +145,36 @@ func terrain_chunk_draw_rect(origin: Vector2i, dimensions: Vector2i) -> Rect2:
 	var py: float = float(origin.x + origin.y) * TILE_HALF_HEIGHT - TILE_HALF_HEIGHT
 	return Rect2(Vector2(px, py), Vector2(float(dimensions.x + dimensions.y) * TILE_HALF_WIDTH, float(dimensions.x + dimensions.y) * TILE_HALF_HEIGHT))
 
+func uses_procedural_prop_fallback(name: String) -> bool:
+	if not ProceduralPropFallbackScript.supports(name):
+		return false
+	if force_procedural_prop_fallback:
+		return true
+	var env_path: String = "res://assets/environment_v025/%s.png" % str(ENVIRONMENT_V025.get(name, name))
+	return not FileAccess.file_exists(env_path)
+
 func texture_for_name(name: String) -> Texture2D:
-	if textures.has(name):
-		return textures[name]
+	var cache_key: String = name + "|procedural" if uses_procedural_prop_fallback(name) else name
+	if textures.has(cache_key):
+		return textures[cache_key]
 	# Prefer the user-approved environment study; leave all other assets untouched.
 	if uses_environment_v025(name):
 		var env_path: String = "res://assets/environment_v025/%s.png" % str(ENVIRONMENT_V025[name])
-		if ResourceLoader.exists(env_path):
+		if not force_procedural_prop_fallback and FileAccess.file_exists(env_path):
 			var env_tex: Texture2D = load(env_path)
-			textures[name] = env_tex
+			textures[cache_key] = env_tex
 			return env_tex
+		if ProceduralPropFallbackScript.supports(name):
+			# Text-only checkout: rasterise the prop at runtime instead of
+			# falling back to a grass tile. Same size/anchor as the PNG.
+			var procedural_tex: Texture2D = ProceduralPropFallbackScript.texture_for(name)
+			textures[cache_key] = procedural_tex
+			return procedural_tex
 	var location: String = "res://assets/%s.png" % name
-	if not ResourceLoader.exists(location):
+	if not FileAccess.file_exists(location):
 		location = "res://assets/grass_0.png"
 	var tex: Texture2D = load(location)
-	textures[name] = tex
+	textures[cache_key] = tex
 	return tex
 
 func allows_aerial() -> bool:

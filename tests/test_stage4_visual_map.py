@@ -391,16 +391,19 @@ def test_stage4_object_ids_unique_and_coordinates_in_bounds():
 def test_stage4_referenced_visual_assets_exist():
     # Every environment mapping target must exist, even if unused today:
     # texture_for_name() trusts the mapping before the generic fallback.
+    procedural = {"nguyet_dinh", "den_da", "lau_say", "nguyet_thach", "bien_chi"}
     for kind, mapped in environment_mapping().items():
         path = ROOT / "assets" / "environment_v025" / f"{mapped}.png"
-        assert path.exists(), f"ENVIRONMENT_V025[{kind!r}] -> missing {path.relative_to(ROOT)}"
+        # Stage 4 pond props may be absent in a text-only checkout; they are
+        # rasterised procedurally at runtime instead.
+        assert path.exists() or kind in procedural, f"ENVIRONMENT_V025[{kind!r}] -> missing {path.relative_to(ROOT)}"
     # Every kind placed on a map must resolve to a real texture (the runtime
     # silently substitutes grass_0 otherwise, which hides missing art).
     for map_id, data in load_maps().items():
         for category in ("buildings", "decorations", "traversal_obstacles"):
             for item in object_entries(data, category):
                 kind = str(item["kind"])
-                assert any(path.exists() for path in _asset_candidates_for_name(kind)), (
+                assert kind in procedural or any(path.exists() for path in _asset_candidates_for_name(kind)), (
                     f"{map_id}: {category} kind {kind!r} has no texture "
                     "(checked environment mapping, assets/, assets/environment_v025/)"
                 )

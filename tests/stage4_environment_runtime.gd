@@ -48,8 +48,9 @@ func _run_checks() -> void:
 	if game.active_pickups.size() < 10:
 		errors.append("expected resource pickups in dam_nguyet_quang")
 	for chunk in game.area.chunks:
-		if chunk.terrain_bake == null:
-			errors.append("missing baked terrain chunk in dam_nguyet_quang")
+		# Baked chunks are preferred; text-only checkouts fall back to tiles.
+		if chunk.terrain_bake == null and game.area.tile_texture(chunk.from_cell) == null:
+			errors.append("no terrain chunk or tile fallback in dam_nguyet_quang")
 			break
 	# Pond water blocks ground movement, aerial traversal may cross it.
 	var pond_cell: Vector2i = Vector2i(42, 22)

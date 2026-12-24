@@ -30,6 +30,18 @@ Chạy trên Linux với Godot `4.7.stable.official.5b4e0cb0f`, Python 3.12, pyt
 
 Chưa xác nhận bằng playtest hình ảnh F5 trên máy người chơi: cảm giác qua cầu đá, y-sort Nguyệt Đình/đèn đá, độ sáng tint đầm, độ đậm viền sprite, pill tên/HP bar khi đông mob, glow VFX có che telegraph không và cân bằng quái/tài nguyên khu vực mới. Headless PASS không thay thế playtest.
 
+## Checkout text-only (branch GitHub thiếu binary stage 4)
+
+Branch trên GitHub có thể chỉ nhận được file text (connector snapshot UTF-8, GitHub App không có quyền `workflows`), nên 158 binary stage 4 (105 atlas polish, 42 chunk đầm, 5 prop đầm, 6 preview) có thể vắng mặt. Game vẫn chạy được trong trạng thái đó, không cần workflow:
+
+- 5 prop đầm (Nguyệt Đình, đèn đá, lau sậy, nguyệt thạch, biển chỉ) được rasterise procedural lúc runtime bởi `world/procedural_prop_fallback.gd`, cùng kích thước/anchor/silhouette với PNG gốc; PNG có mặt vẫn được ưu tiên.
+- Chunk đầm vắng mặt thì terrain vẽ theo tile v0.24.1 + chi tiết môi trường procedural trong `world/tile_chunk.gd`.
+- Atlas actor vắng bản polish thì dùng atlas stage 3 sẵn có trên remote.
+- Preview docs vắng mặt không ảnh hưởng gameplay; test phân biệt asset bắt buộc với binary tùy chọn.
+- `tests/stage4_text_only_runtime.gd` ép đường fallback và chứng minh cả 5 khu mở được.
+
+File `.github/workflows/stage4-generate-assets.yml` trong repo local chỉ là tùy chọn sinh lại binary đầy đủ (bản đẹp nhất), không còn là điều kiện bắt buộc để branch/PR chạy được.
+
 ## Ưu tiên tiếp theo
 
 1. Playtest theo checklist `docs/QA_STAGE4.md`, đặc biệt luồng Ngoại Trại → Đầm Nguyệt Quang và 9 kỹ năng Cổ.
