@@ -13,7 +13,7 @@ var waypoint_index: int = 0
 var sprite: DirectionSprite021
 var name_display: NameDisplay0212
 var shadow: ActorGroundShadow
-const NPC_SCALE: Vector2 = Vector2(0.90, 0.90)
+const NPC_SCALE: Vector2 = Vector2(1.15, 1.15) # render-only, see Player021
 const NPC_WALK_SPEED: float = 46.0
 const FootstepDustScript: GDScript = preload("res://world/footstep_dust.gd")
 var face: Vector2 = Vector2(0, 1)
@@ -25,7 +25,7 @@ var _breath_clock: float = 0.0
 
 func _build_shadow() -> ActorGroundShadow:
 	var ground_shadow := ActorGroundShadow.new()
-	ground_shadow.configure(17.5, 7.5, 0.92)
+	ground_shadow.configure(22.0, 9.5, 0.92)
 	return ground_shadow
 
 # Idle breathing, phase-offset per NPC from its anchor so a crowd does not
@@ -69,7 +69,7 @@ func _ready() -> void:
 	name_display = NameDisplay0212.new()
 	add_child(name_display)
 	name_display.configure(npc_info, game)
-	name_display.position.y = -88.0
+	name_display.position.y = -112.0
 
 func _reset_gait() -> void:
 	move_velocity = Vector2.ZERO

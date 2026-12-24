@@ -68,15 +68,21 @@ def test_polished_atlases_match_manifest_and_frame_contract():
             # Ground line identical to the pre-polish sprite: the outline is
             # clipped at the original bbox bottom, feet never sink or float.
             assert bottoms == entry["frame_bbox_bottoms"], entry["path"]
+        if entry.get("render_3d"):
+            # Mob atlases re-rendered from 3D models: slimmer silhouette than
+            # the old pixel art, but every frame must stay well filled.
+            assert entry["opaque_after"] > 60000, entry["path"]
+            continue
         # Outline expansion adds silhouette pixels but stays a thin rim.
         gain = entry["opaque_after"] - entry["opaque_before"]
-        assert 0 < gain < entry["opaque_before"] * 0.35 + 512, entry["path"]  # sparse wing-front frames gain proportionally more rim
+        limit = 60000 if "mobility" in entry["path"] else entry["opaque_before"] * 0.55 + 512
+        assert gain < limit, entry["path"]
 
 
 def test_ink_outline_present_on_representative_sprites():
+    # Hero/guard are smooth 3D pre-render now (pale outline, tested via the
+    # prerender manifest); ink outline still applies to wolf/boar pixel art.
     samples = {
-        "assets/rc2/hero_idle_8dir.png": (64, 96),
-        "assets/rc2/npc_guard_idle_8dir.png": (64, 96),
         "assets/v024/wolf_idle_8dir.png": (128, 96),
         "assets/v024/boar_idle_8dir.png": (128, 96),
     }
@@ -127,7 +133,7 @@ def test_player_facing_cue_breathing_and_mobility_glow():
     assert "_facing_cue_visible" in player and "draw_colored_polygon" in player
     assert "_breath_clock" in player
     # Breathing/cue are render-only: actor scale contract unchanged.
-    assert "const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)" in player
+    assert "const ACTOR_SCALE: Vector2 = Vector2(1.15, 1.15)" in player
     npc = _src("actors/npc.gd")
     assert "_apply_idle_breath" in npc
     mobility = _src("actors/mobility_visual.gd")

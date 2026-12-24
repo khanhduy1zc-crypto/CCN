@@ -301,8 +301,14 @@ func _draw_hp_bar() -> void:
 	var fill: Color = Color(0.85, 0.25, 0.18).lerp(Color(0.45, 0.85, 0.35), ratio) if ratio > 0.35 else Color(0.90, 0.30, 0.16)
 	if ratio > 0.35 and ratio <= 0.65:
 		fill = Color(0.92, 0.68, 0.22)
-	draw_rect(Rect2(-bar_w * 0.5 - 1.0, bar_y - 1.0, bar_w + 2.0, 7.0), Color(0.02, 0.03, 0.02, 0.72))
+	# Gold-rimmed jade track with gloss + segment ticks, matching HUD meters.
+	draw_rect(Rect2(-bar_w * 0.5 - 2.0, bar_y - 2.0, bar_w + 4.0, 9.0), Color(0.79, 0.64, 0.32, 0.85))
+	draw_rect(Rect2(-bar_w * 0.5 - 1.0, bar_y - 1.0, bar_w + 2.0, 7.0), Color(0.02, 0.07, 0.06, 0.88))
 	draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w * ratio, 5.0), fill)
+	draw_rect(Rect2(-bar_w * 0.5, bar_y, bar_w * ratio, 2.0), Color(1, 1, 1, 0.35))
+	for tick in range(1, 4):
+		var tick_x: float = -bar_w * 0.5 + bar_w * float(tick) / 4.0
+		draw_line(Vector2(tick_x, bar_y), Vector2(tick_x, bar_y + 5.0), Color(0.02, 0.07, 0.06, 0.7), 1.0)
 
 func _draw() -> void:
 	if state == "windup" and telegraph > 0.0:

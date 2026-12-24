@@ -65,6 +65,26 @@ def test_preview_gif_and_renderer_exist():
         assert data[:6] in (b"GIF87a", b"GIF89a")
         assert len(data) > 100000
     assert (ROOT / MANIFEST["renderer"]).exists()
-    for layer in ("depth_shadow", "ground_ellipse", "volumetric_beam",
-                  "orbiters_back", "orbiters_front", "shockwave"):
+    for layer in ("depth_shadow", "ground_ellipse", "ground_reflection",
+                  "volumetric_beam", "soft_bloom", "orbiters_back",
+                  "orbiters_front", "shockwave", "curved_light_ribbons",
+                  "atmospheric_haze"):
         assert layer in MANIFEST["layers"]
+
+
+def test_smooth_3d_render_layers_and_caps():
+    # Soft-gradient/bloom/reflection treatment must stay in the source and
+    # the bloom/reflection alpha caps must stay low enough to never wash
+    # out telegraphs or HP bars.
+    for token in ("_soft_disc", "_soft_ellipse", "_draw_bloom",
+                  "_draw_reflection", "_draw_front_haze", "_gradient_quad",
+                  "_feather_line", "Catmull-Rom"):
+        assert token in FX, token
+    bloom_cap = float(re.search(r"const BLOOM_ALPHA_CAP: float = ([0-9.]+)", FX).group(1))
+    refl_cap = float(re.search(r"const REFLECTION_ALPHA_CAP: float = ([0-9.]+)", FX).group(1))
+    assert bloom_cap <= 0.20
+    assert refl_cap <= 0.22
+    # Gradient quality auto-scales down under load (perf guard).
+    assert "_soft_steps" in FX and "_live_count > 48" in FX
+    for key in ("preview_3d_render", "preview_camera_1280x720"):
+        assert key in MANIFEST

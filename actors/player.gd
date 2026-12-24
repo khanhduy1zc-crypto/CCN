@@ -19,7 +19,10 @@ var wing_front: AnimatedSprite2D
 var shadow: ActorGroundShadow
 var mouse_aim_enabled: bool = true
 
-const ACTOR_SCALE: Vector2 = Vector2(0.90, 0.90)
+# Screenshot feedback (1280x720): at 0.90 the hero read as a small dark
+# smudge against isometric houses. 1.15 is render-only: collision uses tile
+# traversal and y-sort uses the parent foot pivot, both unchanged.
+const ACTOR_SCALE: Vector2 = Vector2(1.15, 1.15)
 const IMPACT_BOUNCE_DURATION: float = 0.12
 const FootstepDustScript: GDScript = preload("res://world/footstep_dust.gd")
 var _dir_name: String = "S"
@@ -33,7 +36,7 @@ var _facing_cue_dir: Vector2 = Vector2.DOWN
 
 func _build_shadow() -> ActorGroundShadow:
 	var ground_shadow := ActorGroundShadow.new()
-	ground_shadow.configure(19.0, 8.5, 1.0)
+	ground_shadow.configure(24.0, 10.5, 1.0)
 	return ground_shadow
 
 # Faint ground chevron toward the 360-degree aim facing. The sprite itself is

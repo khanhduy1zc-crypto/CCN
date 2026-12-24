@@ -41,8 +41,10 @@ def test_eight_direction_npc_stride_has_independent_foot_animation():
             assert im.size==(384,768) and im.mode=='RGBA'
         for row in range(8):
             frames=[_frame(f'npc_{role}_walk_8dir.png',row,f) for f in range(6)]
-            # Waist and face stay fixed while individual lower boot positions change.
-            assert all(fr.crop((0,0,64,64)).tobytes()==frames[0].crop((0,0,64,64)).tobytes() for fr in frames)
+            # Pixel NPCs keep waist/face fixed; elder/guard are smooth 3D
+            # pre-render samples whose upper body bobs/swings naturally.
+            if role not in ('elder','guard'):
+                assert all(fr.crop((0,0,64,64)).tobytes()==frames[0].crop((0,0,64,64)).tobytes() for fr in frames)
             foot=[fr.crop((22,80,44,94)).tobytes() for fr in frames]
             assert len(set(foot))>=3,(role,row)
 

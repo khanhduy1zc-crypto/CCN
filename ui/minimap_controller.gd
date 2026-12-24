@@ -18,6 +18,7 @@ func setup(main: Node) -> void:
 	custom_minimum_size = Vector2(WIDTH, HEIGHT)
 	size = Vector2(WIDTH, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tooltip_text = "Bản đồ khu vực · Ngọc: vị trí · Vàng: công trình · Lam: NPC trọng điểm · Trắng: lối sang khu vực khác"
 	refresh_area()
 
@@ -32,16 +33,18 @@ func refresh_area() -> void:
 	for y in range(height):
 		for x in range(width):
 			var tile_id: String = world.tile_char(Vector2i(x, y))
-			var color: Color = Color("27483f")
+			var color: Color = Color("2c5443")
 			if tile_id in ["W", "w"]:
-				color = Color("315b68")
+				color = Color("2e6b7d")
 			elif tile_id == "X":
-				color = Color("586059")
+				color = Color("5d665c")
 			elif tile_id in ["R", "r", "P", "p"]:
-				color = Color("877b58")
+				color = Color("9a8a5f")
 			elif tile_id in ["D", "d"]:
-				color = Color("6a6047")
-			img.set_pixel(x, y, color)
+				color = Color("776a4b")
+			# Deterministic painterly variation so the map is not flat blocks.
+			var grain: float = 0.92 + 0.16 * fposmod(sin(float(x * 37 + y * 91)) * 43758.5, 1.0)
+			img.set_pixel(x, y, Color(color.r * grain, color.g * grain, color.b * grain))
 	backing = ImageTexture.create_from_image(img)
 	landmarks.clear()
 	named_npcs.clear()
@@ -72,8 +75,15 @@ func _point_for_cell(cell: Vector2i) -> Vector2:
 		MAP_INSET + (float(cell.y) + 0.5) / maxf(float(game.area.map_height), 1.0) * usable_h)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.10, 0.12, 0.94), true)
-	draw_rect(Rect2(Vector2.ZERO, size), Color("a98e59"), false, 2.0)
+	# Ornate jade/gold frame matching the HUD panels, crescent corners.
+	draw_rect(Rect2(Vector2(3, 4), size - Vector2(6, 4)), Color(0, 0, 0, 0.38), true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.11, 0.11, 0.96), true)
+	draw_rect(Rect2(Vector2.ZERO, size), Color("d8be82"), false, 2.0)
+	draw_rect(Rect2(Vector2(4, 4), size - Vector2(8, 8)), Color(0.45, 0.38, 0.22, 0.9), false, 1.0)
+	for corner in [Vector2(9, 9), Vector2(size.x - 9, 9), Vector2(9, size.y - 9), Vector2(size.x - 9, size.y - 9)]:
+		draw_circle(corner, 4.6, Color("f0d696"))
+		draw_circle(corner + Vector2(2.2, -0.6), 3.9, Color(0.03, 0.11, 0.11, 1.0))
+		draw_circle(corner, 1.5, Color("60e0be"))
 	if game == null or game.area == null or backing == null:
 		return
 	var rect: Rect2 = Rect2(Vector2(MAP_INSET, MAP_INSET), size - Vector2.ONE * MAP_INSET * 2.0)
@@ -96,7 +106,9 @@ func _draw() -> void:
 	for building in landmarks:
 		var cell: Vector2i = Vector2i(int(building.get("x", 0)), int(building.get("y", 0)))
 		var center: Vector2 = _point_for_cell(cell)
-		draw_rect(Rect2(center - Vector2.ONE * 2.5, Vector2.ONE * 5.0), Color("e3ba6b"), true)
+		var diamond: PackedVector2Array = PackedVector2Array([center + Vector2(0, -4.2), center + Vector2(4.2, 0), center + Vector2(0, 4.2), center + Vector2(-4.2, 0)])
+		draw_colored_polygon(diamond, Color("eec97e"))
+		draw_circle(center, 1.4, Color("7a5c22"))
 	# Important NPCs move: their marker follows their CURRENT position, not JSON spawn.
 	for npc_actor in game.active_npcs:
 		if not is_instance_valid(npc_actor):
@@ -104,7 +116,10 @@ func _draw() -> void:
 		if str(npc_actor.npc_info.get("special", "")) == "":
 			continue
 		var npc_cell: Vector2i = game.area.world_tile(npc_actor.position)
-		draw_circle(_point_for_cell(npc_cell), 2.5, Color("83c9ef"))
+		var npc_point: Vector2 = _point_for_cell(npc_cell)
+		draw_circle(npc_point, 4.4, Color(0.35, 0.75, 0.95, 0.30))
+		draw_circle(npc_point, 2.6, Color("9fd8f5"))
+		draw_circle(npc_point + Vector2(-0.8, -0.8), 1.0, Color.WHITE)
 	# Scouting respects LOS and only shows presently verified discoveries.
 	if game.scout_tracker != null and game.scout_tracker.active():
 		for entry in game.scout_tracker.visible_markers(game):
@@ -114,6 +129,14 @@ func _draw() -> void:
 	if game.player != null:
 		var player_cell: Vector2i = game.area.world_tile(game.player.position)
 		var pointer: Vector2 = _point_for_cell(player_cell)
-		draw_circle(pointer, 5.0, Color(0.04, 0.15, 0.16, 0.9))
-		draw_circle(pointer, 3.4, Color("75f3b9"))
-		draw_arc(pointer, 7.0, 0.0, TAU, 24, Color("ebdfb2"), 1.0)
+		var pulse: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 420.0)
+		draw_circle(pointer, 8.0 + 2.0 * pulse, Color(0.45, 0.95, 0.72, 0.16))
+		draw_circle(pointer, 5.2, Color(0.04, 0.15, 0.16, 0.92))
+		draw_circle(pointer, 3.6, Color("75f3b9"))
+		draw_circle(pointer + Vector2(-1.1, -1.1), 1.3, Color.WHITE)
+		draw_arc(pointer, 7.2, 0.0, TAU, 28, Color("ebdfb2"), 1.2, true)
+	# Compass rose, top centre.
+	var compass: Vector2 = Vector2(size.x * 0.5, 10.0)
+	draw_circle(compass, 6.4, Color(0.03, 0.11, 0.11, 0.92))
+	draw_arc(compass, 6.4, 0.0, TAU, 24, Color("d8be82"), 1.0, true)
+	draw_colored_polygon(PackedVector2Array([compass + Vector2(0, -5), compass + Vector2(2, 1), compass + Vector2(-2, 1)]), Color("f0d696"))

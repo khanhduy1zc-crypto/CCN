@@ -214,9 +214,12 @@ VFX) và các khu vực mới nếu có.
 Trang bị đủ 9 Cổ (F8 QA session nếu cần), cast từng skill ở nơi trống và
 nơi đông quái/cây, kiểm tra: hiệu ứng xuất hiện đúng vị trí/hướng, không
 che mất nhân vật/quái quá lâu, kết thúc sạch (không vệt/hạt sót), spam
-liên tục không tụt FPS rõ rệt. Bản pseudo-3D cần nhìn thêm: orbiter phía
-sau nhỏ/mờ hơn phía trước, bóng của orbiter/debris bám mặt đất, cột sáng
-không che telegraph, vòng ellipse nằm đúng phối cảnh isometric.
+liên tục không tụt FPS rõ rệt. Bản render 3D mượt cần nhìn thêm: orbiter
+phía sau nhỏ/mờ/lạnh màu hơn phía trước, bóng của orbiter/debris bám mặt
+đất, bloom/cột sáng không che telegraph và thanh HP, vệt phản chiếu dưới
+lõi không rối mắt trên mặt nước, ribbon cong mượt không gãy khúc, vòng
+ellipse nằm đúng phối cảnh isometric. Khi đông FX, gradient tự giảm bước
+(10→7→5) — kiểm tra không khựng và không lộ băng màu cứng.
 
 | # | Cổ | Kỳ vọng hình ảnh | Kiểm tra thêm |
 |---|---|---|---|

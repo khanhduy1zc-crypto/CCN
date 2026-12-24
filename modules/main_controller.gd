@@ -17,6 +17,7 @@ const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
 const IndicatorOverlayScript: GDScript = preload("res://world/indicator_overlay.gd")
 const GuSkillFxScript: GDScript = preload("res://world/gu_skill_fx.gd")
 const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
+const AtmosphereOverlayScript: GDScript = preload("res://world/atmosphere_overlay.gd")
 
 var save_data: SaveData021 = SaveData021.new()
 var gu_system: GuSystem021 = GuSystem021.new()
@@ -159,6 +160,22 @@ func _apply_atmosphere(map_id: String) -> void:
 		motes.scale_amount_max = 3.0
 		camera.add_child(motes)
 	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else (Color(0.78, 0.92, 1.0, 0.34) if map_id == "dam_nguyet_quang" else Color(0.76, 0.95, 0.84, 0.26))
+	# Denser fireflies/motes over water and forest, sparse in the village.
+	motes.amount = 64 if map_id == "dam_nguyet_quang" else (44 if map_id in ["ngoai_trai", "nui_thanh_mao"] else 30)
+	var overlay: AtmosphereOverlay = get_node_or_null("AtmosphereOverlay")
+	if overlay == null:
+		overlay = AtmosphereOverlayScript.new()
+		overlay.name = "AtmosphereOverlay"
+		add_child(overlay)
+	match map_id:
+		"dam_nguyet_quang":
+			overlay.configure(Color(0.78, 0.88, 0.96, 0.10), 0.38, Color(0.72, 0.84, 1.0, 0.08))
+		"nui_thanh_mao":
+			overlay.configure(Color(0.80, 0.86, 0.92, 0.08), 0.36, Color(0.78, 0.86, 1.0, 0.05))
+		"co_nguyet_trai":
+			overlay.configure(Color(0.90, 0.92, 0.84, 0.04), 0.26, Color(1.0, 0.94, 0.78, 0.05))
+		_:
+			overlay.configure(Color(0.84, 0.90, 0.88, 0.06), 0.30, Color(0.86, 0.92, 0.96, 0.05))
 
 func _build_objects() -> void:
 	var objects: Dictionary = area.map_data.get("objects", {})
@@ -272,6 +289,7 @@ func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_dat
 		var sort_lift: float = 26.0
 		display.position = world_anchor + Vector2(0.0, -sort_lift)
 		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 14.0 + sort_lift / scale_factor)
+		_add_soft_ground_shadow(display, clampf(float(display.texture.get_width()) * 0.34, 40.0, 110.0))
 	else:
 		display.position = world_anchor
 		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 12.0)
@@ -295,6 +313,21 @@ func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_dat
 		actors_root.add_child(sign)
 		sign.global_position = world_anchor + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.82)
 		sign.configure(building_data, self, true)
+
+func _add_soft_ground_shadow(display: Sprite2D, rx: float) -> void:
+	# Layered translucent ellipses offset away from the key light read as a
+	# soft directional shadow instead of one hard black block.
+	for layer in range(3):
+		var shadow := Polygon2D.new()
+		shadow.show_behind_parent = true
+		var t: float = 1.0 - float(layer) * 0.22
+		var pts := PackedVector2Array()
+		for i in range(20):
+			var a: float = float(i) * TAU / 20.0
+			pts.append(Vector2(cos(a) * rx * t + rx * 0.30, sin(a) * rx * 0.36 * t + 10.0))
+		shadow.polygon = pts
+		shadow.color = Color(0.03, 0.06, 0.05, 0.10 + float(layer) * 0.05)
+		display.add_child(shadow)
 
 func _process(delta: float) -> void:
 	elapsed += delta

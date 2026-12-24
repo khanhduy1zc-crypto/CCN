@@ -49,7 +49,7 @@ def test_environment_assets_are_actually_loaded_by_game():
     main=(PROJECT/'modules/main_controller.gd').read_text()
     for token in ['ENVIRONMENT_V025','terrain_chunk_asset','terrain_chunk_draw_rect','uses_environment_v025']:
         assert token in area
-    for token in ['terrain_bake','draw_texture_rect','TEXTURE_FILTER_NEAREST']:
+    for token in ['terrain_bake','draw_texture_rect','TEXTURE_FILTER_LINEAR_WITH_MIPMAPS']:
         assert token in chunk
     assert 'y_sort_enabled = true' in main
     assert 'building_scale' in main and 'area.texture_for_name(name)' in main

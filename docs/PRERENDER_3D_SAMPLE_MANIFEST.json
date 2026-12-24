@@ -1,0 +1,119 @@
+{
+  "stage": "stage4-3d-prerender-sample",
+  "pipeline": "Godot 4.7 Xvfb/OpenGL SubViewport, orthographic isometric camera, low-poly primitives, StandardMaterial3D, soft shadows, MSAA 4x",
+  "notes": "Sample for art-direction approval: hero, elder, guard, sword, wings. Atlas/frame contract, 8 directions and ground line unchanged.",
+  "files": [
+    {
+      "prefix": "hero_idle",
+      "atlas": "assets/rc2/hero_idle_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "hero_walk",
+      "atlas": "assets/rc2/hero_walk_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "hero_run",
+      "atlas": "assets/rc2/hero_run_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "hero_cast",
+      "atlas": "assets/v024/hero_cast_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "elder_idle",
+      "atlas": "assets/rc2/npc_elder_idle_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "elder_walk",
+      "atlas": "assets/rc2/npc_elder_walk_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "guard_idle",
+      "atlas": "assets/rc2/npc_guard_idle_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "guard_walk",
+      "atlas": "assets/rc2/npc_guard_walk_8dir.png",
+      "frame": [
+        64,
+        96
+      ]
+    },
+    {
+      "prefix": "sword_idle",
+      "atlas": "assets/v024/mobility_sword_idle_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    },
+    {
+      "prefix": "sword_move",
+      "atlas": "assets/v024/mobility_sword_move_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    },
+    {
+      "prefix": "wings_back_idle",
+      "atlas": "assets/rc2/mobility_wings_idle_back_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    },
+    {
+      "prefix": "wings_back_move",
+      "atlas": "assets/rc2/mobility_wings_move_back_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    },
+    {
+      "prefix": "wings_front_idle",
+      "atlas": "assets/rc2/mobility_wings_idle_front_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    },
+    {
+      "prefix": "wings_front_move",
+      "atlas": "assets/rc2/mobility_wings_move_front_8dir.png",
+      "frame": [
+        128,
+        128
+      ]
+    }
+  ]
+}

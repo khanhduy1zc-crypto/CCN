@@ -27,16 +27,29 @@ func configure(data: Dictionary, main: Node, is_landmark: bool = false) -> void:
 	# Stage 4: soft dark pill behind the name so it stays readable over bright
 	# roofs, water and pale stone; gold rim for landmarks/important NPCs,
 	# muted teal for ordinary villagers. Width hugs the actual text.
-	var pill := StyleBoxFlat.new()
-	pill.bg_color = Color(0.03, 0.09, 0.085, 0.62) if not is_landmark else Color(0.10, 0.075, 0.03, 0.66)
-	pill.border_color = Color(0.85, 0.70, 0.38, 0.55) if important else Color(0.45, 0.75, 0.68, 0.40)
-	pill.set_border_width_all(1)
-	pill.set_corner_radius_all(12)
-	pill.content_margin_left = 10.0
-	pill.content_margin_right = 10.0
-	pill.content_margin_top = 2.0
-	pill.content_margin_bottom = 2.0
-	add_theme_stylebox_override("normal", pill)
+	# Jade/gold nameplate matching the HUD frame system; flat fallback keeps
+	# text-only checkouts (missing UI PNGs) readable.
+	if ResourceLoader.exists("res://assets/ui/button_normal.png"):
+		var plate := StyleBoxTexture.new()
+		plate.texture = load("res://assets/ui/button_normal.png")
+		plate.set_texture_margin_all(22.0)
+		plate.content_margin_left = 10.0
+		plate.content_margin_right = 10.0
+		plate.content_margin_top = 2.0
+		plate.content_margin_bottom = 2.0
+		plate.modulate_color = Color(1, 1, 1, 0.92) if important else Color(0.82, 0.95, 0.90, 0.85)
+		add_theme_stylebox_override("normal", plate)
+	else:
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Color(0.03, 0.09, 0.085, 0.62) if not is_landmark else Color(0.10, 0.075, 0.03, 0.66)
+		pill.border_color = Color(0.85, 0.70, 0.38, 0.55) if important else Color(0.45, 0.75, 0.68, 0.40)
+		pill.set_border_width_all(1)
+		pill.set_corner_radius_all(12)
+		pill.content_margin_left = 10.0
+		pill.content_margin_right = 10.0
+		pill.content_margin_top = 2.0
+		pill.content_margin_bottom = 2.0
+		add_theme_stylebox_override("normal", pill)
 	var text_width: float = get_theme_default_font().get_string_size(display_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
 	var pill_width: float = clampf(text_width + 24.0, 56.0, 230.0)
 	custom_minimum_size = Vector2(pill_width, 25)

@@ -37,8 +37,21 @@ var boss_bar: ProgressBar
 var essence_bar: ProgressBar
 var shield_label: Label
 var hero_portrait: TextureRect
+var header_frame: TextureRect
+var quest_panel: Panel
+var minimap_frame: TextureRect
+var realm_label: Label
+var hp_text: Label
+var essence_text: Label
+var aptitude_label: Label
 var boss_portrait: TextureRect
 var boss_portrait_id: String = ""
+var toast_panel: Panel
+var banner_panel: Panel
+var skill_key_labels: Array[Label] = []
+var skill_cd_shades: Array[Panel] = []
+var skill_cd_seen: Array[float] = []
+var _tex_cache: Dictionary = {}
 
 func setup(main: Node) -> void:
 	game = main
@@ -58,6 +71,25 @@ func _panel_style(bg: Color = Color(0.022, 0.078, 0.086, 0.94)) -> StyleBoxFlat:
 	style.shadow_size = 5
 	return style
 
+func _tex_style(path: String, margin: float) -> StyleBox:
+	# Ornate jade/gold 9-slice frames (tools/make_ui_frames.py). Falls back to
+	# the flat style on text-only checkouts where the PNGs are absent.
+	if not FileAccess.file_exists(path):
+		return _panel_style()
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path)
+	var style: StyleBoxTexture = StyleBoxTexture.new()
+	style.texture = _tex_cache[path]
+	style.texture_margin_left = margin
+	style.texture_margin_right = margin
+	style.texture_margin_top = margin
+	style.texture_margin_bottom = margin
+	style.content_margin_left = margin * 0.55
+	style.content_margin_right = margin * 0.55
+	style.content_margin_top = margin * 0.45
+	style.content_margin_bottom = margin * 0.45
+	return style
+
 func _panel() -> Panel:
 	var panel: Panel = Panel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,20 +97,64 @@ func _panel() -> Panel:
 	add_child(panel)
 	return panel
 
-func _meter(fill: Color) -> ProgressBar:
+func _ui_texture(path: String) -> Texture2D:
+	# Binary UI art is optional on the text-only GitHub branch; callers fall
+	# back to the procedural StyleBoxFlat look when a PNG is absent.
+	if FileAccess.file_exists(path) and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+func _ornate_panel_style(wide: bool = false) -> StyleBox:
+	var texture: Texture2D = _ui_texture(
+		"res://assets/ui/panel_frame_wide.png" if wide else "res://assets/ui/panel_frame.png")
+	if texture == null:
+		return _panel_style()
+	var style: StyleBoxTexture = StyleBoxTexture.new()
+	style.texture = texture
+	style.texture_margin_left = 64.0 if wide else 56.0
+	style.texture_margin_right = 64.0 if wide else 56.0
+	style.texture_margin_top = 20.0 if wide else 56.0
+	style.texture_margin_bottom = 20.0 if wide else 56.0
+	style.content_margin_left = 16.0
+	style.content_margin_right = 16.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	return style
+
+func _subpanel_style() -> StyleBox:
+	var texture: Texture2D = _ui_texture("res://assets/ui/subpanel_frame.png")
+	if texture == null:
+		return _panel_style()
+	var style: StyleBoxTexture = StyleBoxTexture.new()
+	style.texture = texture
+	return style
+
+func _bar_style(path: String, fallback: Color) -> StyleBox:
+	var texture: Texture2D = _ui_texture(path)
+	if texture == null:
+		var flat: StyleBoxFlat = StyleBoxFlat.new()
+		flat.bg_color = fallback
+		flat.set_corner_radius_all(3)
+		return flat
+	var style: StyleBoxTexture = StyleBoxTexture.new()
+	style.texture = texture
+	style.texture_margin_left = 28.0
+	style.texture_margin_right = 28.0
+	style.texture_margin_top = 6.0
+	style.texture_margin_bottom = 6.0
+	style.content_margin_top = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+func _meter(fill: Color, fill_path: String = "") -> ProgressBar:
 	var bar: ProgressBar = ProgressBar.new()
 	bar.show_percentage = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.min_value = 0.0
 	bar.max_value = 100.0
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	background.bg_color = Color(0.07, 0.15, 0.17)
-	background.set_corner_radius_all(3)
-	var progress: StyleBoxFlat = StyleBoxFlat.new()
-	progress.bg_color = fill
-	progress.set_corner_radius_all(3)
-	bar.add_theme_stylebox_override("background", background)
-	bar.add_theme_stylebox_override("fill", progress)
+	bar.add_theme_stylebox_override("background",
+		_bar_style("res://assets/ui/bar_track.png", Color(0.07, 0.15, 0.17)))
+	bar.add_theme_stylebox_override("fill", _bar_style(fill_path, fill))
 	add_child(bar)
 	return bar
 
@@ -96,21 +172,15 @@ func _button(text: String, call: Callable) -> Button:
 	node.text = text
 	node.focus_mode = Control.FOCUS_NONE
 	node.pressed.connect(call)
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.045, 0.14, 0.15, 0.95)
-	style.border_color = Color(0.56, 0.50, 0.34, 0.8)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(5)
-	style.content_margin_left = 5
-	style.content_margin_right = 5
-	node.add_theme_stylebox_override("normal", style)
-	var hover: StyleBoxFlat = style.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.10, 0.29, 0.29, 0.96)
-	node.add_theme_stylebox_override("hover", hover)
-	var pressed_style: StyleBoxFlat = style.duplicate() as StyleBoxFlat
-	pressed_style.bg_color = Color(0.12, 0.35, 0.29, 0.98)
-	node.add_theme_stylebox_override("pressed", pressed_style)
-	node.add_theme_color_override("font_color", Color("e9dcb8"))
+	node.add_theme_stylebox_override("normal", _tex_style("res://assets/ui/button_normal.png", 22.0))
+	node.add_theme_stylebox_override("hover", _tex_style("res://assets/ui/button_hover.png", 22.0))
+	node.add_theme_stylebox_override("pressed", _tex_style("res://assets/ui/button_pressed.png", 22.0))
+	node.add_theme_stylebox_override("focus", _tex_style("res://assets/ui/button_hover.png", 22.0))
+	node.add_theme_color_override("font_color", Color("f0e2ba"))
+	node.add_theme_color_override("font_hover_color", Color("fff3d0"))
+	node.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+	node.add_theme_constant_override("shadow_offset_x", 1)
+	node.add_theme_constant_override("shadow_offset_y", 1)
 	node.add_theme_font_size_override("font_size", 16)
 	return node
 
@@ -119,19 +189,51 @@ func _portrait_widget(source: Texture2D) -> TextureRect:
 	image.texture = source
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return image
 
 func _make_ui() -> void:
 	header_panel = _panel()
+	quest_panel = _panel()
+	quest_panel.add_theme_stylebox_override("panel", _subpanel_style())
 	bottom_panel = _panel()
+	bottom_panel.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/frame_panel.png", 30.0))
 	zone_panel = _panel()
-	header_left = _label("", 16)
-	header_right = _label("", 16)
+	zone_panel.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/button_normal.png", 22.0))
+	toast_panel = _panel()
+	toast_panel.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/toast_frame.png", 30.0))
+	toast_panel.visible = false
+	banner_panel = _panel()
+	banner_panel.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/toast_frame.png", 30.0))
+	banner_panel.visible = false
+	header_left = _label("PHƯƠNG NGUYÊN", 21)
+	header_left.add_theme_color_override("font_color", Color("f3d98b"))
+	realm_label = _label("", 14)
+	realm_label.add_theme_color_override("font_color", Color("9fe8cf"))
+	hp_text = _label("", 13)
+	hp_text.add_theme_color_override("font_color", Color("ffb4a2"))
+	essence_text = _label("", 13)
+	essence_text.add_theme_color_override("font_color", Color("a5f2dc"))
+	aptitude_label = _label("", 12)
+	aptitude_label.add_theme_color_override("font_color", Color("e9dcb8"))
+	header_right = _label("", 11)
 	header_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hero_portrait = _portrait_widget(ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.PLAYER_ID))
+	var portrait_texture: Texture2D = _ui_texture("res://assets/ui/hero_portrait_hud.png")
+	if portrait_texture == null:
+		portrait_texture = ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.PLAYER_ID)
+	hero_portrait = _portrait_widget(portrait_texture)
+	hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	hero_portrait.clip_contents = true
 	hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hero_portrait)
+	header_frame = TextureRect.new()
+	header_frame.texture = _ui_texture("res://assets/ui/character_frame.png")
+	header_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	header_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	header_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	header_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(header_frame)
 	boss_portrait = _portrait_widget(null)
 	boss_portrait.visible = false
 	boss_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,11 +244,13 @@ func _make_ui() -> void:
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast = _label("", 17)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for node in [header_left, header_right, boss_label, banner, toast]:
+	for node in [header_left, realm_label, hp_text, essence_text, aptitude_label,
+			header_right, boss_label, banner, toast]:
 		add_child(node)
-	hp_bar = _meter(Color("c96560"))
-	essence_bar = _meter(Color("58c6ab"))
-	shield_label = _label("", 13)
+	hp_bar = _meter(Color("c96560"), "res://assets/ui/bar_fill_hp.png")
+	essence_bar = _meter(Color("58c6ab"), "res://assets/ui/bar_fill_essence.png")
+	shield_label = _label("", 12)
+	shield_label.add_theme_color_override("font_color", Color("bfe9ff"))
 	add_child(shield_label)
 	quest_label = _label("", 13)
 	quest_label.add_theme_color_override("font_color", Color(0.76, 0.94, 0.82))
@@ -154,9 +258,28 @@ func _make_ui() -> void:
 	add_child(quest_label)
 	boss_bar = _meter(Color("d9a76a"))
 	boss_bar.visible = false
+	var boss_bg: StyleBoxFlat = StyleBoxFlat.new()
+	boss_bg.bg_color = Color(0.05, 0.08, 0.09, 0.92)
+	boss_bg.border_color = Color("c9a45c")
+	boss_bg.set_border_width_all(1)
+	boss_bg.set_corner_radius_all(6)
+	boss_bg.shadow_color = Color(0, 0, 0, 0.45)
+	boss_bg.shadow_size = 4
+	boss_bar.add_theme_stylebox_override("background", boss_bg)
+	var boss_fill: StyleBoxFlat = StyleBoxFlat.new()
+	boss_fill.bg_color = Color("e0a458")
+	boss_fill.set_corner_radius_all(6)
+	boss_bar.add_theme_stylebox_override("fill", boss_fill)
 	minimap = MiniMapController0212.new()
 	add_child(minimap)
 	minimap.setup(game)
+	minimap_frame = TextureRect.new()
+	minimap_frame.texture = _ui_texture("res://assets/ui/minimap_frame.png")
+	minimap_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	minimap_frame.stretch_mode = TextureRect.STRETCH_SCALE
+	minimap_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	minimap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(minimap_frame)
 	joystick = Joystick021.new()
 	add_child(joystick)
 	mobile_controls.append(joystick)
@@ -167,12 +290,31 @@ func _make_ui() -> void:
 		buttons[label_text] = button
 		mobile_controls.append(button)
 	for i in range(10):
-		var skill: Button = _button(str(i), _on_skill_pressed.bind(i))
+		var skill: Button = _button("", _on_skill_pressed.bind(i))
 		skill.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		skill.expand_icon = true
-		skill.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		skill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		for state in ["normal", "hover", "pressed", "focus"]:
+			skill.add_theme_stylebox_override(state, _tex_style("res://assets/ui/slot_frame.png", 16.0))
+		skill.add_theme_font_size_override("font_size", 15)
 		add_child(skill)
 		skill_buttons.append(skill)
+		var shade: Panel = Panel.new()
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var shade_style: StyleBoxFlat = StyleBoxFlat.new()
+		shade_style.bg_color = Color(0.02, 0.05, 0.06, 0.72)
+		shade_style.set_corner_radius_all(8)
+		shade.add_theme_stylebox_override("panel", shade_style)
+		shade.visible = false
+		skill.add_child(shade)
+		skill_cd_shades.append(shade)
+		skill_cd_seen.append(0.0)
+		var key_label: Label = _label(str(i), 12)
+		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key_label.position = Vector2(5, 2)
+		key_label.add_theme_color_override("font_color", Color("f4e3ae"))
+		skill.add_child(key_label)
+		skill_key_labels.append(key_label)
 	var menu: Button = _button("☰", _on_action.bind("settings"))
 	add_child(menu)
 	buttons["Menu"] = menu
@@ -180,7 +322,7 @@ func _make_ui() -> void:
 	add_child(save_button)
 	buttons["Save"] = save_button
 	modal = PanelContainer.new()
-	modal.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.10, 0.12, 0.98)))
+	modal.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/frame_modal.png", 34.0))
 	modal.visible = false
 	modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(modal)
@@ -208,27 +350,46 @@ func _layout_all() -> void:
 	var w: float = get_viewport_rect().size.x
 	var h: float = get_viewport_rect().size.y
 	touch_mode = mode == "mobile" or (mode == "auto" and OS.has_feature("mobile"))
+	# Character frame design space is 392x184 (see tools/build_ui_character_frame.py);
+	# scale the whole composition down on narrow viewports.
+	var frame_w: float = minf(392.0, w * 0.40)
+	var s: float = frame_w / 392.0
 	header_panel.position = Vector2(14, 12)
-	header_panel.size = Vector2(minf(350.0, w * 0.34), 150)
-	hero_portrait.position = header_panel.position + Vector2(9, 7)
-	hero_portrait.size = Vector2(66, 72)
-	header_left.position = header_panel.position + Vector2(79, 8)
-	header_left.size = Vector2(header_panel.size.x - 90, 71)
-	hp_bar.position = header_panel.position + Vector2(14, 84)
-	hp_bar.size = Vector2(header_panel.size.x - 28.0, 10)
-	essence_bar.position = header_panel.position + Vector2(14, 104)
-	essence_bar.size = Vector2(header_panel.size.x - 28.0, 10)
-	shield_label.position = header_panel.position + Vector2(14, 121)
-	shield_label.size = Vector2(header_panel.size.x - 28, 20)
+	header_panel.size = Vector2(frame_w, 184.0 * s)
+	header_panel.visible = header_frame.texture == null
+	header_frame.position = header_panel.position
+	header_frame.size = header_panel.size
+	hero_portrait.position = header_panel.position + Vector2(16, 16) * s
+	hero_portrait.size = Vector2(104, 152) * s
+	header_left.position = header_panel.position + Vector2(136, 12) * s
+	header_left.size = Vector2(220, 28) * s
+	realm_label.position = header_panel.position + Vector2(136, 40) * s
+	realm_label.size = Vector2(220, 20) * s
+	hp_text.position = header_panel.position + Vector2(136, 70) * s
+	hp_text.size = Vector2(232, 18) * s
+	hp_bar.position = header_panel.position + Vector2(136, 88) * s
+	hp_bar.size = Vector2(232, 15) * s
+	essence_text.position = header_panel.position + Vector2(136, 108) * s
+	essence_text.size = Vector2(232, 18) * s
+	essence_bar.position = header_panel.position + Vector2(136, 126) * s
+	essence_bar.size = Vector2(232, 15) * s
+	aptitude_label.position = header_panel.position + Vector2(136, 148) * s
+	aptitude_label.size = Vector2(240, 20) * s
+	quest_panel.position = Vector2(14, header_panel.position.y + header_panel.size.y + 8.0)
+	quest_panel.size = Vector2(frame_w, 88)
 	if quest_label != null:
-		quest_label.position = Vector2(header_panel.position.x + 4.0, header_panel.position.y + header_panel.size.y + 4.0)
-		quest_label.size = Vector2(maxf(340.0, header_panel.size.x + 80.0), 40.0)
+		quest_label.position = quest_panel.position + Vector2(46, 10)
+		quest_label.size = Vector2(frame_w - 68, 20)
+	shield_label.position = quest_panel.position + Vector2(46, 60)
+	shield_label.size = Vector2(frame_w - 68, 20)
 	minimap.position = Vector2(w - MiniMapController0212.WIDTH - 14.0, 14)
 	minimap.size = Vector2(MiniMapController0212.WIDTH, MiniMapController0212.HEIGHT)
-	zone_panel.position = Vector2(w - 232, 160)
-	zone_panel.size = Vector2(218, 34)
-	header_right.position = zone_panel.position + Vector2(8, 4)
-	header_right.size = zone_panel.size - Vector2(16, 4)
+	minimap_frame.position = minimap.position
+	minimap_frame.size = minimap.size
+	zone_panel.position = Vector2(w - 248, 160)
+	zone_panel.size = Vector2(234, 34)
+	header_right.position = zone_panel.position + Vector2(14, 7)
+	header_right.size = zone_panel.size - Vector2(28, 7)
 	boss_portrait.position = Vector2(w * 0.38 - 41, 14)
 	boss_portrait.size = Vector2(38, 45)
 	boss_label.position = Vector2(w * 0.38, 18)
@@ -237,8 +398,14 @@ func _layout_all() -> void:
 	boss_bar.size = Vector2(w * 0.28, 12)
 	banner.position = Vector2(w * 0.33, h * 0.15)
 	banner.size = Vector2(w * 0.34, 48)
+	if banner_panel != null:
+		banner_panel.position = banner.position - Vector2(26, 8)
+		banner_panel.size = banner.size + Vector2(52, 16)
 	toast.position = Vector2(w * 0.24, h * 0.67)
 	toast.size = Vector2(w * 0.52, 44)
+	if toast_panel != null:
+		toast_panel.position = toast.position - Vector2(22, 6)
+		toast_panel.size = toast.size + Vector2(44, 12)
 	bottom_panel.position = Vector2(w * 0.5 - (132.0 if touch_mode else 275.0), h - (125.0 if touch_mode else 79.0))
 	bottom_panel.size = Vector2(264.0 if touch_mode else 550.0, 110.0 if touch_mode else 69.0)
 	joystick.position = Vector2(22, h - 195)
@@ -282,15 +449,19 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	var cult: Cultivation021 = game.save_data.cultivation
-	header_left.text = "PHƯƠNG NGUYÊN  ·  %s\nTư chất Bính 44%%  ✧  %d nguyên thạch\nHP %d/%d    Chân nguyên %.0f/%.0f" % [cult.label(), game.save_data.inventory.count("nguyen_thach"), game.save_data.hp, game.save_data.max_hp, cult.essence, cult.max_essence()]
-	header_right.text = ("QA · KHÔNG LƯU | " if game.qa_mobility_session else "") + str(game.area.map_data.get("name", "Thanh Mao Sơn"))
+	header_left.text = "PHƯƠNG NGUYÊN"
+	realm_label.text = cult.label()
+	hp_text.text = "Máu  %d / %d" % [game.save_data.hp, game.save_data.max_hp]
+	essence_text.text = "Chân nguyên  %.0f / %.0f" % [cult.essence, cult.max_essence()]
+	aptitude_label.text = "Tư chất Bính 44%%  ·  %d nguyên thạch" % game.save_data.inventory.count("nguyen_thach")
+	header_right.text = ("QA | " if game.qa_mobility_session else "") + str(game.area.map_data.get("name", "Thanh Mao Sơn"))
 	hp_bar.max_value = float(game.save_data.max_hp)
 	hp_bar.value = float(game.save_data.hp)
 	essence_bar.max_value = maxf(1.0, cult.max_essence())
 	essence_bar.value = cult.essence
 	shield_label.text = "NGỌC BÌ  %.0f/%.0f HP  ·  %.1fs" % [game.gu_system.shield_hp, game.gu_system.shield_max_hp, game.gu_system.shield_time] if game.gu_system.shield_active else ("NGỌC BÌ · HỒI %.1fs" % game.gu_system.shield_cooldown if game.gu_system.shield_cooldown > 0 else "")
 	if game.mobility.active():
-		shield_label.text += "   ✦ %s · %.2f nguyên/giây · BẤM LẠI ĐỂ TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
+		shield_label.text += "   • %s · %.2f nguyên/giây · BẤM LẠI ĐỂ TẮT" % ["KIẾM ĐỘN" if game.mobility.mode == "sword" else "CỐT DỰC", game.mobility.flight_upkeep]
 	if quest_label != null:
 		var obj: Dictionary = StoryQuestsScript.current_objective(game.save_data)
 		quest_label.text = "%s · %s" % [str(obj.get("chapter", "")), str(obj.get("goal", ""))]
@@ -310,7 +481,17 @@ func _process(delta: float) -> void:
 		var gu_id: String = game.save_data.inventory.loadout[i]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
-		skill.text = "%d\n%.1fs" % [i, remaining] if remaining > 0 else str(i)
+		skill.text = "%.0f" % ceilf(remaining) if remaining > 0.05 else ""
+		if remaining > skill_cd_seen[i]:
+			skill_cd_seen[i] = remaining
+		elif remaining <= 0.0:
+			skill_cd_seen[i] = 0.0
+		var shade: Panel = skill_cd_shades[i]
+		shade.visible = remaining > 0.0
+		if shade.visible:
+			var frac: float = clampf(remaining / maxf(skill_cd_seen[i], 0.01), 0.0, 1.0)
+			shade.position = Vector2(3, 3)
+			shade.size = Vector2(maxf(skill.size.x - 6.0, 1.0), maxf((skill.size.y - 6.0) * frac, 1.0))
 		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
 		skill.disabled = false
 		var skill_tint: Color = Color(0.78, 0.89, 0.84) if remaining <= 0.0 else Color(0.51, 0.62, 0.60)
@@ -324,10 +505,20 @@ func _process(delta: float) -> void:
 		toast_timer -= delta
 		if toast_timer <= 0:
 			toast.text = ""
+	if toast_panel != null:
+		toast_panel.visible = toast.text != ""
+		var toast_alpha: float = clampf(toast_timer / 0.45, 0.0, 1.0) if toast_timer > 0 else 0.0
+		toast.modulate.a = toast_alpha
+		toast_panel.modulate.a = toast_alpha
 	if banner_timer > 0:
 		banner_timer -= delta
 		if banner_timer <= 0:
 			banner.text = ""
+	if banner_panel != null:
+		banner_panel.visible = banner.text != ""
+		var banner_alpha: float = clampf(banner_timer / 0.4, 0.0, 1.0) if banner_timer > 0 else 0.0
+		banner.modulate.a = banner_alpha
+		banner_panel.modulate.a = banner_alpha
 	if modal.visible and aperture_display != null and aperture_text != null:
 		aperture_text.text = "%s  ·  Tư chất Bính 44%%\nChân nguyên %.1f / %.0f\nÔn dưỡng %.1f%%\nNguyên thạch: %d" % [cult.label(), cult.essence, cult.max_essence(), cult.progress, game.save_data.inventory.count("nguyen_thach")]
 
@@ -338,12 +529,14 @@ func show_message(message: String) -> void:
 		return
 	toast.text = message
 	toast_timer = 3.0
+	toast.modulate.a = 1.0
 
 func show_area(name: String) -> void:
 	if banner == null or not is_instance_valid(banner):
 		return
 	banner.text = name
 	banner_timer = 2.0
+	banner.modulate.a = 1.0
 
 func _on_action(action_id: String) -> void:
 	match action_id:
@@ -464,10 +657,13 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	content_row.add_child(portrait_column)
 	var portrait: Texture2D = ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.npc_id(npc_info)) if not npc_info.is_empty() else null
 	if portrait != null:
+		var portrait_frame: PanelContainer = PanelContainer.new()
+		portrait_frame.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/slot_frame.png", 16.0))
+		portrait_frame.custom_minimum_size = Vector2(106, 120)
+		portrait_column.add_child(portrait_frame)
 		dialog_portrait = _portrait_widget(portrait)
-		dialog_portrait.custom_minimum_size = Vector2(100, 114)
-		dialog_portrait.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		portrait_column.add_child(dialog_portrait)
+		dialog_portrait.custom_minimum_size = Vector2(88, 102)
+		portrait_frame.add_child(dialog_portrait)
 	else:
 		var insignia: Label = _label("◈", 35)
 		portrait_column.add_child(insignia)
@@ -488,6 +684,10 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	dialog_text.text = "\n\n".join(_dialog_lines(lines))
 	content_row.add_child(dialog_text)
 	var separator: HSeparator = HSeparator.new()
+	var sep_style: StyleBoxLine = StyleBoxLine.new()
+	sep_style.color = Color(0.79, 0.64, 0.36, 0.85)
+	sep_style.thickness = 2
+	separator.add_theme_stylebox_override("separator", sep_style)
 	modal_body.add_child(separator)
 	dialog_choices = VBoxContainer.new()
 	dialog_choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL

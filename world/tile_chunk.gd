@@ -26,7 +26,8 @@ func configure(master: Node, origin: Vector2i, dimensions: Vector2i) -> void:
 	# Baked texture is visual-only. Fallback to v0.24.1 tiles if asset missing.
 	var bake_path: String = world_area.terrain_chunk_asset(origin)
 	terrain_bake = load(bake_path) if FileAccess.file_exists(bake_path) else null
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Smooth pre-rendered terrain: linear upscale, no pixel steps.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	queue_redraw()
 
 func _draw() -> void:
@@ -113,17 +114,29 @@ func _draw_water_detail(center: Vector2, h: int, h2: int) -> void:
 		draw_line(center + Vector2(mx - 13.0, my), center + Vector2(mx + 13.0, my), Color(0.88, 0.96, 1.0, 0.30), 1.6)
 		draw_line(center + Vector2(mx - 8.0, my + 3.0), center + Vector2(mx + 8.0, my + 3.0), Color(0.88, 0.96, 1.0, 0.18), 1.2)
 
+func _soft_ellipse(at: Vector2, rx: float, ry: float, col: Color) -> void:
+	# Layered translucent ellipses fake a soft gradient pool of light/shade.
+	for layer in range(3):
+		var t: float = 1.0 - float(layer) * 0.28
+		var pts: PackedVector2Array = PackedVector2Array()
+		for i in range(16):
+			var a: float = float(i) * TAU / 16.0
+			pts.append(at + Vector2(cos(a) * rx * t, sin(a) * ry * t))
+		draw_colored_polygon(pts, Color(col.r, col.g, col.b, col.a * (0.45 + float(layer) * 0.28)))
+
 func _draw_foliage_detail(center: Vector2, kind: String, h: int, h2: int) -> void:
 	var is_forest: bool = kind == "forest"
 	if (h2 % 5) == 0:
 		# Soft canopy shade patch so clearings read as lit pools of ground.
 		var sx: float = float((h % 21) - 10)
 		var sy: float = float(((h >> 6) % 9) - 4)
-		var shade: PackedVector2Array = PackedVector2Array()
-		for i in range(12):
-			var a: float = float(i) * TAU / 12.0
-			shade.append(center + Vector2(sx + cos(a) * 17.0, sy + sin(a) * 8.0))
-		draw_colored_polygon(shade, Color(0.05, 0.12, 0.07, 0.13 if is_forest else 0.08))
+		_soft_ellipse(center + Vector2(sx, sy), 19.0, 9.0,
+			Color(0.05, 0.12, 0.07, 0.13 if is_forest else 0.08))
+	if (h % 7) == 0:
+		# Warm sunlit pool between shade patches: layered light, not flat fill.
+		var lx2: float = float((h2 % 25) - 12)
+		var ly2: float = float(((h >> 8) % 11) - 5)
+		_soft_ellipse(center + Vector2(lx2, ly2), 15.0, 7.0, Color(0.98, 0.90, 0.58, 0.07))
 	if (h % 3) != 0:
 		var gx: float = float((h % 29) - 14)
 		var gy: float = float(((h >> 5) % 13) - 6)
@@ -133,6 +146,14 @@ func _draw_foliage_detail(center: Vector2, kind: String, h: int, h2: int) -> voi
 		draw_line(center + Vector2(gx + 1.5, gy), center + Vector2(gx + 4.0, gy - 4.5), blade_a, 1.2)
 		if (h >> 9) % 2 == 0:
 			draw_line(center + Vector2(gx + 0.5, gy + 0.5), center + Vector2(gx + 1.0, gy - 6.0), blade_b, 1.0)
+	if (h2 % 2) == 0:
+		var tx2: float = float((h2 % 31) - 15)
+		var ty2: float = float(((h2 >> 7) % 13) - 6)
+		var tuft: Color = Color(0.30, 0.54, 0.34, 0.34) if is_forest else Color(0.50, 0.70, 0.38, 0.32)
+		for blade in range(4):
+			var lean: float = -3.0 + float(blade) * 2.0
+			draw_line(center + Vector2(tx2 + float(blade) * 1.4, ty2),
+				center + Vector2(tx2 + float(blade) * 1.4 + lean, ty2 - 5.5 - float(blade % 2) * 1.5), tuft, 1.1)
 	if (is_forest and (h2 % 3) == 0) or (not is_forest and (h2 % 6) == 0):
 		var lx: float = float((h2 % 27) - 13)
 		var ly: float = float(((h2 >> 4) % 13) - 6)
@@ -144,9 +165,9 @@ func _draw_foliage_detail(center: Vector2, kind: String, h: int, h2: int) -> voi
 		var bx: float = float(((h >> 7) % 23) - 11)
 		var by: float = float(((h2 >> 6) % 11) - 5)
 		var petal_col: Color = Color(0.94, 0.85, 0.52, 0.58) if (h2 % 2) == 0 else Color(0.95, 0.94, 0.84, 0.55)
-		draw_rect(Rect2(center + Vector2(bx, by), Vector2(2.0, 2.0)), petal_col)
-		draw_rect(Rect2(center + Vector2(bx + 2.0, by - 1.0), Vector2(2.0, 2.0)), Color(petal_col.r, petal_col.g, petal_col.b, 0.44))
-		draw_rect(Rect2(center + Vector2(bx + 1.0, by + 2.0), Vector2(1.0, 1.0)), Color(0.25, 0.45, 0.27, 0.46))
+		draw_circle(center + Vector2(bx, by), 1.9, petal_col)
+		draw_circle(center + Vector2(bx + 2.6, by - 1.2), 1.5, Color(petal_col.r, petal_col.g, petal_col.b, 0.44))
+		draw_circle(center + Vector2(bx + 1.0, by + 2.2), 1.0, Color(0.25, 0.45, 0.27, 0.46))
 
 func _draw_dirt_detail(center: Vector2, h: int, h2: int) -> void:
 	if (h % 3) == 0:

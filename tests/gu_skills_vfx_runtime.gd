@@ -59,7 +59,7 @@ func _check_stage4_layers(errors: Array[String]) -> void:
 			errors.append("stage4 spawn returned null for " + fx_kind)
 			continue
 		var layers: Array = fx.get("layer_names")
-		for required in ["glow_halo", "light_pool", "core", "motes", "sparkles", "depth_shadow", "ground_ellipse", "volumetric_beam", "orbiters_back", "orbiters_front", "shockwave"]:
+		for required in ["glow_halo", "light_pool", "core", "motes", "sparkles", "depth_shadow", "ground_ellipse", "ground_reflection", "volumetric_beam", "soft_bloom", "orbiters_back", "orbiters_front", "shockwave", "curved_light_ribbons", "atmospheric_haze"]:
 			if not layers.has(required):
 				errors.append(fx_kind + " missing layer " + required)
 		if layers.size() < 6:

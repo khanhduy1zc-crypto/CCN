@@ -94,7 +94,7 @@ func _setup_beast(skin: String, available_states: Array[String]) -> void:
 				frame.region = Rect2(index * 128, row * 96, 128, 96)
 				frameset.add_frame(name, frame)
 	sprite_frames = frameset
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth 3D-rendered beast sprites
 	offset = Vector2(0, -42) # 128x96 production beast frames: paws meet ground at origin
 	play_state("idle", "S")
 
