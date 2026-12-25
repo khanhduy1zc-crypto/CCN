@@ -29,7 +29,7 @@ var _glow_clock: float = 0.0
 
 func _ready() -> void:
 	visual = AnimatedSprite2D.new()
-	visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	visual.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth 3D-rendered mobility sprites
 	visual.show_behind_parent = true
 	add_child(visual)
 	visual.visible = false
@@ -37,7 +37,7 @@ func _ready() -> void:
 func bind_front_layer(front: AnimatedSprite2D) -> void:
 	front_visual = front
 	front_visual.visible = false
-	front_visual.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	front_visual.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth 3D-rendered mobility sprites
 
 func _atlas(mode: String, layer: String = "back") -> SpriteFrames:
 	var key: String = mode + ":" + layer

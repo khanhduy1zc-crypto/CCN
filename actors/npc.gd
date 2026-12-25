@@ -69,7 +69,7 @@ func _ready() -> void:
 	name_display = NameDisplay0212.new()
 	add_child(name_display)
 	name_display.configure(npc_info, game)
-	name_display.position.y = -112.0
+	name_display.position.y -= 16.0
 
 func _reset_gait() -> void:
 	move_velocity = Vector2.ZERO

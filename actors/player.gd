@@ -69,7 +69,7 @@ func _ready() -> void:
 	# Separate foreground wing pieces render AFTER the player sprite, without
 	# changing player collision, pose pivot, or the world object's Y-sort.
 	wing_front = AnimatedSprite2D.new()
-	wing_front.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	wing_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	wing_front.scale = ACTOR_SCALE
 	add_child(wing_front)
 	wing_front.visible = false
@@ -94,12 +94,17 @@ func _physics_process(delta: float) -> void:
 	if input_dir.length_squared() > 0.015:
 		move_facing = input_dir.normalized()
 	var directional_cast: bool = action_timer > 0.0 and active_action in ["cast"]
-	if mouse_aim_enabled and not game.is_dialog_open():
-		facing = aim_facing
-	elif directional_cast:
+	# While actually moving, the sprite faces the movement direction; mouse
+	# aim only steers the idle/cast pose (and skills aim at the cursor
+	# independently). Facing the cursor mid-walk read as "walking the wrong
+	# way" in playtest. An explicit aim lock (click/cast) still wins.
+	var flying_now: bool = game.mobility.active()
+	if directional_cast or (aim_lock > 0.0 and not (flying_now and input_dir.length_squared() > 0.015)):
 		facing = aim_facing
 	elif input_dir.length_squared() > 0.015:
 		facing = move_facing
+	elif mouse_aim_enabled and not game.is_dialog_open():
+		facing = aim_facing
 	# When stationary retain the previous direction, including the last cast.
 	var speed: float = 156.0 if running else 105.0
 	if game.gu_system.has_buff("speed"):
@@ -113,18 +118,32 @@ func _physics_process(delta: float) -> void:
 	move_velocity = move_velocity.move_toward(target_vel, accel_rate * delta)
 	var before_move: Vector2 = position
 	var displacement: Vector2 = move_velocity * delta
-	var candidate_x: Vector2 = position + Vector2(displacement.x, 0.0)
-	if area.can_traverse_segment(position, candidate_x, collision_mode):
-		position.x = candidate_x.x
-	else:
-		move_velocity.x = 0.0
-	var candidate_y: Vector2 = position + Vector2(0.0, displacement.y)
-	if area.can_traverse_segment(position, candidate_y, collision_mode):
-		position.y = candidate_y.y
-	else:
-		move_velocity.y = 0.0
+	# Slide along obstacles: axis-separated moves alone stick on isometric
+	# tile edges when walking straight (W/A/S/D), so fall back to sliding
+	# along the four iso edge directions that still progress toward input.
+	var applied: Vector2 = Vector2.ZERO
+	var candidates: Array[Vector2] = [displacement, Vector2(displacement.x, 0.0), Vector2(0.0, displacement.y)]
+	if displacement.length_squared() > 0.01:
+		for edge_dir in [Vector2(2, -1), Vector2(2, 1), Vector2(-2, 1), Vector2(-2, -1)]:
+			var slide: Vector2 = edge_dir.normalized() * displacement.length()
+			if slide.dot(displacement) > 0.3 * displacement.length_squared() / maxf(displacement.length(), 0.001):
+				candidates.append(slide)
+		candidates.append(displacement * 0.5)
+	for cand in candidates:
+		if cand.length_squared() < 0.0001:
+			continue
+		if area.can_traverse_segment(position, position + cand, collision_mode):
+			applied = cand
+			break
+	position += applied
+	if applied.length_squared() < 0.0001 and displacement.length_squared() > 0.01:
+		move_velocity = Vector2.ZERO
+	elif applied != displacement and delta > 0.0:
+		move_velocity = applied / delta
 	var actual_speed: float = position.distance_to(before_move) / maxf(delta, 0.0001)
-	var actually_moved: bool = (input_dir.length_squared() > 0.015 or move_velocity.length_squared() > 64.0) and actual_speed > 8.0
+	# Animation follows held input even when briefly blocked, so the hero
+	# never shows idle while the player holds a direction (incl. flight).
+	var actually_moved: bool = input_dir.length_squared() > 0.015 or (move_velocity.length_squared() > 64.0 and actual_speed > 8.0)
 	var move_action: String = "walk" if actually_moved else "idle"
 	if move_action == "walk" and running:
 		move_action = "run"

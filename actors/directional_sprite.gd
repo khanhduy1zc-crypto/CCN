@@ -60,7 +60,7 @@ func _build_atlas(skin: String, states: Array) -> void:
 				region.region = Rect2(frame * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H)
 				frameset.add_frame(anim, region)
 	sprite_frames = frameset
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR # smooth 3D-rendered sprites, not pixel art
 	offset = Vector2(0, -46) # Same 64x96 frame, feet around y=90–92; hitbox unchanged
 	play_state("idle", "S")
 

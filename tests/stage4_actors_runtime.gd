@@ -71,6 +71,7 @@ func _run_checks() -> void:
 	boss.initialize({"id": "stage4_boss", "kind": "boss", "x": 40, "y": 42, "hp": 200}, game.area, game)
 	game.actors_root.add_child(boss)
 	await process_frame
+	boss.position = p.global_position + Vector2(300.0, 0.0)
 	var boss_tint: Color = boss.sprite.modulate
 	boss.take_hit(10.0)
 	for _i in range(20):

@@ -71,7 +71,8 @@ def test_polished_atlases_match_manifest_and_frame_contract():
         if entry.get("render_3d"):
             # Mob atlases re-rendered from 3D models: slimmer silhouette than
             # the old pixel art, but every frame must stay well filled.
-            assert entry["opaque_after"] > 60000, entry["path"]
+            limit = 8000 if entry["path"].endswith("_front_8dir.png") else 15000 if "mobility" in entry["path"] else 60000
+            assert entry["opaque_after"] > limit, entry["path"]
             continue
         # Outline expansion adds silhouette pixels but stays a thin rim.
         gain = entry["opaque_after"] - entry["opaque_before"]

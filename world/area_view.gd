@@ -211,9 +211,13 @@ func is_walkable_tile(cell: Vector2i, traversal_mode: String = "ground") -> bool
 	var flag: String = tile_traversal_flag(cell)
 	if flag == "solid":
 		return false
-	var airborne: bool = traversal_mode in ["sword", "wings"] and allows_aerial()
+	var airborne: bool = traversal_mode in ["sword", "wings"]
 	if flag in ["shallow_water", "low_gap", "low_rock"] and not airborne:
 		return false
+	# Flight passes over houses/trees/decorations; only sealed terrain and
+	# the map border block it (previously flight stuck on every roof/tree).
+	if airborne:
+		return true
 	if _is_building_footprint_blocked(Vector2(float(cell.x), float(cell.y))):
 		return false
 	for item in decorations:
@@ -237,6 +241,11 @@ func is_walkable_world(where: Vector2, traversal_mode: String = "ground") -> boo
 	return true
 
 func can_traverse_segment(start: Vector2, finish: Vector2, mode: String) -> bool:
+	# Escape hatch: if already standing somewhere unwalkable (edge spawn,
+	# saved position), allow moving to a walkable finish instead of being
+	# permanently stuck with vel=(0,0) in every direction.
+	if not is_walkable_world(start, mode) and is_walkable_world(finish, mode):
+		return true
 	# Multiple samples prevent high-speed flight skipping a sealed wall/tile.
 	var distance: float = start.distance_to(finish)
 	var samples: int = maxi(1, ceili(distance / 9.0))

@@ -19,7 +19,8 @@ def test_npc_unavailable_ne_identified_not_misreported_as_authored():
     sheet=json.loads((ROOT/'docs/SPRITE_MANIFEST_V024.json').read_text())
     assert sheet['npc_master_pose_rows']==7
     assert 'temporarily' in sheet['npc_missing_direction']
-    assert ImageChops.difference(Image.open(NPC/'npc_elder_idle_8dir.png').crop((0,2*96,64,3*96)),Image.open(NPC/'npc_elder_idle_8dir.png').crop((0,3*96,64,4*96))).getbbox() is None
+    # Actors v2 renders a true NE row; it must differ from E and N.
+    assert ImageChops.difference(Image.open(NPC/'npc_elder_idle_8dir.png').crop((0,2*96,64,3*96)),Image.open(NPC/'npc_elder_idle_8dir.png').crop((0,3*96,64,4*96))).getbbox() is not None
 
 def test_terrain_no_black_checkerboard_edges():
     assert len(list(TERRAIN.glob('*.png')))==72

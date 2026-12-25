@@ -289,8 +289,8 @@ func _make_ui() -> void:
 		add_child(button)
 		buttons[label_text] = button
 		mobile_controls.append(button)
-	for i in range(10):
-		var skill: Button = _button("", _on_skill_pressed.bind(i))
+	for i in range(9):
+		var skill: Button = _button("", _on_skill_pressed.bind(i + 1))
 		skill.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		skill.expand_icon = true
 		skill.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -309,7 +309,7 @@ func _make_ui() -> void:
 		skill.add_child(shade)
 		skill_cd_shades.append(shade)
 		skill_cd_seen.append(0.0)
-		var key_label: Label = _label(str(i), 12)
+		var key_label: Label = _label(str(i + 1), 12)
 		key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		key_label.position = Vector2(5, 2)
 		key_label.add_theme_color_override("font_color", Color("f4e3ae"))
@@ -406,8 +406,8 @@ func _layout_all() -> void:
 	if toast_panel != null:
 		toast_panel.position = toast.position - Vector2(22, 6)
 		toast_panel.size = toast.size + Vector2(44, 12)
-	bottom_panel.position = Vector2(w * 0.5 - (132.0 if touch_mode else 275.0), h - (125.0 if touch_mode else 79.0))
-	bottom_panel.size = Vector2(264.0 if touch_mode else 550.0, 110.0 if touch_mode else 69.0)
+	bottom_panel.position = Vector2(w * 0.5 - (132.0 if touch_mode else 250.0), h - (125.0 if touch_mode else 79.0))
+	bottom_panel.size = Vector2(264.0 if touch_mode else 500.0, 110.0 if touch_mode else 69.0)
 	joystick.position = Vector2(22, h - 195)
 	joystick.size = Vector2(150, 150)
 	var button_size: Vector2 = Vector2(62, 54)
@@ -424,14 +424,14 @@ func _layout_all() -> void:
 	buttons["Save"].size = Vector2(50, 32)
 	var slot_w: float = 52 if not touch_mode else 48
 	var slot_h: float = 44
-	for index in range(10):
+	for index in range(9):
 		var x: float = 0.0
 		var y: float = 0.0
 		if touch_mode:
 			x = w * 0.5 - slot_w * 2.5 + float(index % 5) * slot_w
 			y = h - 106 + float(index / 5) * 45
 		else:
-			x = w * 0.5 - slot_w * 5.0 + float(index) * slot_w
+			x = w * 0.5 - slot_w * 4.5 + float(index) * slot_w
 			y = h - 62
 		skill_buttons[index].position = Vector2(x, y)
 		skill_buttons[index].size = Vector2(slot_w - 2, slot_h)
@@ -441,9 +441,9 @@ func _layout_all() -> void:
 	if modal_body != null:
 		# Crucial: ScrollContainer children must have a real text width, otherwise
 		# Vietnamese dialogue can wrap to a single character per line.
-		modal_body.custom_minimum_size.x = modal_width - 46.0
+		modal_body.custom_minimum_size.x = modal_width - 92.0
 	if dialog_text != null and is_instance_valid(dialog_text):
-		dialog_text.custom_minimum_size.x = maxf(200.0, modal_width - 196.0)
+		dialog_text.custom_minimum_size.x = maxf(200.0, modal_width - 240.0)
 
 func _process(delta: float) -> void:
 	if game == null:
@@ -476,9 +476,9 @@ func _process(delta: float) -> void:
 			boss_portrait_id = boss_id
 		boss_bar.max_value = maxf(1.0, boss.max_hp)
 		boss_bar.value = boss.hp
-	for i in range(10):
+	for i in range(9):
 		var skill: Button = skill_buttons[i]
-		var gu_id: String = game.save_data.inventory.loadout[i]
+		var gu_id: String = game.save_data.inventory.loadout[i + 1]
 		var entry: Dictionary = game.gu_system.database.get(gu_id, {})
 		var remaining: float = maxf(0.0, float(game.save_data.inventory.cooldown_until.get(gu_id, 0)) - game.elapsed)
 		skill.text = "%.0f" % ceilf(remaining) if remaining > 0.05 else ""
@@ -492,7 +492,7 @@ func _process(delta: float) -> void:
 			var frac: float = clampf(remaining / maxf(skill_cd_seen[i], 0.01), 0.0, 1.0)
 			shade.position = Vector2(3, 3)
 			shade.size = Vector2(maxf(skill.size.x - 6.0, 1.0), maxf((skill.size.y - 6.0) * frac, 1.0))
-		skill.tooltip_text = "%d · %s" % [i, str(entry.get("name", "Chưa gán Cổ"))]
+		skill.tooltip_text = "%d · %s" % [i + 1, str(entry.get("name", "Chưa gán Cổ"))]
 		skill.disabled = false
 		var skill_tint: Color = Color(0.78, 0.89, 0.84) if remaining <= 0.0 else Color(0.51, 0.62, 0.60)
 		skill.add_theme_color_override("font_color", skill_tint)
@@ -584,20 +584,26 @@ func _clear_modal(heading: String, include_close: bool = true) -> void:
 
 func show_inventory() -> void:
 	selected_gu = ""
-	_clear_modal("TÚI CỔ  ·  Chạm Cổ rồi chọn phím 0–9")
+	_clear_modal("TÚI CỔ  ·  Chạm Cổ rồi chọn phím 1–9")
 	var counts: Label = _label("Đá %d   ·   Thảo %d   ·   Cổ liệu %d   ·   Nanh %d   ·   Da %d   ·   Thịt %d" % [game.save_data.inventory.count("nguyen_thach"), game.save_data.inventory.count("linh_thao"), game.save_data.inventory.count("co_lieu"), game.save_data.inventory.count("nanh_soi"), game.save_data.inventory.count("da_thu"), game.save_data.inventory.count("thit_rung")], 16)
 	modal_body.add_child(counts)
 	var boar_goods: Label = _label("Lợn rừng: Thịt %d  ·  Da %d  ·  Nanh %d" % [game.save_data.inventory.count("thit_lon_rung"), game.save_data.inventory.count("da_lon_rung"), game.save_data.inventory.count("nanh_lon_rung")], 15)
 	modal_body.add_child(boar_goods)
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 5
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_body.add_child(grid)
+	# Cell width derives from the modal so the right column never spills
+	# past the viewport; long Gu names clip instead of widening the grid.
+	var cell_w: float = maxf(84.0, (modal_body.custom_minimum_size.x - 48.0) / 5.0)
 	for gu_id in game.save_data.inventory.owned_gu:
 		var data: Dictionary = game.gu_system.database.get(gu_id, {})
 		if data.is_empty():
 			continue
 		var button: Button = _button("%s\n%s chuyển" % [str(data.get("name", gu_id)), str(data.get("rank", 1))], _select_gu.bind(gu_id))
-		button.custom_minimum_size = Vector2(108, 65)
+		button.custom_minimum_size = Vector2(cell_w, 65)
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if ResourceLoader.exists(str(data.get("icon", ""))):
 			button.icon = load(str(data["icon"]))
 		grid.add_child(button)
@@ -633,7 +639,7 @@ func show_settings() -> void:
 		modal_body.add_child(_button(desc, set_mode.bind(choice)))
 	modal_body.add_child(_button("Thư viện 11 model đã duyệt", show_model_gallery))
 	modal_body.add_child(_button("F8 · QA thử Kiếm Độn / Cánh Dực / Hỏa Tiễn (không lưu)", game.start_mobility_qa))
-	modal_body.add_child(_label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · P: lưu · O: cài đặt", 15))
+	modal_body.add_child(_label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n1–9: kỹ năng · P: lưu · O: cài đặt", 15))
 
 func set_mode(choice: String) -> void:
 	mode = choice
@@ -656,6 +662,13 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	portrait_column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content_row.add_child(portrait_column)
 	var portrait: Texture2D = ModelPortraitCatalog0222.resource(ModelPortraitCatalog0222.npc_id(npc_info)) if not npc_info.is_empty() else null
+	# Gia lão has no approved concept portrait; the catalog mapped elder to
+	# a young cultivator. Use the elder's own in-world idle frame instead.
+	if str(npc_info.get("role", "")) == "elder" and ResourceLoader.exists("res://assets/v024/npc_elder_idle_8dir.png"):
+		var elder_atlas := AtlasTexture.new()
+		elder_atlas.atlas = load("res://assets/v024/npc_elder_idle_8dir.png")
+		elder_atlas.region = Rect2(0, 0, 64, 96)
+		portrait = elder_atlas
 	if portrait != null:
 		var portrait_frame: PanelContainer = PanelContainer.new()
 		portrait_frame.add_theme_stylebox_override("panel", _tex_style("res://assets/ui/slot_frame.png", 16.0))
@@ -667,7 +680,8 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	else:
 		var insignia: Label = _label("◈", 35)
 		portrait_column.add_child(insignia)
-	var role_label: Label = _label(str(npc_info.get("role", "Tộc nhân")), 13)
+	var role_titles: Dictionary = {"elder": "Gia lão học đường", "waiter": "Tiểu nhị", "merchant": "Cổ thương", "herbalist": "Dược sư", "guard": "Hộ vệ", "hunter": "Thợ săn", "cultivator": "Cổ sư", "student": "Đệ tử", "villager": "Tộc nhân", "female": "Tộc nhân", "smith": "Thợ rèn"}
+	var role_label: Label = _label(str(role_titles.get(str(npc_info.get("role", "")), "Tộc nhân")), 13)
 	role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	role_label.custom_minimum_size.x = 104.0
 	portrait_column.add_child(role_label)
@@ -678,7 +692,7 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialog_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dialog_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	dialog_text.custom_minimum_size = Vector2(maxf(220.0, modal.size.x - 195.0), 118.0)
+	dialog_text.custom_minimum_size = Vector2(maxf(220.0, modal.size.x - 250.0), 118.0)
 	dialog_text.add_theme_font_size_override("normal_font_size", 18)
 	dialog_text.add_theme_color_override("default_color", Color(0.96, 0.93, 0.86))
 	dialog_text.text = "\n\n".join(_dialog_lines(lines))

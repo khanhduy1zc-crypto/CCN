@@ -12,7 +12,8 @@ func configure(data: Dictionary, main: Node, is_landmark: bool = false) -> void:
 	actor_data = data.duplicate(true)
 	game = main
 	important = is_landmark or str(data.get("special", "")) != ""
-	near_distance = 325.0 if is_landmark else (255.0 if important else 155.0)
+	near_distance = 325.0 if is_landmark else (220.0 if important else 120.0)
+	add_to_group("nameplates")
 	var display_name: String = str(data.get("name", data.get("label", "")))
 	text = display_name
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -54,7 +55,8 @@ func configure(data: Dictionary, main: Node, is_landmark: bool = false) -> void:
 	var pill_width: float = clampf(text_width + 24.0, 56.0, 230.0)
 	custom_minimum_size = Vector2(pill_width, 25)
 	size = Vector2(pill_width, 25)
-	position = Vector2(-pill_width * 0.5, -96 if not is_landmark else -26)
+	var stagger: float = float(absi(display_name.hash()) % 3) * 14.0 if not is_landmark else 0.0
+	position = Vector2(-pill_width * 0.5, (-96.0 - stagger) if not is_landmark else -26.0)
 	modulate.a = 0.0
 	visible = false
 
@@ -65,5 +67,16 @@ func _process(_delta: float) -> void:
 	# Fade in over the outer third of the reveal radius instead of popping.
 	var fade_span: float = maxf(near_distance * 0.35, 1.0)
 	var alpha: float = clampf((near_distance - distance_to_player) / fade_span, 0.0, 1.0)
+	# De-overlap crowded spawns: ordinary NPCs only show the 3 nearest
+	# nameplates; important NPCs/landmarks always show.
+	if not important and alpha > 0.02:
+		var closer: int = 0
+		for other in get_tree().get_nodes_in_group("nameplates"):
+			if other == self or not is_instance_valid(other) or bool(other.get("important")):
+				continue
+			if other.global_position.distance_to(game.player.global_position) < distance_to_player:
+				closer += 1
+		if closer >= 3:
+			alpha = 0.0
 	modulate.a = alpha
 	visible = alpha > 0.02

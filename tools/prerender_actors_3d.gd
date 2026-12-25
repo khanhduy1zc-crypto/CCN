@@ -10,7 +10,10 @@ const OUT_DIR := "res://.scratch3d/frames"
 const DIRS := ["S", "SE", "E", "NE", "N", "NW", "W", "SW"]
 # Yaw so the model's +Z forward faces the named screen direction. Camera
 # sits south, elevated 30 degrees (matches the 42x24 isometric tile).
-const YAWS := [0.0, -45.0, -90.0, -135.0, 180.0, 135.0, 90.0, 45.0]
+# Godot rotation Y is positive toward +X (screen right), so east-facing
+# rows need POSITIVE yaw (same convention as tools/render_mobs_3d.gd).
+# The original negative list mirrored SE/E/NE with SW/W/NW in game.
+const YAWS := [0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0]
 
 var viewport: SubViewport
 var world: Node3D

@@ -51,6 +51,13 @@ func _ready() -> void:
 	var existing: bool = save_data.load_game()
 	if not existing:
 		save_data.area_id = "co_nguyet_trai"
+	# Migrate legacy slot-0 loadout into the 1-9 hotbar.
+	if save_data.inventory.loadout[0] != "":
+		for slot_idx in range(1, 10):
+			if save_data.inventory.loadout[slot_idx] == "":
+				save_data.inventory.loadout[slot_idx] = save_data.inventory.loadout[0]
+				break
+		save_data.inventory.loadout[0] = ""
 	gu_system.load_database()
 	gu_system.restore_defense_state(save_data.defense_state, save_data, elapsed)
 	_was_shield_active = gu_system.shield_active
@@ -104,18 +111,24 @@ func _open_area(map_id: String, entry: String = "start", restoring: bool = false
 	active_pickups.clear()
 	_build_objects()
 	var initial: Vector2 = area.spawn_point(entry)
-	if save_data.area_positions.has(map_id):
+	# Entry spawns win over the saved position: restoring a saved edge cell
+	# on area entry re-triggered _check_area_exit and bounced the player
+	# straight back out (Đầm Nguyệt Quang from_west). Saved pos is only for
+	# the plain "start" restore, and never on an exit edge cell.
+	if entry == "start" and save_data.area_positions.has(map_id):
 		var saved_pos: Variant = save_data.area_positions[map_id]
 		if saved_pos is Dictionary:
 			var restored: Vector2 = Vector2(float(saved_pos.get("x", initial.x)), float(saved_pos.get("y", initial.y)))
-			if area.is_walkable_world(restored):
+			var restored_cell: Vector2i = area.world_tile(restored)
+			var on_exit_edge: bool = restored_cell.x <= 1 or restored_cell.y <= 1 or restored_cell.x >= area.map_width - 2 or restored_cell.y >= area.map_height - 2
+			if area.is_walkable_world(restored) and not on_exit_edge:
 				initial = restored
 	player.area = area
 	player.position = initial
 	camera.position = initial
-	if mobility.active() and not area.allows_aerial():
-		mobility.end("area_restricted", area, initial)
-	elif mobility.active():
+	# Flight survives area transitions (launching is still restricted in
+	# the village); previously crossing an edge silently cancelled flight.
+	if mobility.active():
 		mobility.safe_ground = initial
 	transition_cooldown = 1.4
 	_apply_atmosphere(map_id)
@@ -432,21 +445,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F8: start_mobility_qa() # Does not modify stored progression
 		KEY_B: try_breakthrough()
 		KEY_ESCAPE: hud.close_modal()
-	if event.keycode >= KEY_0 and event.keycode <= KEY_9:
+	# Hotbar slots are labelled 1-9 and loadout slots are 1-9: key N casts
+	# the slot labelled N. (Slot 0 was the old off-by-one source.)
+	if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		use_gu(event.keycode - KEY_0)
 
 func _check_area_exit() -> void:
 	if transition_cooldown > 0.0:
 		return
 	var cell: Vector2i = area.world_tile(player.position)
+	# Only leave when actually moving toward that edge; standing/spawning
+	# on an edge cell must not bounce the player back out.
+	var toward: Vector2 = player.move_input if player.move_input.length_squared() > 0.015 else player.move_velocity
 	var target_edge: String = ""
-	if cell.x <= 1:
+	if cell.x <= 1 and toward.x < -0.05:
 		target_edge = "west"
-	elif cell.x >= area.map_width - 2:
+	elif cell.x >= area.map_width - 2 and toward.x > 0.05:
 		target_edge = "east"
-	elif cell.y <= 1:
+	elif cell.y <= 1 and toward.y < -0.05:
 		target_edge = "north"
-	elif cell.y >= area.map_height - 2:
+	elif cell.y >= area.map_height - 2 and toward.y > 0.05:
 		target_edge = "south"
 	var door: Dictionary = area.exit_for(target_edge)
 	if target_edge != "" and not door.is_empty():
@@ -760,6 +778,8 @@ func use_gu(slot: int) -> void:
 			var effect: String = str(result.get("effect", ""))
 			var data: Dictionary = gu_system.database.get(str(result.get("id", "")), {})
 			if mobility.launch(effect, data, area, player.position):
+				player.aim_lock = 0.0
+				player.move_velocity = Vector2.ZERO
 				GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "sword_launch" if effect == "sword_flight" else "wing_launch", player.facing)
 				_notice("Kiếm Độn: tốc độ bùng nổ" if effect == "sword_flight" else "Cánh Dực: bay linh hoạt, hao chân nguyên duy trì")
 		"defense_buff":
