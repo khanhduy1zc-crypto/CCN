@@ -61,13 +61,14 @@ def test_native_resolution_crisp_pixels_and_transparency():
     # obsolete; nearest sampling and hard-alpha remain required.
     with Image.open(PRODUCTION/'hero_walk_8dir.png') as im:
         assert im.mode == 'RGBA'
-        assert set(im.getchannel('A').get_flattened_data()) <= {0,255}
+        # Actors v2: smooth 3D pre-render, soft alpha edges (no pixel art).
+        assert max(im.getchannel('A').get_flattened_data()) == 255
         for row in range(8):
             f=frame(im,row,2)
             assert f.getchannel('A').getbbox() is not None
             assert f.getpixel((0,0))[3]==0
     ds=(ROOT/'actors/directional_sprite.gd').read_text()
-    assert 'TEXTURE_FILTER_NEAREST' in ds
+    assert 'TEXTURE_FILTER_LINEAR' in ds
 
 
 def test_player_uses_new_world_asset_in_godot_without_changing_hitbox():
@@ -75,7 +76,7 @@ def test_player_uses_new_world_asset_in_godot_without_changing_hitbox():
     player=(ROOT/'actors/player.gd').read_text()
     assert 'res://assets/v024/hero_%s_8dir.png' in ds
     assert 'skin == "hero"' in ds
-    assert 'TEXTURE_FILTER_NEAREST' in ds
+    assert 'TEXTURE_FILTER_LINEAR' in ds
     assert 'offset = Vector2(0, -46)' in ds
     assert 'sprite.setup_character()' in player
     assert 'CharacterBody2D' in player

@@ -41,7 +41,7 @@ func _run_checks() -> void:
 		# 3. Verify shadow, refined actor scale, and combat animation speeds
 		if p.shadow == null:
 			errors.append("Player ground shadow missing")
-		if p.ACTOR_SCALE != Vector2(0.90, 0.90):
+		if p.ACTOR_SCALE != Vector2(1.15, 1.15):
 			errors.append("Unexpected ACTOR_SCALE")
 		if p.sprite.sprite_frames.get_animation_speed("punch_S") != 16.0:
 			errors.append("Expected punch_S speed 16.0, got %s" % str(p.sprite.sprite_frames.get_animation_speed("punch_S")))
@@ -55,7 +55,7 @@ func _run_checks() -> void:
 		var npc: Npc021 = game.active_npcs[0]
 		if npc.shadow == null:
 			errors.append("NPC ground shadow missing")
-		if npc.NPC_SCALE != Vector2(0.90, 0.90):
+		if npc.NPC_SCALE != Vector2(1.15, 1.15):
 			errors.append("Unexpected NPC_SCALE")
 
 	# 5. Verify 3-hit melee combo sequence: punch -> punch_2 -> kick -> punch

@@ -186,6 +186,41 @@
         195
       ],
       "source_variant_of": "pine_tree"
+    },
+    "den_da": {
+      "size": [
+        64,
+        104
+      ],
+      "pixel_created": "stage4_original_pillow"
+    },
+    "lau_say": {
+      "size": [
+        92,
+        112
+      ],
+      "pixel_created": "stage4_original_pillow"
+    },
+    "nguyet_thach": {
+      "size": [
+        104,
+        96
+      ],
+      "pixel_created": "stage4_original_pillow"
+    },
+    "bien_chi": {
+      "size": [
+        76,
+        104
+      ],
+      "pixel_created": "stage4_original_pillow"
+    },
+    "nguyet_dinh": {
+      "size": [
+        224,
+        208
+      ],
+      "pixel_created": "stage4_original_pillow"
     }
   },
   "maps": {
@@ -248,6 +283,21 @@
         "forest": 323,
         "mountain": 5116
       }
+    },
+    "dam_nguyet_quang": {
+      "size": [
+        76,
+        62
+      ],
+      "chunks": 42,
+      "counts": {
+        "grass": 1572,
+        "forest": 1432,
+        "dirt": 400,
+        "road": 156,
+        "mountain": 659,
+        "water": 493
+      }
     }
   },
   "chunk_resolution": "half engine pixels, nearest-neighbor x2",
@@ -259,5 +309,18 @@
     42,
     24
   ],
-  "no_gameplay_map_json_modified": true
+  "no_gameplay_map_json_modified": true,
+  "stage4": {
+    "area": "dam_nguyet_quang",
+    "name": "Đầm Nguyệt Quang · Rừng Trúc",
+    "builder": "tools/build_environment_stage4.py",
+    "original_props": [
+      "bien_chi",
+      "den_da",
+      "lau_say",
+      "nguyet_dinh",
+      "nguyet_thach"
+    ],
+    "preview": "docs/Environment_dam_nguyet_quang_stage4.jpg"
+  }
 }

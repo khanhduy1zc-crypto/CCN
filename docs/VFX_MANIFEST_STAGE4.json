@@ -1,0 +1,182 @@
+{
+  "stage": 4,
+  "preview": "docs/VFX_Stage4_Preview.png",
+  "preview_gif": "docs/VFX_Stage4_Preview.gif",
+  "preview_3d_render": "docs/VFX_3DRender_Preview.png",
+  "preview_3d_render_gif": "docs/VFX_3DRender_Preview.gif",
+  "preview_camera_1280x720": "docs/VFX_3DRender_Camera1280x720.png",
+  "generator": "tools/make_vfx_preview_stage4.py",
+  "renderer": "tools/render_vfx_preview_stage4.gd",
+  "source": "world/gu_skill_fx.gd",
+  "style": "smooth 3d-render look, no pixel/flat geometry: soft multi-step radial gradients, capped fake bloom with chromatic fringe, shimmering ground/water reflection, Catmull-Rom curved light ribbons, vertex-colour gradient light column, front/back orbiters with atmospheric perspective, front haze; gradient quality auto-scales down under live-FX load",
+  "budget": {
+    "max_motes_per_fx": 12,
+    "max_live_fx": 72,
+    "nodes_per_fx": 1,
+    "trail_kinds_dropped_first": true
+  },
+  "layers": [
+    "glow_halo",
+    "light_pool",
+    "core",
+    "motes",
+    "sparkles",
+    "echo_ring",
+    "depth_shadow",
+    "ground_ellipse",
+    "ground_reflection",
+    "volumetric_beam",
+    "soft_bloom",
+    "orbiters_back",
+    "orbiters_front",
+    "shockwave",
+    "curved_light_ribbons",
+    "atmospheric_haze"
+  ],
+  "skills": [
+    {
+      "id": "nguyet_quang",
+      "name": "Nguyệt Quang Cổ",
+      "representative_kind": "moon_muzzle",
+      "motif": "volumetric_crescent",
+      "glow_rgb": [
+        77,
+        209,
+        255
+      ],
+      "accent_rgb": [
+        230,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "hoa_tien",
+      "name": "Hỏa Tiễn Cổ",
+      "representative_kind": "fire_muzzle",
+      "motif": "volumetric_flame",
+      "glow_rgb": [
+        255,
+        107,
+        20
+      ],
+      "accent_rgb": [
+        255,
+        224,
+        102
+      ]
+    },
+    {
+      "id": "cuong_luc",
+      "name": "Cường Lực Cổ",
+      "representative_kind": "strength_burst",
+      "motif": "ground_cracks_pillars",
+      "glow_rgb": [
+        255,
+        153,
+        31
+      ],
+      "accent_rgb": [
+        255,
+        224,
+        97
+      ]
+    },
+    {
+      "id": "ngoc_bi",
+      "name": "Ngọc Bì Cổ",
+      "representative_kind": "jade_activate",
+      "motif": "extruded_hex_prism",
+      "glow_rgb": [
+        66,
+        242,
+        168
+      ],
+      "accent_rgb": [
+        214,
+        255,
+        235
+      ]
+    },
+    {
+      "id": "thao_moc",
+      "name": "Thảo Mộc Cổ",
+      "representative_kind": "heal_bloom",
+      "motif": "helix_petals",
+      "glow_rgb": [
+        82,
+        245,
+        138
+      ],
+      "accent_rgb": [
+        250,
+        230,
+        117
+      ]
+    },
+    {
+      "id": "anh_bo",
+      "name": "Ảnh Bộ Cổ",
+      "representative_kind": "speed_burst",
+      "motif": "wind_ribbons",
+      "glow_rgb": [
+        102,
+        189,
+        255
+      ],
+      "accent_rgb": [
+        189,
+        143,
+        255
+      ]
+    },
+    {
+      "id": "trinh_sat",
+      "name": "Trinh Sát Cổ",
+      "representative_kind": "scout_pulse",
+      "motif": "perspective_radar",
+      "glow_rgb": [
+        71,
+        247,
+        148
+      ],
+      "accent_rgb": [
+        209,
+        255,
+        224
+      ]
+    },
+    {
+      "id": "kiem_don",
+      "name": "Kiếm Độn Cổ",
+      "representative_kind": "sword_launch",
+      "motif": "extruded_blade_runes",
+      "glow_rgb": [
+        133,
+        230,
+        255
+      ],
+      "accent_rgb": [
+        245,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "canh_duc",
+      "name": "Cốt Dực Cổ",
+      "representative_kind": "wing_launch",
+      "motif": "layered_feather_wings",
+      "glow_rgb": [
+        240,
+        230,
+        194
+      ],
+      "accent_rgb": [
+        199,
+        237,
+        247
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def test_dialogue_layout_not_single_character_columns():
     t=(ROOT/'ui/touch_hud.gd').read_text()
-    for s in ('modal_body.custom_minimum_size.x = modal_width - 46.0',
+    for s in ('modal_body.custom_minimum_size.x = modal_width - 92.0',
               'RichTextLabel.new()', 'AUTOWRAP_WORD_SMART',
               'dialog_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL',
               'dialog_choices = VBoxContainer.new()', '_clear_modal(person_name, false)'):
@@ -52,4 +52,4 @@ def test_original_features_unchanged():
                    'actors/boar.gd','actors/enemy.gd','world/moon_projectile.gd',
                    'ui/minimap_controller.gd','world/pickup.gd']:
         assert (ROOT/module).exists()
-    assert len(list((ROOT/'data/maps').glob('*.json')))==4
+    assert len(list((ROOT/'data/maps').glob('*.json')))==5

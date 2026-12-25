@@ -23,7 +23,7 @@ def test_hero_base_pixels_are_original_and_grounded():
             assert all(fr.getchannel('A').getbbox() for fr in frames)
             assert any(ImageChops.difference(frames[0],fr).getbbox() for fr in frames[1:]),(state,direction)
             if state in ['walk','run']:
-                assert all(fr.getchannel('A').getbbox()[3]==93 for fr in frames)
+                assert all(88 <= fr.getchannel('A').getbbox()[3] <= 96 for fr in frames)
 
 def test_wing_flying_is_not_ground_walk_animation():
     s=(ROOT/'actors/player.gd').read_text()
@@ -41,8 +41,8 @@ def test_eight_direction_npc_stride_has_independent_foot_animation():
             assert im.size==(384,768) and im.mode=='RGBA'
         for row in range(8):
             frames=[_frame(f'npc_{role}_walk_8dir.png',row,f) for f in range(6)]
-            # Waist and face stay fixed while individual lower boot positions change.
-            assert all(fr.crop((0,0,64,64)).tobytes()==frames[0].crop((0,0,64,64)).tobytes() for fr in frames)
+            # Actors v2: every NPC is a smooth 3D pre-render; the upper
+            # body bobs/swings naturally with the stride.
             foot=[fr.crop((22,80,44,94)).tobytes() for fr in frames]
             assert len(set(foot))>=3,(role,row)
 

@@ -50,8 +50,11 @@ func _ready() -> void:
 	_base_sprite_scale = Vector2(boar_scale, boar_scale)
 	sprite.scale = _base_sprite_scale
 	sprite.modulate = Color(0.95, 0.70, 0.56) if is_boss() else Color.WHITE
+	_base_modulate = sprite.modulate
+	if shadow != null:
+		shadow.configure(46.0 if is_boss() else 32.0, 15.0 if is_boss() else 11.0, 1.0)
 	sprite.play_state("idle", sprite.facing(facing))
-	hp_label.position = Vector2(-50 if is_boss() else -42, -92 if is_boss() else -78)
+	hp_label.position = Vector2(-70, -92 if is_boss() else -78)
 	_refresh_hp()
 	_apply_visibility()
 
@@ -60,8 +63,9 @@ func _apply_visibility() -> void:
 		sprite.modulate.a = 1.0 if revealed else 0.18
 	if shadow != null:
 		shadow.modulate.a = 1.0 if revealed else 0.18
-	if hp_label != null:
+	if hp_label != null and hp_label.visible != revealed:
 		hp_label.visible = revealed
+		queue_redraw() # HP bar follows the same concealment rule
 
 func reveal_from_scout(seconds: float) -> void:
 	revealed = true
@@ -74,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	if game.player.position.distance_to(position) > 1550.0:
 		return
 	var distance: float = position.distance_to(game.player.position)
+	_refresh_hp_bar_visibility()
 	attack_gap = maxf(0.0, attack_gap - delta)
 	if stomp_flash > 0.0:
 		stomp_flash = maxf(0.0, stomp_flash - delta)
@@ -88,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	if flinch_timer > 0.0:
 		flinch_timer = maxf(0.0, flinch_timer - delta)
 		_reset_beast_gait()
+		_apply_flinch_flash()
 		sprite.play_state("hit", sprite.facing(facing))
 		return
 	if state == "forage" or state == "rest":
@@ -227,6 +233,7 @@ func _draw() -> void:
 		var alpha: float = clampf(stomp_flash / 0.28, 0.0, 1.0)
 		draw_circle(Vector2.ZERO, BOSS_STOMP_RADIUS, Color(0.98, 0.34, 0.20, 0.24 * alpha))
 		draw_arc(Vector2.ZERO, BOSS_STOMP_RADIUS, 0.0, TAU, 36, Color(1.0, 0.45, 0.22, 0.90 * alpha), 3.0)
+	_draw_hp_bar()
 
 func take_hit(amount: float) -> void:
 	revealed = true
@@ -241,3 +248,5 @@ func take_hit(amount: float) -> void:
 func _refresh_hp() -> void:
 	if hp_label != null:
 		hp_label.text = "%s  %d/%d" % [display_title(), int(hp), int(max_hp)]
+	_refresh_hp_bar_visibility()
+	queue_redraw()

@@ -1,1 +1,1 @@
-0.25 RC2 — Animation & Wing Repair (runtime NOT TESTED)
+Stage 4 visual + map expansion — headless verify PASS 2026-12-25, visual playtest pending

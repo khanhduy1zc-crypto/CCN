@@ -17,6 +17,7 @@ const DamageFeedbackScript: GDScript = preload("res://world/damage_feedback.gd")
 const IndicatorOverlayScript: GDScript = preload("res://world/indicator_overlay.gd")
 const GuSkillFxScript: GDScript = preload("res://world/gu_skill_fx.gd")
 const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
+const AtmosphereOverlayScript: GDScript = preload("res://world/atmosphere_overlay.gd")
 
 var save_data: SaveData021 = SaveData021.new()
 var gu_system: GuSystem021 = GuSystem021.new()
@@ -50,6 +51,13 @@ func _ready() -> void:
 	var existing: bool = save_data.load_game()
 	if not existing:
 		save_data.area_id = "co_nguyet_trai"
+	# Migrate legacy slot-0 loadout into the 1-9 hotbar.
+	if save_data.inventory.loadout[0] != "":
+		for slot_idx in range(1, 10):
+			if save_data.inventory.loadout[slot_idx] == "":
+				save_data.inventory.loadout[slot_idx] = save_data.inventory.loadout[0]
+				break
+		save_data.inventory.loadout[0] = ""
 	gu_system.load_database()
 	gu_system.restore_defense_state(save_data.defense_state, save_data, elapsed)
 	_was_shield_active = gu_system.shield_active
@@ -103,18 +111,24 @@ func _open_area(map_id: String, entry: String = "start", restoring: bool = false
 	active_pickups.clear()
 	_build_objects()
 	var initial: Vector2 = area.spawn_point(entry)
-	if save_data.area_positions.has(map_id):
+	# Entry spawns win over the saved position: restoring a saved edge cell
+	# on area entry re-triggered _check_area_exit and bounced the player
+	# straight back out (Đầm Nguyệt Quang from_west). Saved pos is only for
+	# the plain "start" restore, and never on an exit edge cell.
+	if entry == "start" and save_data.area_positions.has(map_id):
 		var saved_pos: Variant = save_data.area_positions[map_id]
 		if saved_pos is Dictionary:
 			var restored: Vector2 = Vector2(float(saved_pos.get("x", initial.x)), float(saved_pos.get("y", initial.y)))
-			if area.is_walkable_world(restored):
+			var restored_cell: Vector2i = area.world_tile(restored)
+			var on_exit_edge: bool = restored_cell.x <= 1 or restored_cell.y <= 1 or restored_cell.x >= area.map_width - 2 or restored_cell.y >= area.map_height - 2
+			if area.is_walkable_world(restored) and not on_exit_edge:
 				initial = restored
 	player.area = area
 	player.position = initial
 	camera.position = initial
-	if mobility.active() and not area.allows_aerial():
-		mobility.end("area_restricted", area, initial)
-	elif mobility.active():
+	# Flight survives area transitions (launching is still restricted in
+	# the village); previously crossing an edge silently cancelled flight.
+	if mobility.active():
 		mobility.safe_ground = initial
 	transition_cooldown = 1.4
 	_apply_atmosphere(map_id)
@@ -136,6 +150,8 @@ func _apply_atmosphere(map_id: String) -> void:
 			tint_node.color = Color(0.98, 1.02, 0.99, 1.0)
 		"nui_thanh_mao":
 			tint_node.color = Color(0.97, 1.00, 1.04, 1.0)
+		"dam_nguyet_quang":
+			tint_node.color = Color(0.94, 1.00, 1.06, 1.0)
 		_:
 			tint_node.color = Color.WHITE
 	var motes: CPUParticles2D = camera.get_node_or_null("AmbientMotes")
@@ -156,7 +172,23 @@ func _apply_atmosphere(map_id: String) -> void:
 		motes.scale_amount_min = 1.5
 		motes.scale_amount_max = 3.0
 		camera.add_child(motes)
-	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else Color(0.76, 0.95, 0.84, 0.26)
+	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else (Color(0.78, 0.92, 1.0, 0.34) if map_id == "dam_nguyet_quang" else Color(0.76, 0.95, 0.84, 0.26))
+	# Denser fireflies/motes over water and forest, sparse in the village.
+	motes.amount = 64 if map_id == "dam_nguyet_quang" else (44 if map_id in ["ngoai_trai", "nui_thanh_mao"] else 30)
+	var overlay: AtmosphereOverlay = get_node_or_null("AtmosphereOverlay")
+	if overlay == null:
+		overlay = AtmosphereOverlayScript.new()
+		overlay.name = "AtmosphereOverlay"
+		add_child(overlay)
+	match map_id:
+		"dam_nguyet_quang":
+			overlay.configure(Color(0.78, 0.88, 0.96, 0.10), 0.38, Color(0.72, 0.84, 1.0, 0.08))
+		"nui_thanh_mao":
+			overlay.configure(Color(0.80, 0.86, 0.92, 0.08), 0.36, Color(0.78, 0.86, 1.0, 0.05))
+		"co_nguyet_trai":
+			overlay.configure(Color(0.90, 0.92, 0.84, 0.04), 0.26, Color(1.0, 0.94, 0.78, 0.05))
+		_:
+			overlay.configure(Color(0.84, 0.90, 0.88, 0.06), 0.30, Color(0.86, 0.92, 0.96, 0.05))
 
 func _build_objects() -> void:
 	var objects: Dictionary = area.map_data.get("objects", {})
@@ -168,7 +200,8 @@ func _build_objects() -> void:
 	for tree in objects.get("decorations", []):
 		var kind: String = str(tree.get("kind", "pine_0"))
 		var tree_scale: float = 0.94 if kind == "broadleaf_1" else (1.06 if area.uses_environment_v025(kind) else 0.88)
-		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, true)
+		var sways: bool = kind not in ["den_da", "nguyet_thach", "bien_chi", "low_rock"]
+		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, sways)
 	for obstacle in objects.get("traversal_obstacles", []):
 		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.72, {}, false, false)
 	for data in objects.get("npcs", []):
@@ -269,6 +302,7 @@ func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_dat
 		var sort_lift: float = 26.0
 		display.position = world_anchor + Vector2(0.0, -sort_lift)
 		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 14.0 + sort_lift / scale_factor)
+		_add_soft_ground_shadow(display, clampf(float(display.texture.get_width()) * 0.34, 40.0, 110.0))
 	else:
 		display.position = world_anchor
 		display.offset = Vector2(0.0, -display.texture.get_height() * 0.5 + 12.0)
@@ -292,6 +326,21 @@ func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_dat
 		actors_root.add_child(sign)
 		sign.global_position = world_anchor + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.82)
 		sign.configure(building_data, self, true)
+
+func _add_soft_ground_shadow(display: Sprite2D, rx: float) -> void:
+	# Layered translucent ellipses offset away from the key light read as a
+	# soft directional shadow instead of one hard black block.
+	for layer in range(3):
+		var shadow := Polygon2D.new()
+		shadow.show_behind_parent = true
+		var t: float = 1.0 - float(layer) * 0.22
+		var pts := PackedVector2Array()
+		for i in range(20):
+			var a: float = float(i) * TAU / 20.0
+			pts.append(Vector2(cos(a) * rx * t + rx * 0.30, sin(a) * rx * 0.36 * t + 10.0))
+		shadow.polygon = pts
+		shadow.color = Color(0.03, 0.06, 0.05, 0.10 + float(layer) * 0.05)
+		display.add_child(shadow)
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -396,21 +445,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F8: start_mobility_qa() # Does not modify stored progression
 		KEY_B: try_breakthrough()
 		KEY_ESCAPE: hud.close_modal()
-	if event.keycode >= KEY_0 and event.keycode <= KEY_9:
+	# Hotbar slots are labelled 1-9 and loadout slots are 1-9: key N casts
+	# the slot labelled N. (Slot 0 was the old off-by-one source.)
+	if event.keycode >= KEY_1 and event.keycode <= KEY_9:
 		use_gu(event.keycode - KEY_0)
 
 func _check_area_exit() -> void:
 	if transition_cooldown > 0.0:
 		return
 	var cell: Vector2i = area.world_tile(player.position)
+	# Only leave when actually moving toward that edge; standing/spawning
+	# on an edge cell must not bounce the player back out.
+	var toward: Vector2 = player.move_input if player.move_input.length_squared() > 0.015 else player.move_velocity
 	var target_edge: String = ""
-	if cell.x <= 1:
+	if cell.x <= 1 and toward.x < -0.05:
 		target_edge = "west"
-	elif cell.x >= area.map_width - 2:
+	elif cell.x >= area.map_width - 2 and toward.x > 0.05:
 		target_edge = "east"
-	elif cell.y <= 1:
+	elif cell.y <= 1 and toward.y < -0.05:
 		target_edge = "north"
-	elif cell.y >= area.map_height - 2:
+	elif cell.y >= area.map_height - 2 and toward.y > 0.05:
 		target_edge = "south"
 	var door: Dictionary = area.exit_for(target_edge)
 	if target_edge != "" and not door.is_empty():
@@ -724,6 +778,8 @@ func use_gu(slot: int) -> void:
 			var effect: String = str(result.get("effect", ""))
 			var data: Dictionary = gu_system.database.get(str(result.get("id", "")), {})
 			if mobility.launch(effect, data, area, player.position):
+				player.aim_lock = 0.0
+				player.move_velocity = Vector2.ZERO
 				GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "sword_launch" if effect == "sword_flight" else "wing_launch", player.facing)
 				_notice("Kiếm Độn: tốc độ bùng nổ" if effect == "sword_flight" else "Cánh Dực: bay linh hoạt, hao chân nguyên duy trì")
 		"defense_buff":
