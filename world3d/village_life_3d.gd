@@ -31,8 +31,8 @@ var _well_buckets: Array[Dictionary] = []
 func build(world: Node3D, mats: Dictionary) -> void:
 	_world = world
 	_mats = mats
-	_paper = WuxiaStyleScript.make_wuxia_prop_material(Color(0.96, 0.90, 0.74), "plaster", 0.9)
-	_paper_red = WuxiaStyleScript.make_wuxia_prop_material(Color(0.80, 0.22, 0.16), "plaster", 0.85)
+	_paper = WuxiaStyleScript.make_wuxia_prop_material(Color(0.90, 0.83, 0.68), "cloth", 0.9)
+	_paper_red = WuxiaStyleScript.make_wuxia_prop_material(Color(0.66, 0.30, 0.23), "cloth", 0.88)
 
 	# Academy front courtyard: lantern string over the avenue, clan banners
 	# and khai khiếu notice boards frame the elder and the students.
@@ -174,7 +174,7 @@ func _lantern_string(holder_name: String, a: Vector3, b: Vector3, count: int, ad
 	_rope_segment(rope, prev, top_b - pivot.position)
 	rope.commit(pivot)
 	if add_light:
-		_omni(pivot, Vector3(0.0, -1.1, 0.0), Color(1.0, 0.66, 0.30), 9.0, 0.55, true)
+		_omni(pivot, Vector3(0.0, -1.1, 0.0), Color(0.96, 0.66, 0.36), 8.0, 0.38, true)
 	_swayers.append({"node": pivot, "phase": a.x * 0.7 + a.z, "amp": 0.016, "speed": 0.9})
 
 func _rope_segment(batch: SceneryBatch, from: Vector3, to: Vector3) -> void:
@@ -349,8 +349,9 @@ func _crate_stack(x: float, z: float, rot_y: float) -> void:
 func _tea_corner(x: float, z: float) -> void:
 	var root := _root("TeaCorner", x, z, -0.4)
 	var batch := SceneryBatch.new()
-	batch.box(Vector3(0.0, 0.035, 0.0), Vector3(3.6, 0.07, 3.6), _mats["cloth_red"])
-	batch.box(Vector3(0.0, 0.075, 0.0), Vector3(3.2, 0.02, 3.2), _mats["plaster_warm"])
+	batch.box(Vector3(0.0, 0.035, 0.0), Vector3(3.6, 0.07, 3.6), _mats["stone"])
+	batch.box(Vector3(0.0, 0.075, 0.0), Vector3(3.2, 0.02, 3.2), _mats["cloth_ochre"])
+	batch.box(Vector3(0.0, 0.09, 0.0), Vector3(2.7, 0.015, 2.7), _mats["plaster_warm"])
 	batch.cylinder(Vector3(0.0, 1.55, 0.0), 0.07, 0.09, 3.1, _mats["wood_dark"], Vector3.ZERO, 8)
 	batch.cylinder(Vector3(0.0, 0.78, 0.0), 0.85, 0.85, 0.09, _mats["wood"], Vector3.ZERO, 14)
 	batch.cylinder(Vector3(0.0, 0.40, 0.0), 0.12, 0.30, 0.76, _mats["wood_dark"], Vector3.ZERO, 10)
@@ -562,7 +563,8 @@ func _pollen(center: Vector3, radius: float, count: int) -> void:
 func _study_desk(desk_name: String, x: float, z: float, rot_y: float) -> void:
 	var root := _root(desk_name, x, z, rot_y)
 	var batch := SceneryBatch.new()
-	batch.box(Vector3(0.0, 0.035, 0.15), Vector3(2.3, 0.07, 1.9), _mats["cloth_indigo"])
+	batch.box(Vector3(0.0, 0.035, 0.15), Vector3(2.3, 0.07, 1.9), _mats["cloth_ochre"])
+	batch.box(Vector3(0.0, 0.075, 0.15), Vector3(2.0, 0.02, 0.55), _mats["cloth_indigo"])
 	batch.box(Vector3(0.0, 0.72, 0.0), Vector3(1.7, 0.09, 0.85), _mats["wood"])
 	batch.box(Vector3(0.0, 0.60, 0.0), Vector3(1.5, 0.16, 0.65), _mats["wood_dark"])
 	for sx in [-0.72, 0.72]:
@@ -746,7 +748,9 @@ func _village_well(x: float, z: float) -> void:
 	# Little tiled cap over the windlass.
 	batch.box(Vector3(0.0, 3.06, -0.52), Vector3(3.1, 0.09, 1.35), _mats["roof_jade"], Vector3(0.42, 0.0, 0.0))
 	batch.box(Vector3(0.0, 3.06, 0.52), Vector3(3.1, 0.09, 1.35), _mats["roof_jade"], Vector3(-0.42, 0.0, 0.0))
-	batch.box(Vector3(0.0, 3.34, 0.0), Vector3(3.2, 0.12, 0.24), _mats["gold_trim"])
+	batch.box(Vector3(0.0, 3.34, 0.0), Vector3(3.2, 0.12, 0.24), _mats["wood_dark"])
+	batch.box(Vector3(0.0, 2.80, -1.08), Vector3(3.15, 0.09, 0.12), _mats["wood_dark"])
+	batch.box(Vector3(0.0, 2.80, 1.08), Vector3(3.15, 0.09, 0.12), _mats["wood_dark"])
 	batch.commit(root)
 	# Hanging bucket on its rope, animated in _process.
 	var bucket := Node3D.new()

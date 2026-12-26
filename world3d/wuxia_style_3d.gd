@@ -319,7 +319,7 @@ static func _ruin_material(src: StandardMaterial3D, tint: Color) -> ShaderMateri
 	return mat
 
 static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone", rough: float = 0.78, emit: Color = Color.BLACK, emit_energy: float = 0.0) -> ShaderMaterial:
-	var key := "wuxia_prop_tex_v2"
+	var key := "wuxia_prop_tex_v3_harmony"
 	var lines := PackedStringArray([
 		"shader_type spatial;",
 		"render_mode blend_mix, depth_draw_opaque, cull_back;",
@@ -406,7 +406,10 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t} else if (u_style == 8) {",
 		"\t\t// Warm glowing lantern / brazier core",
 		"\t\tfloat pulse = 0.90 + 0.10 * sin(TIME * 3.8 + v_world_pos.x * 2.0);",
-		"\t\temit_out *= pulse;",
+		"\t\tfloat rib = sin(UV.x * 75.398) * 0.5 + 0.5;",
+		"\t\tfloat band = sin(UV.y * 25.13) * 0.5 + 0.5;",
+		"\t\tcol *= mix(0.78, 1.05, rib) * mix(0.90, 1.02, band);",
+		"\t\temit_out *= pulse * mix(0.72, 1.0, rib);",
 		"\t} else if (u_style == 9) {",
 		"\t\t// The cave exit echoes the concentric jade seals on the sanctum floor.",
 		"\t\tvec2 p = (UV - 0.5) * 2.0;",
@@ -419,6 +422,26 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		"\t\tfloat rune = 1.0 - smoothstep(0.012, 0.035, min(petal, rings));",
 		"\t\tcol *= 0.48 + wave * 0.12;",
 		"\t\temit_out *= 0.13 + 0.11 * wave + rune + 0.38 * (1.0 - smoothstep(0.0, 0.34, radius));",
+		"\t} else if (u_style == 10) {",
+		"\t\t// Woven dyed cloth: fine warp/weft, sun-fade patches, stitched seams,",
+		"\t\t// dusty hem -- so banners/awnings/mats sit with the aged village,",
+		"\t\t// not as flat saturated plastic sheets.",
+		"\t\tvec2 weave_uv = vec2(v_world_pos.x + v_world_pos.z, v_world_pos.y) * 14.0;",
+		"\t\tfloat warp = sin(weave_uv.x * 6.2831) * 0.5 + 0.5;",
+		"\t\tfloat weft = sin(weave_uv.y * 6.2831) * 0.5 + 0.5;",
+		"\t\tfloat fade = sin(v_world_pos.x * 1.7 + v_world_pos.z * 2.3) * cos(v_world_pos.y * 1.9);",
+		"\t\tcol *= mix(0.88, 1.04, warp * 0.55 + weft * 0.45);",
+		"\t\tcol = mix(col, col * vec3(1.10, 1.04, 0.88), smoothstep(0.1, 0.9, fade * 0.5 + 0.5) * 0.30);",
+		"\t\tfloat seam = smoothstep(0.46, 0.5, abs(fract(UV.x * 3.0) - 0.5));",
+		"\t\tcol *= mix(1.0, 0.82, seam * 0.6);",
+		"\t\tfloat hem = 1.0 - smoothstep(0.0, 0.22, UV.y);",
+		"\t\tcol = mix(col, col * vec3(0.78, 0.74, 0.66), hem * 0.35);",
+		"\t}",
+		"\t// Shared warm grade: pull every procedural prop toward the sun-bleached",
+		"\t// stone/wood/roof palette of the original models3d village.",
+		"\tif (u_style != 7 && u_style != 8 && u_style != 9) {",
+		"\t\tfloat lum_g = dot(col, vec3(0.299, 0.587, 0.114));",
+		"\t\tcol = mix(col, vec3(lum_g) * vec3(1.04, 0.99, 0.88), 0.14);",
 		"\t}",
 		"\t// Crisp ink-contour darkening on silhouettes (except emissives)",
 		"\tif (u_style != 7 && u_style != 8) {",
@@ -453,6 +476,8 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 			style_int = 8
 		"portal":
 			style_int = 9
+		"cloth":
+			style_int = 10
 	var mat := ShaderMaterial.new()
 	mat.shader = _get_cached_shader(key, lines)
 	mat.set_shader_parameter("u_albedo", albedo)
@@ -466,6 +491,54 @@ static func make_wuxia_prop_material(albedo: Color, style_kind: String = "stone"
 		mat.set_shader_parameter("u_wood_tex", wood_tex)
 		mat.set_shader_parameter("u_stone_tex", stone_tex)
 		mat.set_shader_parameter("u_use_tex", 1.0)
+	return mat
+
+# Moon-pond water harmonised with the river: deep jade centre, pale
+# shallow rim, slow ripple rings and a broken moon-glitter path instead
+# of a flat cyan disc with a solid white oval.
+static func make_pond_water_material(center: Vector2, radius: float) -> ShaderMaterial:
+	var key := "wuxia_pond_water_harmony"
+	var lines := PackedStringArray([
+		"shader_type spatial;",
+		"render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled;",
+		"uniform vec2 u_center = vec2(0.0);",
+		"uniform float u_radius = 4.3;",
+		"uniform sampler2D u_water_tex : source_color, filter_linear_mipmap, repeat_enable;",
+		"uniform float u_use_tex = 0.0;",
+		"varying vec3 v_world_pos;",
+		"void vertex() { v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }",
+		"void fragment() {",
+		"\tvec2 wp = v_world_pos.xz;",
+		"\tvec2 rel = (wp - u_center) / u_radius;",
+		"\tfloat r = clamp(length(rel), 0.0, 1.0);",
+		"\tfloat ripple = sin(r * 22.0 - TIME * 1.1 + sin(atan(rel.y, rel.x + 0.0001) * 3.0) * 1.6) * 0.5 + 0.5;",
+		"\tfloat drift = sin(wp.x * 1.9 + TIME * 0.35) * cos(wp.y * 2.3 - TIME * 0.28);",
+		"\tvec3 deep = vec3(0.02, 0.15, 0.17);",
+		"\tvec3 mid = vec3(0.04, 0.22, 0.23);",
+		"\tvec3 shallow = vec3(0.10, 0.32, 0.29);",
+		"\tvec3 col = mix(deep, mid, smoothstep(0.0, 0.62, r));",
+		"\tcol = mix(col, shallow, smoothstep(0.68, 0.98, r));",
+		"\tcol *= mix(0.97, 1.04, drift * 0.5 + 0.5);",
+		"\tfloat gx = (rel.x + 0.22) * 3.4; float glitter_path = exp(-gx * gx) * (1.0 - smoothstep(0.55, 1.0, abs(rel.y + 0.15)));",
+		"\tfloat glitter = glitter_path * smoothstep(0.75, 0.98, sin(wp.y * 5.0 - TIME * 1.2 + sin(wp.x * 4.0) * 1.5) * 0.5 + 0.5);",
+		"\tcol = mix(col, vec3(0.82, 0.90, 0.82), glitter * 0.18);",
+		"\tfloat foam = smoothstep(0.90, 0.97, r) * (1.0 - smoothstep(0.97, 1.0, r));",
+		"\tcol = mix(col, vec3(0.78, 0.86, 0.80), foam * 0.5);",
+		"\tALBEDO = col;",
+		"\tEMISSION = vec3(0.01, 0.05, 0.05) + vec3(0.35, 0.42, 0.36) * glitter * 0.35;",
+		"\tROUGHNESS = 0.92;",
+		"\tSPECULAR = 0.0;",
+		"}"
+	])
+	_append_cel_light_lines(lines, 0.36, 0.36, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _get_cached_shader(key, lines)
+	mat.set_shader_parameter("u_center", center)
+	mat.set_shader_parameter("u_radius", radius)
+	var w_tex := _load_wuxia_tex("water_lily_teal.png")
+	if w_tex != null:
+		mat.set_shader_parameter("u_water_tex", w_tex)
+		mat.set_shader_parameter("u_use_tex", 0.0)
 	return mat
 
 static func make_river_water_material() -> ShaderMaterial:
