@@ -34,6 +34,7 @@ var elapsed: float = 0.0
 var transition_cooldown: float = 0.0
 var toast_throttle: float = 0.0
 var stun_timer: float = 0.0
+var heal_aura_timer: float = 0.0 # render-only: lingering Thao Moc leaf ring, no gameplay effect
 var dialog_open: bool = false
 var qa_mobility_session: bool = false # F8 isolated QA play session; save writes disabled
 var melee_combo_step: int = 0
@@ -45,6 +46,13 @@ var _shake_intensity: float = 0.0
 var _trail_fx_timer: float = 0.0
 var _was_shield_active: bool = false
 const SHAKE_DURATION: float = 0.10
+# Display scale per visual-only prop kind (objects.props in map JSON).
+const PROP_SCALES: Dictionary = {
+	"stone_stele": 1.02, "stone_lantern": 1.0, "gu_jars": 0.92,
+	"fallen_bamboo": 0.85, "stream_rocks": 0.92, "market_stall": 1.0,
+	"market_crates": 0.92, "beast_bones": 0.92,
+	"cliff_wall": 0.62, "fallen_log": 0.82
+}
 
 func _ready() -> void:
 	var existing: bool = save_data.load_game()
@@ -129,13 +137,42 @@ func _apply_atmosphere(map_id: String) -> void:
 		tint_node = CanvasModulate.new()
 		tint_node.name = "BiomeTint"
 		add_child(tint_node)
+	# Per-map atmosphere: gentle tint (within +-0.06) plus motes whose
+	# colour, drift direction and density match each biome's mood.
+	var mote_color: Color = Color(0.96, 0.92, 0.72, 0.30)
+	var mote_direction: Vector2 = Vector2(0.7, 0.35)
+	var mote_amount: int = 30
+	var mote_velocity: Vector2 = Vector2(8.0, 20.0)
+	var mote_gravity: Vector2 = Vector2(0.0, 2.0)
+	var mote_scale: Vector2 = Vector2(1.8, 3.2)
 	match map_id:
 		"co_nguyet_trai":
-			tint_node.color = Color(1.04, 1.02, 0.98, 1.0)
-		"ngoai_trai", "duoi_chan_nui":
-			tint_node.color = Color(0.98, 1.02, 0.99, 1.0)
+			# Warm morning over the clan village: golden pollen drifting down.
+			tint_node.color = Color(1.05, 1.02, 0.96, 1.0)
+		"ngoai_trai":
+			# Bamboo-stream field: jade spores carried along the water.
+			tint_node.color = Color(0.97, 1.04, 0.99, 1.0)
+			mote_color = Color(0.62, 0.95, 0.72, 0.32)
+			mote_direction = Vector2(0.95, 0.45)
+			mote_amount = 38
+			mote_velocity = Vector2(12.0, 30.0)
+		"duoi_chan_nui":
+			# Market foot of the mountain: warm dust in a sideways breeze.
+			tint_node.color = Color(1.04, 1.00, 0.94, 1.0)
+			mote_color = Color(0.98, 0.82, 0.55, 0.30)
+			mote_direction = Vector2(1.0, 0.12)
+			mote_amount = 26
+			mote_velocity = Vector2(10.0, 26.0)
+			mote_scale = Vector2(1.4, 2.6)
 		"nui_thanh_mao":
-			tint_node.color = Color(0.97, 1.00, 1.04, 1.0)
+			# Cold high mountain: pale mist sinking against the slope wind.
+			tint_node.color = Color(0.94, 0.99, 1.05, 1.0)
+			mote_color = Color(0.82, 0.90, 0.98, 0.34)
+			mote_direction = Vector2(-0.65, 0.5)
+			mote_amount = 42
+			mote_velocity = Vector2(6.0, 16.0)
+			mote_gravity = Vector2(0.0, 6.0)
+			mote_scale = Vector2(2.4, 4.2)
 		_:
 			tint_node.color = Color.WHITE
 	var motes: CPUParticles2D = camera.get_node_or_null("AmbientMotes")
@@ -143,20 +180,20 @@ func _apply_atmosphere(map_id: String) -> void:
 		motes = CPUParticles2D.new()
 		motes.name = "AmbientMotes"
 		motes.z_index = 4
-		motes.amount = 26
 		motes.lifetime = 5.5
 		motes.preprocess = 2.0
 		motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 		motes.emission_rect_extents = Vector2(680.0, 380.0)
-		motes.direction = Vector2(0.7, 0.35)
 		motes.spread = 28.0
-		motes.initial_velocity_min = 8.0
-		motes.initial_velocity_max = 22.0
-		motes.gravity = Vector2(0.0, 2.0)
-		motes.scale_amount_min = 1.5
-		motes.scale_amount_max = 3.0
 		camera.add_child(motes)
-	motes.color = Color(0.96, 0.92, 0.72, 0.28) if map_id == "co_nguyet_trai" else Color(0.76, 0.95, 0.84, 0.26)
+	motes.amount = mote_amount
+	motes.direction = mote_direction
+	motes.initial_velocity_min = mote_velocity.x
+	motes.initial_velocity_max = mote_velocity.y
+	motes.gravity = mote_gravity
+	motes.scale_amount_min = mote_scale.x
+	motes.scale_amount_max = mote_scale.y
+	motes.color = mote_color
 
 func _build_objects() -> void:
 	var objects: Dictionary = area.map_data.get("objects", {})
@@ -171,6 +208,14 @@ func _build_objects() -> void:
 		_add_sprite(kind, Vector2i(int(tree.get("x", 0)), int(tree.get("y", 0))), tree_scale, {}, false, true)
 	for obstacle in objects.get("traversal_obstacles", []):
 		_add_sprite(str(obstacle.get("kind", "low_rock")), Vector2i(int(obstacle.get("x", 0)), int(obstacle.get("y", 0))), 0.72, {}, false, false)
+	# Visual-only props: rendered like decorations but deliberately absent
+	# from area_view collision/navigation, so they never block a route.
+	for prop in objects.get("props", []):
+		var prop_kind: String = str(prop.get("kind", ""))
+		var prop_scale: float = float(PROP_SCALES.get(prop_kind, 0.9))
+		var prop_sprite: Sprite2D = _add_sprite(prop_kind, Vector2i(int(prop.get("x", 0)), int(prop.get("y", 0))), prop_scale, {}, false, false)
+		if prop_kind == "stone_lantern" and prop_sprite != null:
+			_add_lantern_glow(prop_sprite, Vector2(0.0, -44.0))
 	for data in objects.get("npcs", []):
 		var npc: Npc021 = NpcScript.new()
 		npc.initialize(data, area, self)
@@ -219,10 +264,10 @@ func _build_objects() -> void:
 func _resource_info(raw: Dictionary) -> Dictionary:
 	var kind: String = str(raw.get("kind", "herb"))
 	if kind in ["ore", "stone", "crystal"]:
-		return {"item_id": "nguyen_thach", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Mạch nguyên thạch", "icon": "res://assets/item_stone.png"}
+		return {"item_id": "nguyen_thach", "amount": 2 if bool(raw.get("rare", false)) else 1, "rare": bool(raw.get("rare", false)), "label": "Mạch nguyên thạch", "icon": "res://assets/item_stone.png"}
 	if kind in ["herb", "plant"]:
-		return {"item_id": "linh_thao", "amount": 2 if bool(raw.get("rare", false)) else 1, "label": "Linh thảo", "icon": "res://assets/item_herb.png"}
-	return {"item_id": "co_lieu", "amount": 1, "label": "Dấu Cổ liệu", "icon": "res://assets/item_gu_material.png"}
+		return {"item_id": "linh_thao", "amount": 2 if bool(raw.get("rare", false)) else 1, "rare": bool(raw.get("rare", false)), "label": "Linh thảo", "icon": "res://assets/item_herb.png"}
+	return {"item_id": "co_lieu", "amount": 1, "rare": bool(raw.get("rare", false)), "label": "Dấu Cổ liệu", "icon": "res://assets/item_gu_material.png"}
 
 func _get_foliage_sway_material() -> ShaderMaterial:
 	if _foliage_sway_material != null:
@@ -255,11 +300,11 @@ func _add_lantern_glow(parent_node: Node2D, local_pos: Vector2) -> void:
 		glow.material = mat
 		parent_node.add_child(glow)
 
-func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_data: Dictionary = {}, is_building: bool = false, sway_foliage: bool = false) -> void:
+func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_data: Dictionary = {}, is_building: bool = false, sway_foliage: bool = false) -> Sprite2D:
 	var display: Sprite2D = Sprite2D.new()
 	display.texture = area.texture_for_name(name)
 	if display.texture == null:
-		return
+		return null
 	display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var world_anchor: Vector2 = area.tile_world(cell)
 	display.scale = Vector2.ONE * scale_factor
@@ -292,12 +337,14 @@ func _add_sprite(name: String, cell: Vector2i, scale_factor: float, building_dat
 		actors_root.add_child(sign)
 		sign.global_position = world_anchor + Vector2(0.0, -display.texture.get_height() * scale_factor * 0.82)
 		sign.configure(building_data, self, true)
+	return display
 
 func _process(delta: float) -> void:
 	elapsed += delta
 	toast_throttle = maxf(0.0, toast_throttle - delta)
 	transition_cooldown = maxf(0.0, transition_cooldown - delta)
 	stun_timer = maxf(0.0, stun_timer - delta)
+	heal_aura_timer = maxf(0.0, heal_aura_timer - delta)
 	melee_cooldown = maxf(0.0, melee_cooldown - delta)
 	if melee_combo_timer > 0.0:
 		melee_combo_timer = maxf(0.0, melee_combo_timer - delta)
@@ -738,6 +785,7 @@ func use_gu(slot: int) -> void:
 			GuSkillFxScript.spawn(actors_root, player.position + Vector2(0, -24), "strength_burst")
 			_notice("Cường Lực: quyền cước được cường hóa")
 		"heal":
+			heal_aura_timer = 2.4
 			GuSkillFxScript.spawn(actors_root, player.position, "heal_bloom")
 			_show_heal_feedback(player.position, 22)
 			_notice("Thảo Mộc Cổ hồi 22 sinh lực")

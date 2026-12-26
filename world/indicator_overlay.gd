@@ -16,6 +16,16 @@ func _draw() -> void:
 			_draw_strength_aura(player_at)
 		if game.gu_system.has_buff("speed"):
 			_draw_speed_aura(player_at)
+	# Render-only lingering auras so a cast stays readable after the burst:
+	# herb leaves while the heal settles, scout waves while scanning, and a
+	# ground shadow + altitude ring while flying. None of these touch
+	# damage, cooldowns, balance or the save.
+	if float(game.get("heal_aura_timer")) > 0.0:
+		_draw_heal_aura(player_at, float(game.get("heal_aura_timer")))
+	if game.scout_tracker.active():
+		_draw_scout_waves(player_at)
+	if game.mobility != null and game.mobility.altitude > 0.5:
+		_draw_flight_shadow(player_at, game.mobility.altitude)
 	if game.gu_system.shield_active:
 		var fraction: float = game.gu_system.shield_hp / maxf(1.0, game.gu_system.shield_max_hp)
 		var pulse: float = game.gu_system.shield_flash
@@ -142,3 +152,73 @@ func _draw_speed_aura(player_at: Vector2) -> void:
 			var wing_back: Vector2 = tip - move_dir * 8.0
 			var col: Color = Color(0.52, 0.84, 1.0, (0.68 - 0.16 * float(i)) * (1.0 - 0.3 * step_phase))
 			draw_polyline(PackedVector2Array([wing_back + side * 8.0, tip, wing_back - side * 8.0]), col, 2.0, true)
+
+func _ellipse_pts(center: Vector2, rx: float, ry: float, segments: int = 28) -> PackedVector2Array:
+	var pts: PackedVector2Array = PackedVector2Array()
+	for i in range(segments + 1):
+		var theta: float = float(i) * TAU / float(segments)
+		pts.append(center + Vector2(cos(theta) * rx, sin(theta) * ry))
+	return pts
+
+# Thao Moc heal is instant; this faint leaf ring lingers ~2.4s (render-only
+# timer on the controller) so the player can see the heal "settling".
+func _draw_heal_aura(player_at: Vector2, timer: float) -> void:
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var age: float = 2.4 - timer
+	var envelope: float = clampf(age / 0.25, 0.0, 1.0) * clampf(timer / 0.6, 0.0, 1.0)
+	if envelope <= 0.01:
+		return
+	var foot: Vector2 = player_at + Vector2(0.0, -3.0)
+	var pulse: float = 0.5 + 0.5 * sin(now * 3.4)
+	draw_polyline(_ellipse_pts(foot, 30.0 + 2.4 * pulse, 13.0 + 1.0 * pulse), Color(0.36, 0.94, 0.54, 0.62 * envelope), 2.6, true)
+	draw_polyline(_ellipse_pts(foot, 21.0, 9.2), Color(0.96, 0.88, 0.44, 0.45 * envelope), 1.8, true)
+	for i in range(8):
+		var theta: float = now * 1.5 + float(i) * (TAU / 8.0)
+		var leaf_at: Vector2 = foot + Vector2(cos(theta) * 30.0, sin(theta) * 13.0 - 2.0 - 3.0 * (0.5 + 0.5 * sin(now * 2.6 + float(i) * 1.3)))
+		var fwd: Vector2 = Vector2(cos(theta + PI * 0.5), sin(theta + PI * 0.5) * 0.45).normalized()
+		var side: Vector2 = Vector2(-fwd.y, fwd.x)
+		var leaf_col: Color = Color(0.40, 0.96, 0.56, 0.90 * envelope) if i % 2 == 0 else Color(0.97, 0.89, 0.42, 0.85 * envelope)
+		draw_colored_polygon(PackedVector2Array([leaf_at + fwd * 7.0, leaf_at + side * 3.0, leaf_at - fwd * 7.0, leaf_at - side * 3.0]), leaf_col)
+	for i in range(5):
+		var prog: float = fmod(now * 0.55 + float(i) * 0.2, 1.0)
+		var sway: float = sin(now * 3.0 + float(i) * 2.1) * 4.0
+		var mote_at: Vector2 = player_at + Vector2(lerpf(-14.0, 14.0, float(i) / 4.0) + sway, lerpf(-8.0, -46.0, prog))
+		draw_circle(mote_at, 3.0 * (1.0 - 0.35 * prog), Color(0.55, 0.98, 0.62, 0.80 * envelope * sin(prog * PI)))
+
+# Repeating ground waves while Trinh Sat is scanning, so the active state
+# reads at a glance instead of only the opening pulse.
+func _draw_scout_waves(player_at: Vector2) -> void:
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var foot: Vector2 = player_at + Vector2(0.0, -3.0)
+	for wave in range(2):
+		var phase: float = fmod(now * 0.5 + float(wave) * 0.5, 1.0)
+		var rx: float = lerpf(26.0, 118.0, phase)
+		var alpha: float = (1.0 - phase) * 0.52
+		draw_polyline(_ellipse_pts(foot, rx, rx * 0.44, 40), Color(0.34, 0.96, 0.60, alpha), 2.6, true)
+	var pulse: float = 0.5 + 0.5 * sin(now * 4.0)
+	draw_polyline(_ellipse_pts(foot, 20.0 + 1.6 * pulse, 8.8 + 0.7 * pulse), Color(0.48, 0.98, 0.68, 0.68), 2.2, true)
+	for i in range(4):
+		var theta: float = now * 1.8 + float(i) * (TAU * 0.25)
+		var tick_at: Vector2 = foot + Vector2(cos(theta) * 27.0, sin(theta) * 12.0)
+		draw_circle(tick_at, 2.4, Color(0.75, 1.0, 0.85, 0.90))
+
+# Flight readability: a ground shadow ring that tightens/fades with
+# altitude, a faint vertical guide, and a small ring at body height, so
+# height above the floor is readable for both sword and wing flight.
+func _draw_flight_shadow(player_at: Vector2, altitude: float) -> void:
+	var ratio: float = clampf(altitude / 40.0, 0.0, 1.0)
+	var foot: Vector2 = player_at + Vector2(0.0, -2.0)
+	var rx: float = lerpf(27.0, 18.0, ratio)
+	var shadow_pts: PackedVector2Array = PackedVector2Array()
+	for i in range(24):
+		var theta: float = float(i) * TAU / 24.0
+		shadow_pts.append(foot + Vector2(cos(theta) * rx, sin(theta) * rx * 0.42))
+	draw_colored_polygon(shadow_pts, Color(0.03, 0.06, 0.05, lerpf(0.30, 0.16, ratio)))
+	draw_polyline(_ellipse_pts(foot, rx + 3.0, (rx + 3.0) * 0.42), Color(0.70, 0.93, 0.96, lerpf(0.80, 0.55, ratio)), 2.4, true)
+	var guide_x: float = 21.0
+	var steps: int = 4
+	for i in range(steps):
+		var y0: float = -altitude * float(i) / float(steps)
+		var y1: float = -altitude * (float(i) + 0.55) / float(steps)
+		draw_line(player_at + Vector2(guide_x, y0 - 2.0), player_at + Vector2(guide_x, y1 - 2.0), Color(0.75, 0.94, 0.96, 0.72), 2.0, true)
+	draw_polyline(_ellipse_pts(player_at + Vector2(0.0, -altitude - 2.0), rx * 0.72, rx * 0.30), Color(0.80, 0.96, 0.97, 0.55), 1.8, true)

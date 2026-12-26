@@ -123,7 +123,14 @@ const ENVIRONMENT_V025: Dictionary = {
 	"courtyard_1": "ancestral_hall", "academy_1": "ancestral_hall",
 	"shrine_1": "ancestral_hall_dark", "inn_0": "two_story_inn",
 	"teahouse_0": "two_story_teahouse", "gu_shop_1": "herbal_shop",
-	"smith_0": "herbal_shop_smith"
+	"smith_0": "herbal_shop_smith",
+	# Visual-only props (objects.props in map JSON). They are rendered by
+	# main_controller but never consulted by is_walkable_tile/navigation.
+	"stone_stele": "stone_stele", "stone_lantern": "stone_lantern",
+	"gu_jars": "gu_jars", "fallen_bamboo": "fallen_bamboo",
+	"stream_rocks": "stream_rocks", "market_stall": "market_stall",
+	"market_crates": "market_crates", "beast_bones": "beast_bones",
+	"cliff_wall": "cliff_wall", "fallen_log": "fallen_log"
 }
 
 func uses_environment_v025(name: String) -> bool:

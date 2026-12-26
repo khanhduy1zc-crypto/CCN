@@ -842,6 +842,88 @@
         "kind": "herb",
         "rare": false
       }
+    ],
+    "props": [
+      {
+        "kind": "stone_lantern",
+        "x": 4,
+        "y": 39
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 48,
+        "y": 53
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 31,
+        "y": 45
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 31,
+        "y": 55
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 35,
+        "y": 6
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 73,
+        "y": 33
+      },
+      {
+        "kind": "stone_stele",
+        "x": 33,
+        "y": 65
+      },
+      {
+        "kind": "stone_stele",
+        "x": 41,
+        "y": 53
+      },
+      {
+        "kind": "stone_stele",
+        "x": 43,
+        "y": 45
+      },
+      {
+        "kind": "gu_jars",
+        "x": 41,
+        "y": 17
+      },
+      {
+        "kind": "gu_jars",
+        "x": 27,
+        "y": 33
+      },
+      {
+        "kind": "gu_jars",
+        "x": 41,
+        "y": 35
+      },
+      {
+        "kind": "gu_jars",
+        "x": 54,
+        "y": 35
+      },
+      {
+        "kind": "market_crates",
+        "x": 55,
+        "y": 27
+      },
+      {
+        "kind": "market_crates",
+        "x": 43,
+        "y": 23
+      },
+      {
+        "kind": "fallen_log",
+        "x": 5,
+        "y": 3
+      }
     ]
   },
   "enemySpawns": [],

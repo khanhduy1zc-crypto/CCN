@@ -1044,6 +1044,93 @@
         "kind": "low_bush",
         "traversal_flag": "low"
       }
+    ],
+    "props": [
+      {
+        "kind": "market_stall",
+        "x": 36,
+        "y": 50
+      },
+      {
+        "kind": "market_stall",
+        "x": 55,
+        "y": 36
+      },
+      {
+        "kind": "market_stall",
+        "x": 35,
+        "y": 18
+      },
+      {
+        "kind": "market_stall",
+        "x": 36,
+        "y": 38
+      },
+      {
+        "kind": "market_crates",
+        "x": 27,
+        "y": 38
+      },
+      {
+        "kind": "market_crates",
+        "x": 35,
+        "y": 23
+      },
+      {
+        "kind": "market_crates",
+        "x": 56,
+        "y": 40
+      },
+      {
+        "kind": "market_crates",
+        "x": 55,
+        "y": 25
+      },
+      {
+        "kind": "market_crates",
+        "x": 35,
+        "y": 55
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 38,
+        "y": 43
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 37,
+        "y": 61
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 64,
+        "y": 35
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 11,
+        "y": 35
+      },
+      {
+        "kind": "gu_jars",
+        "x": 60,
+        "y": 51
+      },
+      {
+        "kind": "gu_jars",
+        "x": 44,
+        "y": 62
+      },
+      {
+        "kind": "gu_jars",
+        "x": 44,
+        "y": 21
+      },
+      {
+        "kind": "stone_stele",
+        "x": 26,
+        "y": 33
+      }
     ]
   },
   "enemySpawns": [],

@@ -885,7 +885,74 @@
         "rare": false
       }
     ],
-    "traversal_obstacles": []
+    "traversal_obstacles": [],
+    "props": [
+      {
+        "kind": "cliff_wall",
+        "x": 78,
+        "y": 18
+      },
+      {
+        "kind": "cliff_wall",
+        "x": 76,
+        "y": 43
+      },
+      {
+        "kind": "cliff_wall",
+        "x": 75,
+        "y": 34
+      },
+      {
+        "kind": "cliff_wall",
+        "x": 62,
+        "y": 36
+      },
+      {
+        "kind": "beast_bones",
+        "x": 31,
+        "y": 36
+      },
+      {
+        "kind": "beast_bones",
+        "x": 31,
+        "y": 40
+      },
+      {
+        "kind": "beast_bones",
+        "x": 71,
+        "y": 52
+      },
+      {
+        "kind": "fallen_log",
+        "x": 11,
+        "y": 74
+      },
+      {
+        "kind": "fallen_log",
+        "x": 80,
+        "y": 2
+      },
+      {
+        "kind": "stone_stele",
+        "x": 70,
+        "y": 43
+      },
+      {
+        "kind": "stone_stele",
+        "x": 70,
+        "y": 28
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 44,
+        "y": 46
+      },
+      {
+        "kind": "stone_lantern",
+        "x": 45,
+        "y": 42
+      }
+    ]
   },
   "enemySpawns": [
     {
