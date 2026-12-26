@@ -2,8 +2,8 @@ extends Control
 class_name WorldMapOverlay025
 
 const MAP_RES: int = 220
-const PANEL_MAX_W: float = 780.0
-const PANEL_MAX_H: float = 540.0
+const PANEL_MAX_W: float = 860.0
+const PANEL_MAX_H: float = 680.0
 const StoryQuestsScript: GDScript = preload("res://modules/story_quests.gd")
 
 var game: Node

@@ -22,6 +22,11 @@ var _smokes: Array[Dictionary] = []
 var _chickens: Array[Dictionary] = []
 var _motes: Array[Dictionary] = []
 var _flickers: Array[Dictionary] = []
+var _dogs: Array[Dictionary] = []
+var _cats: Array[Dictionary] = []
+var _birds: Array[Dictionary] = []
+var _butterflies: Array[Dictionary] = []
+var _well_buckets: Array[Dictionary] = []
 
 func build(world: Node3D, mats: Dictionary) -> void:
 	_world = world
@@ -63,6 +68,31 @@ func build(world: Node3D, mats: Dictionary) -> void:
 	_smoke(-16.0, 5.6, 60.0, Color(0.42, 0.40, 0.42), 0.34)
 	_smoke(0.0, 5.4, 72.0, Color(0.94, 0.92, 0.88), 0.24)
 	_smoke(-11.0, 4.6, 71.0, Color(0.92, 0.90, 0.86), 0.22)
+
+	# Academy study courtyard: desks with open books, the Khai Khiếu queue
+	# of standing stones, couplet scrolls, the class drum and moon-orchid
+	# planters (Nguyệt Quang Cổ food) flanking the avenue.
+	_study_desk("StudyDeskWestA", -3.5, 32.4, 0.06)
+	_study_desk("StudyDeskWestB", -3.5, 34.6, -0.05)
+	_study_desk("StudyDeskEast", 3.5, 34.4, -0.08)
+	_khai_khieu_queue()
+	_couplet_scrolls()
+	_academy_drum(6.3, 26.6)
+	_moon_orchid_planter("MoonOrchidPlanterWest", -10.1, 32.8, 0.5)
+	_moon_orchid_planter("MoonOrchidPlanterEast", 10.3, 29.6, -0.5)
+
+	# Daily rounds: shrine incense, the village well, chopping block.
+	_shrine_incense(-11.6, 40.0)
+	_village_well(-6.8, 61.0)
+	_chopping_block(10.3, 53.7)
+
+	# Animals: a dog trotting its plaza round, a cat on the shop crates,
+	# swallows over the academy roof, butterflies over the flower pots.
+	_dog(Color(0.72, 0.52, 0.32))
+	_cat(-8.15, 36.35)
+	_bird_flock(Vector3(0.0, 0.0, 30.0), 5)
+	_butterfly_drift(Vector3(-4.6, 0.0, 28.6), 3)
+	_butterfly_drift(Vector3(0.0, 0.0, 44.0), 3)
 
 	# Small life: chickens by the water jars, pollen over the plaza flowers.
 	_chicken(-6.6, 38.6, 0.0, Color(0.94, 0.90, 0.82))
@@ -236,6 +266,31 @@ func _stall(stall_name: String, x: float, z: float, rot_y: float, cloth_a: Strin
 	_sphere(root, Vector3(-2.25, 0.38, 1.15), 0.46, _mats["plaster_warm"], Vector3(1.0, 0.85, 1.0))
 	_sphere(root, Vector3(-2.15, 0.30, 0.35), 0.38, _mats["cloth_ochre"], Vector3(1.0, 0.85, 1.0))
 	_barrel(batch, Vector3(2.3, 0.0, 0.9), 1.0)
+	# Trader's balance scale swaying at the left front post, abacus and a
+	# stack of paper-wrapped parcels on the counter.
+	var scale_pivot := Node3D.new()
+	scale_pivot.position = Vector3(-1.85, 2.62, 1.62)
+	root.add_child(scale_pivot)
+	var scale_batch := SceneryBatch.new()
+	scale_batch.cylinder(Vector3(0.0, -0.14, 0.0), 0.015, 0.015, 0.28, _mats["wood_dark"], Vector3.ZERO, 5)
+	scale_batch.box(Vector3(0.0, -0.30, 0.0), Vector3(1.15, 0.045, 0.045), _mats["wood_dark"])
+	for sx in [-0.52, 0.52]:
+		scale_batch.cylinder(Vector3(sx, -0.48, 0.0), 0.012, 0.012, 0.34, _mats["wood_dark"], Vector3.ZERO, 5)
+		scale_batch.cylinder(Vector3(sx, -0.68, 0.0), 0.24, 0.13, 0.09, _mats["bronze_lacquer"], Vector3.ZERO, 12)
+	scale_batch.commit(scale_pivot)
+	_sphere(scale_pivot, Vector3(-0.52, -0.60, 0.0), 0.15, _mats["flower_gold"], Vector3(1.0, 0.55, 1.0))
+	_sphere(scale_pivot, Vector3(0.52, -0.60, 0.0), 0.11, _mats["stone_dark"], Vector3(1.0, 0.7, 1.0))
+	_swayers.append({"node": scale_pivot, "phase": x * 2.1, "amp": 0.045, "speed": 1.25})
+	var abacus := SceneryBatch.new()
+	abacus.box(Vector3(0.95, 1.16, 1.28), Vector3(0.72, 0.05, 0.34), _mats["wood_dark"], Vector3(0.0, -0.25, 0.0))
+	for row in range(3):
+		for bead in range(6):
+			var bx := 0.68 + float(bead) * 0.11
+			abacus.cylinder(Vector3(bx, 1.215, 1.19 + float(row) * 0.10), 0.035, 0.035, 0.045, _mats["cloth_red"] if (bead + row) % 3 == 0 else _mats["gold_trim"], Vector3.ZERO, 8)
+	for parcel in range(3):
+		abacus.box(Vector3(-1.62 + float(parcel) * 0.06, 1.24 + float(parcel) * 0.17, 0.42), Vector3(0.52, 0.16, 0.40), _paper if parcel % 2 == 0 else _mats["cloth_jade"], Vector3(0.0, 0.18 * float(parcel - 1), 0.0))
+		abacus.box(Vector3(-1.62 + float(parcel) * 0.06, 1.24 + float(parcel) * 0.17, 0.42), Vector3(0.54, 0.05, 0.08), _paper_red, Vector3(0.0, 0.18 * float(parcel - 1), 0.0))
+	abacus.commit(root)
 	# Hanging sign cloth and lantern at the front corners.
 	batch.box(Vector3(-1.85, 1.95, 1.62), Vector3(0.52, 0.95, 0.05), _paper)
 	batch.box(Vector3(-1.85, 2.22, 1.66), Vector3(0.34, 0.10, 0.02), _paper_red)
@@ -501,6 +556,399 @@ func _pollen(center: Vector3, radius: float, count: int) -> void:
 		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_motes.append({"node": mote, "at": at, "phase": float(i) * 1.71})
 
+
+# Low study desk: open book, ink pot, brush rest, stacked scrolls, stool.
+# Local +z is the student's side; the book faces the academy (-z).
+func _study_desk(desk_name: String, x: float, z: float, rot_y: float) -> void:
+	var root := _root(desk_name, x, z, rot_y)
+	var batch := SceneryBatch.new()
+	batch.box(Vector3(0.0, 0.035, 0.15), Vector3(2.3, 0.07, 1.9), _mats["cloth_indigo"])
+	batch.box(Vector3(0.0, 0.72, 0.0), Vector3(1.7, 0.09, 0.85), _mats["wood"])
+	batch.box(Vector3(0.0, 0.60, 0.0), Vector3(1.5, 0.16, 0.65), _mats["wood_dark"])
+	for sx in [-0.72, 0.72]:
+		for sz in [-0.30, 0.30]:
+			batch.box(Vector3(sx, 0.34, sz), Vector3(0.11, 0.68, 0.11), _mats["wood_dark"])
+	# Open book with ink strokes and a red seal.
+	batch.box(Vector3(-0.16, 0.79, 0.02), Vector3(0.34, 0.025, 0.46), _paper, Vector3(-0.10, 0.0, 0.05))
+	batch.box(Vector3(0.16, 0.79, 0.02), Vector3(0.34, 0.025, 0.46), _paper, Vector3(-0.10, 0.0, -0.05))
+	for i in range(3):
+		batch.box(Vector3(-0.16, 0.815, -0.12 + float(i) * 0.13), Vector3(0.24, 0.008, 0.035), _mats["wood_dark"])
+		batch.box(Vector3(0.16, 0.815, -0.12 + float(i) * 0.13), Vector3(0.24, 0.008, 0.035), _mats["wood_dark"])
+	batch.box(Vector3(0.26, 0.82, 0.16), Vector3(0.07, 0.01, 0.07), _paper_red)
+	# Ink pot, brush on its rest, rolled scrolls tied with red cord.
+	batch.cylinder(Vector3(0.58, 0.80, -0.18), 0.085, 0.10, 0.09, _mats["stone_dark"], Vector3.ZERO, 10)
+	batch.cylinder(Vector3(0.58, 0.85, -0.18), 0.062, 0.062, 0.02, _mats["wood_dark"], Vector3.ZERO, 10)
+	batch.cylinder(Vector3(0.55, 0.80, 0.16), 0.016, 0.020, 0.42, _mats["wood_dark"], Vector3(PI * 0.5, 0.0, 0.25), 6)
+	for i in range(3):
+		var sy := 0.80 + float(i) * 0.085
+		batch.cylinder(Vector3(-0.60, sy, -0.16 + float(i % 2) * 0.10), 0.042, 0.042, 0.58, _paper, Vector3(0.0, 0.0, PI * 0.5), 9)
+		batch.cylinder(Vector3(-0.60, sy, -0.16 + float(i % 2) * 0.10), 0.047, 0.047, 0.06, _paper_red, Vector3(0.0, 0.0, PI * 0.5), 9)
+	# Stool behind the desk and a book satchel on the mat.
+	batch.cylinder(Vector3(0.0, 0.46, 0.85), 0.36, 0.36, 0.08, _mats["wood"], Vector3.ZERO, 12)
+	batch.cylinder(Vector3(0.0, 0.22, 0.85), 0.10, 0.20, 0.44, _mats["wood_dark"], Vector3.ZERO, 10)
+	batch.box(Vector3(0.78, 0.24, 0.72), Vector3(0.46, 0.42, 0.30), _mats["cloth_jade"], Vector3(0.0, 0.4, 0.0))
+	batch.box(Vector3(0.78, 0.47, 0.72), Vector3(0.48, 0.06, 0.32), _mats["cloth_ochre"], Vector3(0.0, 0.4, 0.0))
+	batch.commit(root)
+
+# Flat standing stones where fifteen-year-olds queue for Khai Khiếu,
+# each with a small name tablet on a post.
+func _khai_khieu_queue() -> void:
+	var root := Node3D.new()
+	root.name = "KhaiKhieuQueue"
+	add_child(root)
+	var batch := SceneryBatch.new()
+	for i in range(4):
+		var qz := 29.2 + float(i) * 1.55
+		var gy := _ground_y(2.25, qz)
+		batch.cylinder(Vector3(2.25, gy + 0.045, qz), 0.52, 0.60, 0.09, _mats["stone"], Vector3.ZERO, 16)
+		batch.cylinder(Vector3(2.25, gy + 0.10, qz), 0.40, 0.40, 0.025, _mats["pool_jade"], Vector3.ZERO, 16)
+		batch.cylinder(Vector3(2.25, gy + 0.115, qz), 0.15, 0.15, 0.03, _mats["gold_trim"], Vector3.ZERO, 12)
+		batch.cylinder(Vector3(3.05, gy + 0.42, qz), 0.045, 0.055, 0.84, _mats["wood_dark"], Vector3.ZERO, 7)
+		batch.box(Vector3(3.05, gy + 0.98, qz), Vector3(0.34, 0.46, 0.05), _paper, Vector3(0.0, -0.35, 0.0))
+		batch.box(Vector3(3.05, gy + 1.10, qz + 0.03), Vector3(0.20, 0.07, 0.02), _paper_red, Vector3(0.0, -0.35, 0.0))
+		batch.box(Vector3(3.05, gy + 0.92, qz + 0.03), Vector3(0.20, 0.07, 0.02), _mats["wood_dark"], Vector3(0.0, -0.35, 0.0))
+	batch.commit(root)
+
+# Red couplet scrolls on poles framing the academy steps.
+func _couplet_scrolls() -> void:
+	var root := Node3D.new()
+	root.name = "CoupletScrolls"
+	add_child(root)
+	for side in [-1.0, 1.0]:
+		var px: float = side * 3.1
+		var pz := 26.3
+		var gy := _ground_y(px, pz)
+		var batch := SceneryBatch.new()
+		batch.cylinder(Vector3(px, gy + 0.18, pz), 0.30, 0.38, 0.36, _mats["stone_dark"], Vector3.ZERO, 10)
+		batch.cylinder(Vector3(px, gy + 1.95, pz), 0.07, 0.09, 3.9, _mats["pillar_red"], Vector3.ZERO, 8)
+		batch.box(Vector3(px, gy + 3.92, pz), Vector3(0.95, 0.10, 0.12), _mats["wood_dark"])
+		batch.commit(root)
+		_sphere(root, Vector3(px, gy + 4.06, pz), 0.11, _mats["gold_trim"])
+		var cloth := Node3D.new()
+		cloth.position = Vector3(px, gy + 3.86, pz)
+		root.add_child(cloth)
+		var cloth_batch := SceneryBatch.new()
+		cloth_batch.box(Vector3(0.0, -1.25, 0.0), Vector3(0.72, 2.5, 0.045), _paper_red)
+		cloth_batch.box(Vector3(0.0, -0.14, 0.03), Vector3(0.72, 0.16, 0.02), _mats["gold_trim"])
+		cloth_batch.box(Vector3(0.0, -2.36, 0.03), Vector3(0.72, 0.16, 0.02), _mats["gold_trim"])
+		for i in range(4):
+			cloth_batch.box(Vector3(0.0, -0.62 - float(i) * 0.46, 0.035), Vector3(0.34, 0.34, 0.02), _paper, Vector3(0.0, 0.0, PI * 0.25))
+		cloth_batch.commit(cloth)
+		_swayers.append({"node": cloth, "phase": px * 1.7, "amp": 0.04, "speed": 1.5})
+
+# The academy class drum on a lacquered stand, sticks resting on top.
+func _academy_drum(x: float, z: float) -> void:
+	var root := _root("AcademyDrum", x, z, -0.5)
+	var batch := SceneryBatch.new()
+	for sx in [-0.62, 0.62]:
+		batch.box(Vector3(sx, 0.45, 0.0), Vector3(0.14, 0.95, 0.80), _mats["pillar_red"], Vector3(0.0, 0.0, sx * 0.18))
+		batch.box(Vector3(sx, 0.06, 0.0), Vector3(0.34, 0.12, 1.05), _mats["wood_dark"])
+	batch.box(Vector3(0.0, 0.30, 0.0), Vector3(1.45, 0.12, 0.14), _mats["wood_dark"])
+	batch.cylinder(Vector3(0.0, 1.28, 0.0), 0.78, 0.78, 0.62, _mats["cloth_red"], Vector3(PI * 0.5, 0.0, 0.0), 20)
+	batch.cylinder(Vector3(0.0, 1.28, 0.325), 0.70, 0.70, 0.045, _paper, Vector3(PI * 0.5, 0.0, 0.0), 20)
+	batch.cylinder(Vector3(0.0, 1.28, -0.325), 0.70, 0.70, 0.045, _paper, Vector3(PI * 0.5, 0.0, 0.0), 20)
+	batch.cylinder(Vector3(0.0, 1.28, 0.30), 0.80, 0.80, 0.07, _mats["gold_trim"], Vector3(PI * 0.5, 0.0, 0.0), 20)
+	for i in range(10):
+		var a := float(i) * TAU / 10.0
+		batch.cylinder(Vector3(cos(a) * 0.62, 1.28 + sin(a) * 0.62, 0.36), 0.045, 0.045, 0.05, _mats["gold_trim"], Vector3(PI * 0.5, 0.0, 0.0), 8)
+	for sx in [-0.28, 0.28]:
+		batch.cylinder(Vector3(sx, 2.12, 0.10), 0.030, 0.038, 0.62, _mats["wood"], Vector3(1.25, 0.0, sx * 0.7), 7)
+	batch.commit(root)
+
+# Crescent planter of moon orchids: pale glowing blooms the clan grows
+# to feed its Nguyệt Quang Cổ, with a small carved sign.
+func _moon_orchid_planter(planter_name: String, x: float, z: float, rot_y: float) -> void:
+	var root := _root(planter_name, x, z, rot_y)
+	var batch := SceneryBatch.new()
+	for i in range(9):
+		var a := -1.15 + float(i) * 0.29
+		var px := sin(a) * 1.55
+		var pz := (1.0 - cos(a)) * 1.15
+		batch.box(Vector3(px, 0.26, pz), Vector3(0.52, 0.52, 0.42), _mats["stone"], Vector3(0.0, -a, 0.0))
+		batch.box(Vector3(px, 0.55, pz), Vector3(0.56, 0.09, 0.46), _mats["stone_dark"], Vector3(0.0, -a, 0.0))
+	batch.cylinder(Vector3(0.0, 0.10, 0.55), 1.15, 1.30, 0.20, _mats["wood_dark"], Vector3.ZERO, 16)
+	# Sign post with a moon disc.
+	batch.cylinder(Vector3(1.55, 0.55, 0.95), 0.05, 0.06, 1.1, _mats["wood_dark"], Vector3.ZERO, 7)
+	batch.box(Vector3(1.55, 1.22, 0.95), Vector3(0.62, 0.42, 0.05), _mats["wood"], Vector3(0.0, -0.4, 0.0))
+	batch.commit(root)
+	_sphere(root, Vector3(1.55, 1.22, 1.0), 0.13, _mats["window_warm"], Vector3(1.0, 1.0, 0.35))
+	for i in range(11):
+		var a := -1.05 + float(i) * 0.21
+		var px := sin(a) * 1.50
+		var pz := (1.0 - cos(a)) * 1.12 + 0.05
+		var stem := SceneryBatch.new()
+		stem.cylinder(Vector3(px, 0.85, pz), 0.022, 0.030, 0.62, _mats["bamboo_leaf"], Vector3(0.12 * sin(a * 3.0), 0.0, 0.12 * cos(a * 2.0)), 6)
+		stem.commit(root)
+		_sphere(root, Vector3(px, 0.62, pz), 0.24, _mats["broad_leaf"], Vector3(1.0, 0.55, 1.0))
+		var bloom := _sphere(root, Vector3(px + 0.08 * sin(a * 4.0), 1.22 + 0.07 * cos(a * 5.0), pz), 0.115, _mats["window_warm"], Vector3(1.0, 0.8, 1.0))
+		bloom.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sphere(root, Vector3(px - 0.14, 1.05, pz + 0.08), 0.07, _paper, Vector3(1.0, 0.8, 1.0))
+	_omni(root, Vector3(0.0, 1.5, 0.4), Color(1.0, 0.85, 0.55), 5.0, 0.32, true)
+	_pollen(Vector3(x, 0.0, z + 0.4), 1.8, 4)
+
+# Bronze incense burner before the shrine: tripod, ash, incense sticks,
+# fruit offerings and thin smoke wisps.
+func _shrine_incense(x: float, z: float) -> void:
+	var root := _root("ShrineIncense", x, z, PI * 0.5)
+	var batch := SceneryBatch.new()
+	batch.box(Vector3(0.0, 0.04, 0.0), Vector3(2.6, 0.08, 1.7), _mats["stone"])
+	batch.cylinder(Vector3(0.0, 0.78, 0.0), 0.62, 0.42, 0.55, _mats["bronze_lacquer"], Vector3.ZERO, 16)
+	batch.cylinder(Vector3(0.0, 1.08, 0.0), 0.66, 0.66, 0.09, _mats["gold_trim"], Vector3.ZERO, 16)
+	batch.cylinder(Vector3(0.0, 1.10, 0.0), 0.56, 0.56, 0.05, _mats["plaster_warm"], Vector3.ZERO, 16)
+	for i in range(3):
+		var a := float(i) * TAU / 3.0 + 0.5
+		batch.cylinder(Vector3(cos(a) * 0.38, 0.28, sin(a) * 0.38), 0.06, 0.08, 0.56, _mats["bronze_lacquer"], Vector3(sin(a) * 0.22, 0.0, -cos(a) * 0.22), 8)
+	for sx in [-0.78, 0.78]:
+		batch.cylinder(Vector3(sx, 1.02, 0.0), 0.07, 0.09, 0.42, _mats["bronze_lacquer"], Vector3(0.0, 0.0, sx * 0.8), 8)
+	# Offering table with fruit pyramid and two candle cups.
+	batch.box(Vector3(0.0, 0.52, 1.05), Vector3(1.7, 0.09, 0.62), _mats["pillar_red"])
+	for sx in [-0.72, 0.72]:
+		batch.box(Vector3(sx, 0.26, 1.05), Vector3(0.11, 0.52, 0.50), _mats["wood_dark"])
+	batch.cylinder(Vector3(0.0, 0.62, 1.05), 0.42, 0.26, 0.12, _mats["ceramic"], Vector3.ZERO, 14)
+	for sx in [-0.62, 0.62]:
+		batch.cylinder(Vector3(sx, 0.66, 1.05), 0.09, 0.07, 0.20, _paper_red, Vector3.ZERO, 10)
+	batch.commit(root)
+	for i in range(7):
+		var a := float(i) * TAU / 7.0
+		_sphere(root, Vector3(cos(a) * 0.24, 0.78, 1.05 + sin(a) * 0.18), 0.115, _mats["flower_gold"] if i % 2 == 0 else _mats["cloth_red"])
+	_sphere(root, Vector3(0.0, 0.95, 1.05), 0.12, _mats["flower_gold"])
+	for sx in [-0.62, 0.62]:
+		var flame := _sphere(root, Vector3(sx, 0.84, 1.05), 0.055, _mats["fire_glow"], Vector3(0.8, 1.5, 0.8))
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_omni(root, Vector3(0.0, 1.1, 0.6), Color(1.0, 0.62, 0.28), 4.5, 0.36, true)
+	# Incense sticks with glowing tips and drifting smoke.
+	var sticks := SceneryBatch.new()
+	for i in range(9):
+		var a := float(i) * 2.4
+		var r := 0.10 + 0.30 * fmod(float(i) * 0.37, 1.0)
+		var at := Vector3(cos(a) * r, 1.32, sin(a) * r)
+		sticks.cylinder(at, 0.011, 0.013, 0.46, _paper_red, Vector3(0.10 * cos(a), 0.0, 0.10 * sin(a)), 5)
+	sticks.commit(root)
+	_smoke_at(root, Vector3(0.0, 1.62, 0.0), Color(0.88, 0.90, 0.94), 0.26, 1.7, 0.16)
+
+# Stone village well: ring wall, posts, tiled cap, windlass and a bucket
+# that slowly rises and dips on its rope.
+func _village_well(x: float, z: float) -> void:
+	var root := _root("VillageWell", x, z, 0.35)
+	var batch := SceneryBatch.new()
+	batch.cylinder(Vector3(0.0, 0.06, 0.0), 1.45, 1.60, 0.12, _mats["stone"], Vector3.ZERO, 18)
+	batch.cylinder(Vector3(0.0, 0.52, 0.0), 1.02, 1.14, 0.92, _mats["stone_dark"], Vector3.ZERO, 18)
+	batch.cylinder(Vector3(0.0, 1.02, 0.0), 1.10, 1.10, 0.12, _mats["stone"], Vector3.ZERO, 18)
+	batch.cylinder(Vector3(0.0, 0.96, 0.0), 0.88, 0.88, 0.06, _mats["pool_jade"], Vector3.ZERO, 18)
+	for sx in [-1.18, 1.18]:
+		batch.cylinder(Vector3(sx, 1.35, 0.0), 0.09, 0.11, 2.7, _mats["wood_dark"], Vector3.ZERO, 8)
+		batch.box(Vector3(sx, 0.16, 0.0), Vector3(0.42, 0.32, 0.42), _mats["stone_dark"])
+	batch.cylinder(Vector3(0.0, 2.42, 0.0), 0.11, 0.11, 2.5, _mats["wood"], Vector3(0.0, 0.0, PI * 0.5), 10)
+	batch.cylinder(Vector3(0.0, 2.42, 0.0), 0.16, 0.16, 0.55, _mats["wood_dark"], Vector3(0.0, 0.0, PI * 0.5), 10)
+	# Crank handle on the east post.
+	batch.box(Vector3(1.42, 2.42, 0.22), Vector3(0.07, 0.07, 0.48), _mats["wood_dark"])
+	batch.cylinder(Vector3(1.42, 2.42, 0.48), 0.035, 0.035, 0.30, _mats["wood"], Vector3(0.0, 0.0, PI * 0.5), 7)
+	# Little tiled cap over the windlass.
+	batch.box(Vector3(0.0, 3.06, -0.52), Vector3(3.1, 0.09, 1.35), _mats["roof_jade"], Vector3(0.42, 0.0, 0.0))
+	batch.box(Vector3(0.0, 3.06, 0.52), Vector3(3.1, 0.09, 1.35), _mats["roof_jade"], Vector3(-0.42, 0.0, 0.0))
+	batch.box(Vector3(0.0, 3.34, 0.0), Vector3(3.2, 0.12, 0.24), _mats["gold_trim"])
+	batch.commit(root)
+	# Hanging bucket on its rope, animated in _process.
+	var bucket := Node3D.new()
+	bucket.name = "WellBucket"
+	bucket.position = Vector3(0.0, 1.55, 0.0)
+	root.add_child(bucket)
+	var bucket_batch := SceneryBatch.new()
+	bucket_batch.cylinder(Vector3(0.0, 0.44, 0.0), 0.018, 0.018, 0.88, _mats["wood_dark"], Vector3.ZERO, 5)
+	bucket_batch.cylinder(Vector3(0.0, -0.22, 0.0), 0.30, 0.23, 0.48, _mats["wood"], Vector3.ZERO, 12)
+	bucket_batch.cylinder(Vector3(0.0, -0.05, 0.0), 0.315, 0.315, 0.05, _mats["wood_dark"], Vector3.ZERO, 12)
+	bucket_batch.cylinder(Vector3(0.0, -0.40, 0.0), 0.27, 0.27, 0.05, _mats["wood_dark"], Vector3.ZERO, 12)
+	bucket_batch.cylinder(Vector3(0.0, 0.0, 0.0), 0.26, 0.26, 0.03, _mats["pool_jade"], Vector3.ZERO, 12)
+	bucket_batch.commit(bucket)
+	_well_buckets.append({"node": bucket, "phase": x})
+	# A spare bucket and dipper resting on the rim stones.
+	var spare := SceneryBatch.new()
+	spare.cylinder(Vector3(1.55, 0.26, 0.85), 0.32, 0.25, 0.52, _mats["wood"], Vector3.ZERO, 12)
+	spare.cylinder(Vector3(1.55, 0.50, 0.85), 0.28, 0.28, 0.03, _mats["pool_jade"], Vector3.ZERO, 12)
+	spare.commit(root)
+
+# Chopping block with an axe left in the log and split firewood.
+func _chopping_block(x: float, z: float) -> void:
+	var root := _root("ChoppingBlock", x, z, 0.6)
+	var batch := SceneryBatch.new()
+	batch.cylinder(Vector3(0.0, 0.30, 0.0), 0.52, 0.58, 0.60, _mats["wood_dark"], Vector3.ZERO, 14)
+	batch.cylinder(Vector3(0.0, 0.62, 0.0), 0.50, 0.50, 0.05, _mats["plaster_warm"], Vector3.ZERO, 14)
+	batch.cylinder(Vector3(0.05, 0.85, 0.0), 0.30, 0.32, 0.42, _mats["wood"], Vector3.ZERO, 12)
+	batch.cylinder(Vector3(0.05, 1.07, 0.0), 0.29, 0.29, 0.04, _mats["plaster_warm"], Vector3.ZERO, 12)
+	# Axe buried in the log, handle leaning toward the camera.
+	batch.cylinder(Vector3(0.22, 1.42, 0.18), 0.035, 0.045, 0.95, _mats["wood"], Vector3(0.55, 0.0, -0.35), 7)
+	batch.box(Vector3(0.10, 1.12, 0.05), Vector3(0.10, 0.24, 0.34), _mats["stone_dark"], Vector3(0.2, 0.0, -0.2))
+	for i in range(5):
+		var a := float(i) * 1.35 + 0.4
+		var lx := cos(a) * 0.95
+		var lz := sin(a) * 0.85
+		batch.cylinder(Vector3(lx, 0.16, lz), 0.14, 0.14, 0.78, _mats["wood"], Vector3(PI * 0.5, a, 0.0), 9)
+		batch.box(Vector3(lx * 0.82, 0.10, lz * 0.82), Vector3(0.20, 0.12, 0.42), _mats["plaster_warm"], Vector3(0.0, a + 0.5, 0.0))
+	batch.commit(root)
+
+# Village dog trotting an ellipse round the plaza monument, tail up.
+func _dog(tint: Color) -> void:
+	var root := Node3D.new()
+	root.name = "VillageDog"
+	add_child(root)
+	var body_mat: Material = WuxiaStyleScript.make_wuxia_prop_material(tint, "plaster", 0.9)
+	var cream: Material = WuxiaStyleScript.make_wuxia_prop_material(Color(0.94, 0.88, 0.76), "plaster", 0.9)
+	_sphere(root, Vector3(0.0, 0.52, 0.0), 0.34, body_mat, Vector3(0.82, 0.82, 1.35))
+	_sphere(root, Vector3(0.0, 0.44, 0.18), 0.27, cream, Vector3(0.78, 0.72, 1.1))
+	var head := Node3D.new()
+	head.position = Vector3(0.0, 0.72, 0.48)
+	root.add_child(head)
+	_sphere(head, Vector3.ZERO, 0.21, body_mat, Vector3(0.9, 0.9, 1.0))
+	_sphere(head, Vector3(0.0, -0.06, 0.20), 0.12, cream, Vector3(0.75, 0.65, 1.15))
+	_sphere(head, Vector3(0.0, -0.02, 0.34), 0.045, _mats["wood_dark"])
+	for sx in [-0.13, 0.13]:
+		var ear := MeshInstance3D.new()
+		var ear_mesh := CylinderMesh.new()
+		ear_mesh.top_radius = 0.015
+		ear_mesh.bottom_radius = 0.085
+		ear_mesh.height = 0.26
+		ear_mesh.radial_segments = 7
+		ear.mesh = ear_mesh
+		ear.material_override = body_mat
+		ear.position = Vector3(sx, 0.20, -0.02)
+		ear.rotation.z = -sx * 1.6
+		head.add_child(ear)
+		_sphere(head, Vector3(sx * 0.62, 0.05, 0.17), 0.032, _mats["wood_dark"])
+	var collar := SceneryBatch.new()
+	collar.cylinder(Vector3(0.0, 0.64, 0.40), 0.20, 0.20, 0.09, _paper_red, Vector3(0.5, 0.0, 0.0), 12)
+	collar.commit(root)
+	_sphere(root, Vector3(0.0, 0.48, 0.58), 0.05, _mats["gold_trim"])
+	var tail := Node3D.new()
+	tail.position = Vector3(0.0, 0.62, -0.44)
+	root.add_child(tail)
+	var tail_mesh := MeshInstance3D.new()
+	var tail_cyl := CylinderMesh.new()
+	tail_cyl.top_radius = 0.035
+	tail_cyl.bottom_radius = 0.065
+	tail_cyl.height = 0.52
+	tail_cyl.radial_segments = 7
+	tail_mesh.mesh = tail_cyl
+	tail_mesh.material_override = body_mat
+	tail_mesh.position = Vector3(0.0, 0.20, -0.10)
+	tail_mesh.rotation.x = -0.65
+	tail.add_child(tail_mesh)
+	_sphere(tail, Vector3(0.0, 0.42, -0.26), 0.075, cream)
+	var legs: Array[Node3D] = []
+	for leg_pos in [Vector3(-0.16, 0.42, 0.30), Vector3(0.16, 0.42, 0.30), Vector3(-0.16, 0.42, -0.32), Vector3(0.16, 0.42, -0.32)]:
+		var leg := Node3D.new()
+		leg.position = leg_pos
+		root.add_child(leg)
+		var leg_batch := SceneryBatch.new()
+		leg_batch.cylinder(Vector3(0.0, -0.20, 0.0), 0.055, 0.045, 0.42, body_mat, Vector3.ZERO, 7)
+		leg_batch.box(Vector3(0.0, -0.42, 0.05), Vector3(0.11, 0.07, 0.20), cream)
+		leg_batch.commit(leg)
+		legs.append(leg)
+	_dogs.append({"node": root, "head": head, "tail": tail, "legs": legs, "phase": 0.7})
+
+# Cat sitting on the shop crates, tail curling, ears twitching.
+func _cat(x: float, z: float) -> void:
+	var root := _root("VillageCat", x, z, -0.7)
+	root.position.y += 1.42
+	var fur: Material = WuxiaStyleScript.make_wuxia_prop_material(Color(0.88, 0.62, 0.34), "plaster", 0.9)
+	var cream: Material = WuxiaStyleScript.make_wuxia_prop_material(Color(0.96, 0.90, 0.80), "plaster", 0.9)
+	_sphere(root, Vector3(0.0, 0.30, -0.05), 0.27, fur, Vector3(0.9, 1.15, 0.95))
+	_sphere(root, Vector3(0.0, 0.26, 0.14), 0.19, cream, Vector3(0.8, 1.05, 0.7))
+	var head := Node3D.new()
+	head.position = Vector3(0.0, 0.68, 0.06)
+	root.add_child(head)
+	_sphere(head, Vector3.ZERO, 0.19, fur)
+	for sx in [-0.11, 0.11]:
+		var ear := MeshInstance3D.new()
+		var ear_mesh := CylinderMesh.new()
+		ear_mesh.top_radius = 0.01
+		ear_mesh.bottom_radius = 0.075
+		ear_mesh.height = 0.20
+		ear_mesh.radial_segments = 6
+		ear.mesh = ear_mesh
+		ear.material_override = fur
+		ear.position = Vector3(sx, 0.18, 0.0)
+		ear.rotation.z = -sx * 1.4
+		head.add_child(ear)
+		_sphere(head, Vector3(sx * 0.55, 0.03, 0.16), 0.030, _mats["wood_dark"])
+	_sphere(head, Vector3(0.0, -0.05, 0.17), 0.035, _paper_red, Vector3(1.0, 0.7, 0.7))
+	var paws := SceneryBatch.new()
+	for sx in [-0.11, 0.11]:
+		paws.cylinder(Vector3(sx, 0.16, 0.20), 0.05, 0.055, 0.34, fur, Vector3.ZERO, 7)
+		paws.box(Vector3(sx, 0.025, 0.28), Vector3(0.11, 0.05, 0.20), cream)
+	paws.commit(root)
+	var tail := Node3D.new()
+	tail.position = Vector3(0.22, 0.10, -0.18)
+	root.add_child(tail)
+	var tail_batch := SceneryBatch.new()
+	tail_batch.cylinder(Vector3(0.10, 0.10, -0.08), 0.040, 0.052, 0.55, fur, Vector3(0.5, 0.0, -0.7), 7)
+	tail_batch.commit(tail)
+	_sphere(tail, Vector3(0.30, 0.34, -0.20), 0.065, cream)
+	_cats.append({"node": root, "head": head, "tail": tail, "phase": 1.9})
+
+# Swallows circling over the academy roof, wings flapping.
+func _bird_flock(center: Vector3, count: int) -> void:
+	var holder := Node3D.new()
+	holder.name = "AcademyBirds"
+	add_child(holder)
+	var dark: Material = WuxiaStyleScript.make_wuxia_prop_material(Color(0.16, 0.20, 0.30), "plaster", 0.85)
+	for i in range(count):
+		var bird := Node3D.new()
+		holder.add_child(bird)
+		_sphere(bird, Vector3.ZERO, 0.16, dark, Vector3(0.8, 0.75, 1.5))
+		_sphere(bird, Vector3(0.0, -0.04, 0.05), 0.10, _paper, Vector3(0.75, 0.6, 1.3))
+		var beak := MeshInstance3D.new()
+		var beak_mesh := CylinderMesh.new()
+		beak_mesh.top_radius = 0.008
+		beak_mesh.bottom_radius = 0.035
+		beak_mesh.height = 0.14
+		beak_mesh.radial_segments = 6
+		beak.mesh = beak_mesh
+		beak.material_override = _mats["cloth_ochre"]
+		beak.position = Vector3(0.0, 0.02, 0.26)
+		beak.rotation.x = PI * 0.5
+		bird.add_child(beak)
+		var wings: Array[Node3D] = []
+		for side in [-1.0, 1.0]:
+			var wing := Node3D.new()
+			wing.position = Vector3(side * 0.08, 0.05, 0.0)
+			bird.add_child(wing)
+			var wing_batch := SceneryBatch.new()
+			wing_batch.box(Vector3(side * 0.42, 0.0, -0.04), Vector3(0.84, 0.025, 0.30), dark, Vector3(0.0, side * 0.35, 0.0))
+			wing_batch.commit(wing)
+			wings.append(wing)
+		var tail_batch := SceneryBatch.new()
+		tail_batch.box(Vector3(0.0, 0.0, -0.30), Vector3(0.20, 0.025, 0.26), dark)
+		tail_batch.commit(bird)
+		_birds.append({
+			"node": bird, "wings": wings, "center": center,
+			"radius": 7.0 + float(i) * 1.3, "height": 6.6 + float(i % 3) * 0.9,
+			"speed": 0.16 + float(i) * 0.022, "phase": float(i) * 1.37,
+		})
+
+# Butterflies drifting over flower pots, wings beating.
+func _butterfly_drift(center: Vector3, count: int) -> void:
+	var holder := Node3D.new()
+	holder.name = "Butterflies"
+	add_child(holder)
+	for i in range(count):
+		var fly := Node3D.new()
+		holder.add_child(fly)
+		var body_batch := SceneryBatch.new()
+		body_batch.cylinder(Vector3.ZERO, 0.025, 0.035, 0.30, _mats["wood_dark"], Vector3(PI * 0.5, 0.0, 0.0), 6)
+		body_batch.commit(fly)
+		var wing_mat: Material = _mats["flower_plum"] if i % 2 == 0 else _mats["flower_gold"]
+		var wings: Array[Node3D] = []
+		for side in [-1.0, 1.0]:
+			var wing := Node3D.new()
+			fly.add_child(wing)
+			_sphere(wing, Vector3(side * 0.21, 0.02, 0.05), 0.20, wing_mat, Vector3(1.25, 0.16, 0.95))
+			_sphere(wing, Vector3(side * 0.17, 0.01, -0.17), 0.15, wing_mat, Vector3(1.15, 0.16, 0.9))
+			wings.append(wing)
+		_butterflies.append({
+			"node": fly, "wings": wings, "center": center,
+			"phase": float(i) * 2.13 + center.x,
+		})
+
 func _process(delta: float) -> void:
 	_time += delta
 	for entry in _swayers:
@@ -540,6 +988,71 @@ func _process(delta: float) -> void:
 			var at: Vector3 = entry["at"]
 			var phase := float(entry["phase"])
 			mote.position = at + Vector3(sin(_time * 0.5 + phase) * 0.8, sin(_time * 0.9 + phase * 1.4) * 0.35, cos(_time * 0.4 + phase) * 0.8)
+	for entry in _dogs:
+		var dog: Node3D = entry["node"]
+		if not is_instance_valid(dog):
+			continue
+		var dphase := float(entry["phase"])
+		# Trot an ellipse round the plaza monument, pausing to sniff.
+		var ang := _time * 0.14 + dphase
+		var dx := cos(ang) * 5.9
+		var dz := 43.6 + sin(ang) * 4.3
+		var trot := 0.5 + 0.5 * sin(_time * 0.45 + dphase)
+		dog.position = Vector3(dx, _ground_y(dx, dz) + absf(sin(_time * 6.2)) * 0.045 * trot, dz)
+		dog.rotation.y = atan2(-sin(ang) * 5.9, cos(ang) * 4.3)
+		var legs: Array = entry["legs"]
+		for li in range(legs.size()):
+			var leg: Node3D = legs[li]
+			leg.rotation.x = sin(_time * 6.2 + float(li % 2) * PI + float(li / 2) * 0.7) * 0.55 * trot
+		var dog_head: Node3D = entry["head"]
+		dog_head.rotation.x = 0.35 * (1.0 - trot) + 0.06 * sin(_time * 6.2)
+		var dog_tail: Node3D = entry["tail"]
+		dog_tail.rotation.y = 0.55 * sin(_time * 7.5)
+	for entry in _cats:
+		var cat_head: Node3D = entry["head"]
+		if is_instance_valid(cat_head):
+			var cphase := float(entry["phase"])
+			cat_head.rotation.y = 0.55 * sin(_time * 0.42 + cphase)
+			cat_head.rotation.x = 0.10 * sin(_time * 0.9 + cphase)
+			var cat_tail: Node3D = entry["tail"]
+			cat_tail.rotation.y = 0.35 * sin(_time * 1.6 + cphase)
+	for entry in _birds:
+		var bird: Node3D = entry["node"]
+		if not is_instance_valid(bird):
+			continue
+		var bphase := float(entry["phase"])
+		var bang := _time * float(entry["speed"]) + bphase
+		var bcenter: Vector3 = entry["center"]
+		var brad := float(entry["radius"])
+		var bx := bcenter.x + cos(bang) * brad
+		var bz := bcenter.z + sin(bang) * brad * 0.72
+		bird.position = Vector3(bx, _ground_y(bcenter.x, bcenter.z) + float(entry["height"]) + sin(_time * 0.8 + bphase) * 0.55, bz)
+		bird.rotation.y = atan2(-sin(bang), cos(bang) * 0.72)
+		bird.rotation.z = 0.28
+		var flap := sin(_time * 9.0 + bphase * 3.0) * (0.25 + 0.55 * maxf(0.0, sin(_time * 0.7 + bphase)))
+		var bwings: Array = entry["wings"]
+		(bwings[0] as Node3D).rotation.z = flap
+		(bwings[1] as Node3D).rotation.z = -flap
+	for entry in _butterflies:
+		var fly: Node3D = entry["node"]
+		if not is_instance_valid(fly):
+			continue
+		var fphase := float(entry["phase"])
+		var fcenter: Vector3 = entry["center"]
+		var fx := fcenter.x + sin(_time * 0.55 + fphase) * 2.1 + sin(_time * 1.7 + fphase) * 0.35
+		var fz := fcenter.z + cos(_time * 0.42 + fphase * 1.3) * 1.7
+		fly.position = Vector3(fx, _ground_y(fx, fz) + 1.25 + 0.38 * sin(_time * 1.9 + fphase), fz)
+		fly.rotation.y = atan2(cos(_time * 0.55 + fphase), -sin(_time * 0.42 + fphase * 1.3))
+		var beat := 0.25 + 0.85 * absf(sin(_time * 11.0 + fphase * 4.0))
+		var fwings: Array = entry["wings"]
+		(fwings[0] as Node3D).rotation.z = beat
+		(fwings[1] as Node3D).rotation.z = -beat
+	for entry in _well_buckets:
+		var bucket: Node3D = entry["node"]
+		if is_instance_valid(bucket):
+			var wphase := float(entry["phase"])
+			bucket.position.y = 1.55 + 0.34 * sin(_time * 0.38 + wphase)
+			bucket.rotation.z = 0.06 * sin(_time * 1.1 + wphase)
 	for entry in _flickers:
 		var light: OmniLight3D = entry["light"]
 		if is_instance_valid(light):

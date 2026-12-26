@@ -61,7 +61,9 @@ try {
         "res://tests/gu_skills_vfx_runtime.gd",
         "res://tests/qa_playtest_runtime.gd",
         "res://tests/village_life_runtime.gd",
-        "res://tests/thanh_mao_expansion_runtime.gd"
+        "res://tests/thanh_mao_expansion_runtime.gd",
+        "res://tests/loop2_qa_regressions_runtime.gd",
+        "res://tests/loop2_vfx_caps_runtime.gd"
     )
     foreach ($script in $SmokeScripts) {
         $localPath = $script -replace "^res://", ""

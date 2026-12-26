@@ -223,6 +223,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					"Nghe nói lang triều sắp động, Thiết Bì Trư Vương ở Ngoại Trại và Cuồng Lang Vương dưới chân núi đều hung hãn khác thường.",
 					guide
 				],
+				"rumor": "Tuần sơn báo: lang đàn tụ ở phía tây dưới chân núi, Trư Vương chiếm bãi đất phía đông. Ra khỏi trại nhớ mang theo Thảo Mộc Cổ và giữ chân nguyên cho Nguyệt Quang.",
 				"options": [
 					{"id": "rumor", "label": "Hỏi tình hình tuần sơn"},
 					{"id": "close", "label": "Rời đi"}
@@ -235,6 +236,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					"Vệt đỏ vừa hiện thì né ngang. Đợi nó giơ chân giậm đất, bắn Nguyệt Quang trúng mình nó rồi xông vào đánh!",
 					guide
 				],
+				"rumor": "Trư Vương ở phía Đông. Né ngang khi vệt đỏ hiện ra. Lúc thấy vòng tròn giậm đất, bắn Nguyệt Quang ngắt chiêu hoặc chạy ra ngoài!",
 				"options": [
 					{"id": "rumor", "label": "Hỏi mẹo đối phó Trư Vương"},
 					{"id": "buy_herb", "label": "Mua linh thảo dự phòng (2 nguyên thạch)"},
@@ -248,6 +250,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					"Nay hang sâu phía bắc bị Bách Thú Vương chiếm giữ; tiếng gầm của nó chấn động cả chân nguyên, chưa đạt Nhị Chuyển chớ liều lĩnh.",
 					guide
 				],
+				"rumor": "Đỉnh Thanh Mao Sơn có Bách Thú Vương trấn giữ hang sâu. Chưa đạt Nhị Chuyển, chưa đủ chân nguyên thì đừng liều vào Bí Động Hoa Tửu phía sau nó.",
 				"options": [
 					{"id": "rumor", "label": "Nghe chuyện Thanh Mao Sơn"},
 					{"id": "close", "label": "Rời đi"}
@@ -260,6 +263,7 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					"Càng lên cao lang càng dữ, đỉnh núi lại có Bách Thú Vương trấn giữ. Chân nguyên chưa đầy thì đừng ham hang đá phía đông bắc, đá rơi không báo trước đâu.",
 					guide
 				],
+				"rumor": "Sơn đạo phía bắc càng lên càng dữ: Cuồng Lang Vương ở tây bắc, Bách Thú Vương trên đỉnh. Đầm Nguyệt Quang ở phía đông có linh thảo, nhưng đừng lội xuống nước lạnh.",
 				"options": [
 					{"id": "rumor", "label": "Hỏi tình hình Thanh Mao Sơn"},
 					{"id": "close", "label": "Tiếp tục lên núi"}
@@ -272,18 +276,71 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					"Quanh bờ đầm và trong trúc lâm mọc linh thảo tốt lắm. Nhưng nhớ: hái thuốc thì được, đừng lội xuống đầm, nước lạnh thấu xương đấy.",
 					guide
 				],
+				"rumor": "Quanh bờ đầm Nguyệt Quang và trúc lâm mọc linh thảo tốt. Hái thuốc thì được, đừng lội xuống đầm; nước lạnh thấu xương, Nguyệt Quang Cổ cũng khó tụ quang dưới nước.",
 				"options": [
 					{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"},
 					{"id": "rumor", "label": "Hỏi chuyện đầm Nguyệt Quang"},
 					{"id": "close", "label": "Rời đi"}
 				]
 			}
+	# Villagers with a daily round of their own get their own conversation:
+	# academy nerves, market prices, gu feeding and clan gossip.
+	var by_id: Dictionary = {
+		"student_a": [
+			"Mai học đường mở đại điển Khai Khiếu. Tư chất chia giáp, ất, bính, đinh — ai cũng mong nguyên hải của mình rộng một chút.",
+			"Nghe nói Phương Nguyên thiên phú dị bẩm. Nhưng Gia lão bảo: tư chất chỉ quyết định khởi đầu, đường dài còn ở cơ duyên và nghị lực.",
+		],
+		"student_b": [
+			"Ta lén xem sổ chép của chấp sự rồi: năm nay thiếu niên khai khiếu đông hơn hẳn mọi năm.",
+			"Bạch gia và Hùng gia cũng khai khiếu cùng mùa. Ba nhà Thanh Mao Sơn, nhà nào có giáp đẳng là nhà ấy nở mày nở mặt.",
+		],
+		"academy_scribe": [
+			"Ta chép danh sách khai khiếu cho học đường: tên, tuổi, tư chất, từng dòng đều phải rõ ràng để gia tộc còn trợ cấp nguyên thạch.",
+			"Khảo hạch học đường không chỉ nhìn cảnh giới. Ai chăm ôn dưỡng Không Khiếu, ai nuôi cổ khéo, đều được ghi vào sổ.",
+		],
+		"herb_vendor": [
+			"Dược thảo quanh trại hái lúc sương tan là tốt nhất. Thanh tâm thảo giải độc, linh thảo trị thương — đi săn chớ quên trữ sẵn.",
+			"Dược sư Lâm dặn ta: cổ trùng cũng như người, ăn uống điều độ mới khỏe. Thảo mộc cổ đói là yếu đi trông thấy.",
+		],
+		"gufood_vendor": [
+			"Nguyệt Quang Cổ ăn nguyệt lan hoa, một con một tháng tốn không ít nguyên thạch. Nuôi cổ là nuôi cả một cái miệng ăn đấy.",
+			"Muốn cổ khỏe thì cho ăn đúng bữa, đừng để nó đói rồi mới cuống cuồng chạy chợ như ta hồi trẻ.",
+		],
+		"village_child": [
+			"Đợi ta mười lăm tuổi, ta cũng vào học đường khai khiếu, nhận Nguyệt Quang Cổ rồi lên Thanh Mao Sơn săn sói!",
+			"Các anh học đường bảo tư chất giáp đẳng là oách nhất. Ta thì chỉ cần đừng đinh đẳng là được rồi...",
+		],
+		"chicken_granny": [
+			"Hồi trẻ bà cũng khai khiếu ở học đường này. Tư chất bính đẳng, tu cả đời mới tới nhị chuyển, vậy mà cũng nuôi được đàn gà này.",
+			"Người trẻ các con cơ duyên lớn hơn bà. Chỉ nhớ: nguyên thạch khó kiếm, đừng phung phí vào những thứ phù phiếm.",
+		],
+		"water_carrier": [
+			"Giếng trại nuôi cả sơn trại: học đường, quán trọ, nhà nào cũng uống nước này. Một ngày ta gánh mười chuyến là ít.",
+			"Cổ sư các ngươi tu luyện trên núi, còn bọn ta giữ cho trại có nước, có cơm. Sơn trại mạnh là nhờ cả hai phía đấy.",
+		],
+		"tea_guest": [
+			"Trà xanh Thanh Mao uống vào tỉnh cả người. Ngồi đây nghe chuyện ba nhà Cổ Nguyệt, Bạch, Hùng còn thú hơn nghe kể chuyện.",
+			"Nghe đồn lang triều sắp động. Thương đội dưới núi mà không lên được, giá nguyên thạch trong trại lại đội lên cho xem.",
+		],
+	}
+	var npc_id: String = str(info.get("id", ""))
+	if by_id.has(npc_id):
+		var id_lines: Array = (by_id[npc_id] as Array).duplicate()
+		id_lines.append(guide)
+		return {
+			"lines": id_lines,
+			"options": [
+				{"id": "rumor", "label": "Nghe tin trong trại"},
+				{"id": "close", "label": "Rời đi"}
+			]
+		}
 	return {
 		"lines": [
 			"%s khẽ chắp tay hành lễ theo quy củ Cổ Nguyệt Sơn Trại." % npc_name,
 			"Từ ngày Bách Thú Vương xuất hiện trên Thanh Mao Sơn, Cổ sư trẻ ai nấy đều chăm chỉ luyện Nguyệt Quang Cổ.",
 			guide
 		],
+		"rumor": "Trong trại đang bàn chuyện lang triều: học đường giục đệ tử ôn dưỡng Không Khiếu, thợ săn thì dặn né vệt đỏ của Trư Vương ở Ngoại Trại phía đông.",
 		"options": [
 			{"id": "rumor", "label": "Nghe tin trong trại"},
 			{"id": "close", "label": "Rời đi"}
@@ -315,7 +372,7 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 			return {
 				"title": title,
 				"lines": [
-					"Học đường vang vọng lời giảng của Gia lão: dùng nguyên thạch hấp thu (G), ôn dưỡng vách Không Khiếu (T) và đột phá (B).",
+					"Học đường vang vọng lời giảng của Gia lão: dùng nguyên thạch hấp thu (R), ôn dưỡng vách Không Khiếu (T) và đột phá (B).",
 					"Đệ tử Cổ Nguyệt hiện đạt %d chuyển — muốn tiến lên Thanh Mao Sơn bình định Bách Thú Vương phải đủ Nhị Chuyển." % maxi(1, rank),
 					guide
 				],
@@ -331,6 +388,7 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 					"Từ đường Cổ Nguyệt thờ nhất đại tổ sư — người đặt nền móng Nguyệt Quang Cổ truyền thừa tại Thanh Mao Sơn.",
 					"Tĩnh tọa trước bài vị tổ tiên giúp bình ổn tâm thần, tiêu hao 1 nguyên thạch có thể hồi đầy chân nguyên trong Không Khiếu."
 				],
+				"rumor": "Gia huấn Cổ Nguyệt khắc trên bia: 'Nguyệt quang tụ nơi Không Khiếu, tu hành quý ở bền bỉ. Ôn dưỡng mỗi ngày, chớ ham săn thú mà quên vách khiếu.'",
 				"options": [
 					{"id": "shrine_meditate", "label": "Minh tưởng hồi đầy chân nguyên (1 nguyên thạch)"},
 					{"id": "rumor", "label": "Chiêm ngưỡng gia huấn"},
@@ -357,6 +415,7 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 					"Hương trà xanh Thanh Mao quyện cùng lời đồn về Ngũ chuyển ma đầu Hoa Tửu Hành Giả năm xưa.",
 					"Tương truyền Hoa Tửu Hành Giả từng lưu lại Tửu Trùng kỳ dị trong sơn động bí mật — kẻ hữu duyên mới luyện hóa được."
 				],
+				"rumor": "Truyền thuyết kể Hoa Tửu Hành Giả để lại Tửu Trùng trong Bí Động sau hang sâu trên đỉnh núi. Ai hạ được Khôi Lỗi Vương trấn đàn mới tiếp nhận được truyền thừa ấy.",
 				"options": [
 					{"id": "rumor", "label": "Nghe truyền thuyết Tửu Trùng"},
 					{"id": "close", "label": "Rời đi"}
@@ -383,6 +442,7 @@ static func building_dialog(interact_kind: String, building_data: Dictionary, sa
 					"Sâu trong thạch thất phía sau còn ẩn giấu lối vào Bí Động Hoa Tửu Hành Giả — nơi lưu lại truyền thừa Ngũ Chuyển năm xưa.",
 					guide
 				],
+				"rumor": "Dấu chân Bách Thú Vương in sâu quanh cửa hang, móng vuốt cào rách cả đá. Nó trấn giữ đỉnh núi này; muốn vào Bí Động phải qua mặt nó hoặc đủ sức đối đầu.",
 				"options": [
 					{"id": "enter_hoa_tuu", "label": "Bước vào Bí Động Hoa Tửu"},
 					{"id": "rumor", "label": "Quan sát dấu chân Bách Thú Vương"},

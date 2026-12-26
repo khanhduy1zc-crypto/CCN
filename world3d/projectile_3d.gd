@@ -17,6 +17,7 @@ var _trail_timer: float = 0.0
 var _spin_clock: float = 0.0
 var _visual_root: Node3D = null
 var _light: OmniLight3D = null
+var _glints: Array[MeshInstance3D] = []
 
 ## Configures the 3D projectile with owner game node, spawn position, aim direction, kind ("moon" or "fire"), and damage power.
 func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "moon", power: float = 21.0, is_empowered: bool = false) -> void:
@@ -117,12 +118,12 @@ func _build_moon_mesh() -> void:
 	var outer_col := Color(0.12, 0.72, 1.0, 0.94)
 	var core_col := Color(0.95, 1.0, 1.0, 0.98)
 	var blade := MeshInstance3D.new()
-	blade.mesh = GuVfx3D.crescent_mesh(0.74, 2.70, 24, 0.31)
+	blade.mesh = GuVfx3D.crescent_mesh(0.82, 2.70, 24, 0.34)
 	blade.material_override = _make_glow_mat(outer_col, 2.8)
 	_visual_root.add_child(blade)
 
 	var core := MeshInstance3D.new()
-	core.mesh = GuVfx3D.crescent_mesh(0.76, 2.55, 24, 0.072)
+	core.mesh = GuVfx3D.crescent_mesh(0.84, 2.55, 24, 0.080)
 	core.material_override = _make_glow_mat(core_col, 3.2)
 	_visual_root.add_child(core)
 
@@ -133,7 +134,18 @@ func _build_moon_mesh() -> void:
 		gold_edge.material_override = _make_glow_mat(Color(1.0, 0.86, 0.46, 0.95), 3.0)
 		_visual_root.add_child(gold_edge)
 
-	_add_glow_halo(Color(0.45, 0.88, 1.0, 0.22), 1.65 if empowered else 1.45)
+	# Tip glints pulse against the roll so the blade sparkles in flight.
+	_glints.clear()
+	for side: float in [-1.0, 1.0]:
+		var glint := MeshInstance3D.new()
+		glint.mesh = GuVfx3D.facet_mesh()
+		glint.position = Vector3(side * 0.80, 0.0, -0.18)
+		glint.rotation = Vector3(-0.55, 0.0, side * 0.4)
+		glint.scale = Vector3(0.05, 0.62, 0.05)
+		glint.material_override = _make_glow_mat(Color(1.0, 0.90, 0.60, 0.95) if empowered else Color(0.94, 1.0, 1.0, 0.95), 3.2)
+		_visual_root.add_child(glint)
+		_glints.append(glint)
+	_add_glow_halo(Color(0.45, 0.88, 1.0, 0.30), 2.0 if empowered else 1.78)
 	_add_budget_light(Color(0.55, 0.94, 1.0), 1.6, 3.6)
 
 func _build_fire_mesh() -> void:
@@ -176,6 +188,9 @@ func _physics_process(delta: float) -> void:
 	if _visual_root != null:
 		if kind == "moon":
 			_visual_root.rotation.z = sin(_spin_clock * 15.0) * 0.48
+			for gi in range(_glints.size()):
+				var pulse_g: float = 0.55 + 0.45 * sin(_spin_clock * 26.0 + float(gi) * PI)
+				_glints[gi].scale = Vector3(0.05, 0.62 * pulse_g, 0.05)
 		else:
 			_visual_root.rotation.z += delta * 14.0
 			var pulse: float = 1.0 + sin(_spin_clock * 32.0) * 0.08

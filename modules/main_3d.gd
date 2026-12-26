@@ -69,6 +69,9 @@ var _camera_zoom: float = 1.16
 var _last_aim_mouse_pos: Vector2 = Vector2(-1.0, -1.0)
 var _current_zone_id: String = "co_nguyet_trai"
 var _portal_prompt_cooldown: float = 0.0
+var _portal_armed: bool = true
+var _dialog_rumor: String = ""
+var _last_notice: String = ""
 var _scout_ring_pool: Array[MeshInstance3D] = []
 
 var _jade_shield_mesh: MeshInstance3D
@@ -750,7 +753,12 @@ func perform_action(action_id: String) -> void:
 				_notice("Cần Không Khiếu, nguyên thạch và chân nguyên chưa đầy")
 
 # Use the same selection for the pickup prompt and the interaction itself.
+func _is_grounded_for_interact() -> bool:
+	return not mobility.active() and is_instance_valid(player) and player.get_air_height() <= 0.6
+
 func _nearest_pickup() -> Pickup3D:
+	if not _is_grounded_for_interact():
+		return null
 	var nearest: Pickup3D = null
 	var distance_sq := Pickup3D.PROMPT_RADIUS * Pickup3D.PROMPT_RADIUS
 	for pickup in active_pickups:
@@ -763,6 +771,9 @@ func _nearest_pickup() -> Pickup3D:
 	return nearest
 
 func _interact() -> void:
+	if not _is_grounded_for_interact():
+		_notice("Hãy hạ cánh trước khi tương tác")
+		return
 	var pickup := _nearest_pickup()
 	if pickup != null:
 		save_data.inventory.add(pickup.item_id, pickup.amount)
@@ -799,6 +810,7 @@ func _interact() -> void:
 				hud.show_dialog(str(building.get("label", "Tiệm Cổ Trùng")), ["Quầy có thức ăn, Cổ liệu và Cổ trùng. Có thể đổi vật phẩm săn thú lấy nguyên thạch."], _shop_dialog_options())
 			else:
 				var dlg: Dictionary = StoryQuestsScript.building_dialog(kind, building, save_data)
+				_dialog_rumor = str(dlg.get("rumor", ""))
 				hud.show_dialog(str(building.get("label", "Công trình")), dlg.get("lines", ["Nơi yên tĩnh thích hợp tụ khí."]), dlg.get("options", []))
 			return
 	_notice("Không có NPC hay vật phẩm ở gần")
@@ -808,6 +820,7 @@ func _talk_to(info: Dictionary) -> void:
 	var special: String = str(info.get("special", ""))
 	var options: Array = []
 	var lines: Array = []
+	_dialog_rumor = "Trư Vương ở phía Đông. Né ngang khi vệt đỏ hiện ra. Lúc thấy vòng tròn, bắn Nguyệt Quang hoặc chạy ra ngoài!"
 	match special:
 		"awakening":
 			if not save_data.cultivation.awakened:
@@ -826,10 +839,12 @@ func _talk_to(info: Dictionary) -> void:
 			var lore_dlg: Dictionary = StoryQuestsScript.npc_dialog(special, info, save_data)
 			lines = lore_dlg.get("lines", ["Thanh Mao Sơn gần đây nhiều dị động."])
 			options = lore_dlg.get("options", [])
+			_dialog_rumor = str(lore_dlg.get("rumor", _dialog_rumor))
 		_:
 			var fallback_dlg: Dictionary = StoryQuestsScript.npc_dialog("", info, save_data)
 			lines = fallback_dlg.get("lines", ["Thanh Mao Sơn quanh năm sương phủ, dã lang rình rập ngoài trại."])
 			options = fallback_dlg.get("options", [])
+			_dialog_rumor = str(fallback_dlg.get("rumor", _dialog_rumor))
 	hud.show_dialog(speaker_name, lines, options, info)
 
 func _shop_dialog_options() -> Array:
@@ -865,7 +880,9 @@ func apply_dialog_choice(action_id: String) -> void:
 		"aperture":
 			hud.show_aperture()
 		"rest":
-			if save_data.inventory.spend("nguyen_thach", 2):
+			if save_data.hp >= save_data.max_hp and save_data.cultivation.essence >= save_data.cultivation.max_essence():
+				_notice("Sinh lực và chân nguyên đã đầy, không cần nghỉ trọ")
+			elif save_data.inventory.spend("nguyen_thach", 2):
 				save_data.hp = save_data.max_hp
 				save_data.cultivation.essence = save_data.cultivation.max_essence()
 				GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.8, 0.0), "heal_bloom")
@@ -965,7 +982,9 @@ func apply_dialog_choice(action_id: String) -> void:
 			else:
 				_notice("Không có vật phẩm săn thú để đổi (Da, Thịt, Nanh)")
 		"shrine_meditate":
-			if save_data.inventory.spend("nguyen_thach", 1):
+			if save_data.cultivation.essence >= save_data.cultivation.max_essence():
+				_notice("Chân nguyên đã đầy, không cần dâng hương tịnh tâm")
+			elif save_data.inventory.spend("nguyen_thach", 1):
 				save_data.cultivation.essence = save_data.cultivation.max_essence()
 				GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.8, 0.0), "heal_bloom")
 				_notice("Tịnh tâm Từ đường: chân nguyên đã hồi đầy")
@@ -1007,24 +1026,34 @@ func apply_dialog_choice(action_id: String) -> void:
 				gift = "Đạt Tam chuyển để nhận Huyết Khí Cổ."
 			hud.show_message("Tửu Trùng · +15 nguyên thạch · Đầy chân nguyên\n" + gift)
 		"rumor":
-			_notice("Trư Vương ở phía Đông. Né ngang khi vệt đỏ hiện ra. Lúc thấy vòng tròn, bắn Nguyệt Quang hoặc chạy ra ngoài!")
+			_notice(_dialog_rumor if _dialog_rumor != "" else "Thanh Mao Sơn gần đây nhiều dị động, Cổ sư trẻ nên chuẩn bị kỹ trước khi ra khỏi trại.")
 
 func _check_cave_portal_entry(delta: float) -> void:
 	_portal_prompt_cooldown = maxf(0.0, _portal_prompt_cooldown - delta)
-	if dialog_open or world == null or player == null or hud == null or _portal_prompt_cooldown > 0.0:
+	if dialog_open or world == null or player == null or hud == null:
 		return
-	if world.map_id != "bi_dong_hoa_tuu":
-		var dist_cave: float = Vector2(player.global_position.x, player.global_position.z + 96.0).length()
-		if dist_cave < 2.6:
-			_portal_prompt_cooldown = 2.5
-			var dlg: Dictionary = StoryQuestsScript.building_dialog("deep_cave", {"id": "deep_cave", "label": "Hang sâu · Hoa Tửu", "interact": "deep_cave"}, save_data)
-			hud.show_dialog("Hang sâu · Hoa Tửu", dlg.get("lines", []), dlg.get("options", []))
+	# Only prompt on the ground and only once per approach: flying over the
+	# cave mouth must not freeze the player mid-flight, and closing the
+	# prompt must not re-open it every few seconds while standing there.
+	var in_cavern: bool = world.map_id == "bi_dong_hoa_tuu"
+	var portal_z: float = 34.5 if in_cavern else -96.0
+	var radius: float = 2.4 if in_cavern else 2.6
+	var dist_portal: float = Vector2(player.global_position.x, player.global_position.z - portal_z).length()
+	if dist_portal >= radius + 0.8:
+		_portal_armed = true
+		return
+	if not _portal_armed or _portal_prompt_cooldown > 0.0 or not _is_grounded_for_interact():
+		return
+	_portal_armed = false
+	_portal_prompt_cooldown = 2.5
+	if in_cavern:
+		var dlg_exit: Dictionary = StoryQuestsScript.building_dialog("exit_cavern", {"id": "exit_cavern", "label": "Lối Ra Thanh Mao Sơn", "interact": "exit_cavern"}, save_data)
+		_dialog_rumor = str(dlg_exit.get("rumor", ""))
+		hud.show_dialog("Lối Ra Thanh Mao Sơn", dlg_exit.get("lines", []), dlg_exit.get("options", []))
 	else:
-		var dist_exit: float = Vector2(player.global_position.x, player.global_position.z - 34.5).length()
-		if dist_exit < 2.4:
-			_portal_prompt_cooldown = 2.5
-			var dlg_exit: Dictionary = StoryQuestsScript.building_dialog("exit_cavern", {"id": "exit_cavern", "label": "Lối Ra Thanh Mao Sơn", "interact": "exit_cavern"}, save_data)
-			hud.show_dialog("Lối Ra Thanh Mao Sơn", dlg_exit.get("lines", []), dlg_exit.get("options", []))
+		var dlg: Dictionary = StoryQuestsScript.building_dialog("deep_cave", {"id": "deep_cave", "label": "Hang sâu · Hoa Tửu", "interact": "deep_cave"}, save_data)
+		_dialog_rumor = str(dlg.get("rumor", ""))
+		hud.show_dialog("Hang sâu · Hoa Tửu", dlg.get("lines", []), dlg.get("options", []))
 
 func use_gu(slot: int) -> void:
 	if dialog_open or stun_timer > 0.0 or player == null or world == null or actors_root == null:
@@ -1260,6 +1289,9 @@ func damage_player(amount: int, attack_reach: String = "ground") -> void:
 		if mobility.active():
 			mobility.end("defeat", world, Vector2(player.global_position.x, player.global_position.z))
 		_cancel_strike()
+		melee_combo_step = 0
+		melee_combo_timer = 0.0
+		melee_cooldown = 0.0
 		player.reset_motion()
 		player.global_position = world.spawn_point("start")
 		stun_timer = 0.0
@@ -1368,12 +1400,21 @@ func _award_boss_progress(enemy_id: String, z_at: String, at: Vector3) -> void:
 		_notice("Đã hạ Boss %s!" % enemy_id)
 
 func _notice(message: String) -> void:
-	if hud == null or toast_throttle > 0.0:
+	if hud == null:
 		return
+	# Throttle only repeats of the same message; a new result (e.g. why a
+	# skill did not fire) must never be swallowed by an earlier toast.
+	if toast_throttle > 0.0 and message == _last_notice:
+		return
+	_last_notice = message
 	hud.show_message(message)
 	toast_throttle = 0.25
 
 func _switch_world_3d(target_world_id: String, entry_key: String = "start") -> void:
+	melee_combo_step = 0
+	melee_combo_timer = 0.0
+	melee_cooldown = 0.0
+	_portal_armed = true
 	if mobility.active() and player != null and world != null:
 		mobility.end("world_switch", world, Vector2(player.global_position.x, player.global_position.z))
 	_record_position()

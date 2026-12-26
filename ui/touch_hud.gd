@@ -61,6 +61,10 @@ var hero_portrait: TextureRect
 var boss_portrait: TextureRect
 var boss_portrait_id: String = ""
 var _toggle_markers: Array[ColorRect] = []
+var _dlg_title: String = ""
+var _dlg_line_list: Array = []
+var _dlg_options: Array = []
+var _dlg_npc_info: Dictionary = {}
 
 func setup(main: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -430,9 +434,20 @@ func _layout_all() -> void:
 			y = h - 56
 		skill_buttons[index].position = Vector2(x, y)
 		skill_buttons[index].size = Vector2(slot_w - 2, slot_h)
+	_layout_modal()
+
+func _layout_modal() -> void:
+	# Modal-only relayout after content is built. Deliberately does not
+	# recompute touch_mode or other HUD state the way _layout_all does.
+	var w: float = get_viewport_rect().size.x
+	var h: float = get_viewport_rect().size.y
 	var modal_width: float = minf(w - 30.0, maxf(530.0, w * (0.82 if touch_mode or w < 1060 else 0.65)))
-	modal.position = Vector2((w - modal_width) * 0.5, maxf(12.0, h * 0.09))
-	modal.size = Vector2(modal_width, maxf(280.0, h * 0.82))
+	# Fit the panel to its content instead of always covering 82% of the
+	# screen: a 4-Gu bag or a short dialog otherwise sits in a huge void.
+	var content_h: float = modal_body.get_combined_minimum_size().y + 44.0 if modal_body != null else h * 0.82
+	var modal_height: float = clampf(content_h, 240.0, maxf(280.0, h * 0.88))
+	modal.position = Vector2((w - modal_width) * 0.5, maxf(12.0, (h - modal_height) * 0.42))
+	modal.size = Vector2(modal_width, modal_height)
 	if modal_body != null:
 		# Crucial: ScrollContainer children must have a real text width, otherwise
 		# Vietnamese dialogue can wrap to a single character per line.
@@ -583,7 +598,13 @@ func show_message(message: String) -> void:
 	toast.text = message
 	# Keep action feedback legible above the panel that triggered it.
 	toast.z_index = 1 if modal.visible else 0
-	toast.position.y = modal.position.y + modal.size.y - 70.0 if modal.visible else get_viewport_rect().size.y * 0.62
+	if modal.visible:
+		# Keep feedback clear of the dialog options: below the panel when
+		# there is room, otherwise above it.
+		var below: float = modal.position.y + modal.size.y + 8.0
+		toast.position.y = below if below + 72.0 <= get_viewport_rect().size.y else maxf(8.0, modal.position.y - 76.0)
+	else:
+		toast.position.y = get_viewport_rect().size.y * 0.62
 	toast_timer = 3.0
 
 func show_area(name: String) -> void:
@@ -737,6 +758,7 @@ func show_inventory(reset_selection: bool = true) -> void:
 	if selected_gu.is_empty():
 		var hint := "Chọn một Cổ để xem công dụng và gán vào ô kỹ năng." if grid.get_child_count() > 0 else "Chưa sở hữu Cổ. Hãy đến Học đường làm lễ Khai Khiếu."
 		modal_body.add_child(_label(hint, 15))
+		_layout_modal.call_deferred()
 		return
 	var entry: Dictionary = game.gu_system.database.get(selected_gu, {})
 	var detail := _label("%s  ·  %s" % [entry.get("name", ""), entry.get("description", "")], 15)
@@ -762,6 +784,7 @@ func show_inventory(reset_selection: bool = true) -> void:
 			_apply_active_button_style(slot)
 		slots.add_child(slot)
 	_reveal_slots.call_deferred(slots)
+	_layout_modal.call_deferred()
 
 func _reveal_slots(slots: HBoxContainer) -> void:
 	# Key presses can replace the whole grid before the deferred layout runs.
@@ -817,6 +840,7 @@ func show_aperture() -> void:
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint.add_theme_color_override("font_color", Color("f3d498"))
 		modal_body.add_child(hint)
+	_layout_modal.call_deferred()
 
 func _start_qa() -> void:
 	close_modal()
@@ -833,9 +857,10 @@ func show_settings() -> void:
 		modal_body.add_child(mode_btn)
 	modal_body.add_child(_button("Thư viện 11 model đã duyệt", show_model_gallery))
 	modal_body.add_child(_button("F8 · QA thử Kiếm Độn / Cánh Dực / Hỏa Tiễn (không lưu)", _start_qa))
-	var help_label: Label = _label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · P: lưu · O: cài đặt", 15)
+	var help_label: Label = _label("WASD: đi · Shift: chạy · J/L: quyền cước · E: tương tác\nK: Túi Cổ · C: Không Khiếu · R: hấp thu · T: ôn dưỡng\n0–9: kỹ năng · B: đột phá · M: bản đồ · P: lưu · O: cài đặt", 15)
 	help_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	modal_body.add_child(help_label)
+	_layout_modal.call_deferred()
 
 func set_mode(choice: String) -> void:
 	mode = choice
@@ -845,6 +870,10 @@ func set_mode(choice: String) -> void:
 	show_settings()
 
 func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Dictionary = {}) -> void:
+	_dlg_title = person_name
+	_dlg_line_list = lines.duplicate()
+	_dlg_options = options.duplicate(true)
+	_dlg_npc_info = npc_info.duplicate(true)
 	_clear_modal(person_name, false)
 	# Dedicated dialogue content area: fixed portrait width + word-wrapped rich text.
 	# Do not put separate unrestricted Labels into a ScrollContainer's horizontal
@@ -913,11 +942,18 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dialog_choices.add_child(choice)
-	var dialog_close: Button = _button("Rời đi", close_modal)
-	dialog_close.custom_minimum_size.y = 38.0
-	dialog_choices.add_child(dialog_close)
+	# Story dialogs already carry their own close option; do not duplicate it.
+	var has_close: bool = false
+	for option in options:
+		if str(option.get("id", "")) == "close":
+			has_close = true
+	if not has_close:
+		var dialog_close: Button = _button("Rời đi", close_modal)
+		dialog_close.custom_minimum_size.y = 38.0
+		dialog_choices.add_child(dialog_close)
 	# Ensure that the dialogue still fits immediately after opening on mobile.
 	_layout_all()
+	_layout_modal.call_deferred()
 
 func _dialog_lines(lines: Array) -> PackedStringArray:
 	var texts: PackedStringArray = PackedStringArray()
@@ -963,5 +999,21 @@ func _show_model_sheet(model_id: String) -> void:
 	modal_body.add_child(_button("Trở lại 11 model", show_model_gallery))
 
 func _dialog_action(action_id: String) -> void:
+	# Repeatable transactions (shop, craft, rest, rumor) keep the dialog
+	# open so buying several items does not mean re-talking every time.
+	const REPEATABLE: Array[String] = ["buy_herb", "buy_gu_material", "buy_hoa_tien", "buy_thao_moc", "buy_kiem_don", "buy_canh_duc", "sell_beast_parts", "refine_stones", "rest", "rumor", "shrine_meditate", "outpost_heal", "outpost_rest"]
+	if action_id in REPEATABLE and modal.visible:
+		game.apply_dialog_choice(action_id)
+		var feedback: String = toast.text
+		var options: Array = _dlg_options
+		for option in _dlg_options:
+			if str(option.get("id", "")) in ["buy_hoa_tien", "buy_kiem_don", "buy_canh_duc"]:
+				options = game._shop_dialog_options()
+				break
+		var lines: Array = [feedback] if action_id == "rumor" and feedback != "" else _dlg_line_list
+		show_dialog(_dlg_title, lines, options, _dlg_npc_info)
+		if feedback != "" and action_id != "rumor":
+			show_message(feedback)
+		return
 	close_modal()
 	game.apply_dialog_choice(action_id)

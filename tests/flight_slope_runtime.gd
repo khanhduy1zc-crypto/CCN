@@ -85,7 +85,7 @@ func _run() -> void:
 		errors.append("Lost custom flight height after restoring saved position")
 	for kind in ["wing_launch", "sword_launch", "wing_trail", "flight_trail", "flight_land"]:
 		var fx := GuVfx3D.spawn(ramp, actor.position, kind, Vector3.UP, true)
-		var limit := 3 if kind.ends_with("_trail") else 8
+		var limit := 10 if kind.ends_with("_trail") else 16
 		if fx._pieces.is_empty() or fx._pieces.size() > limit or not fx._lights.is_empty():
 			errors.append("Unexpected flight effect budget for " + kind)
 		fx._process(fx.duration + DT)

@@ -103,6 +103,11 @@ func _run_checks() -> void:
 	if not game.save_data.cultivation.awakened or not bool(game.save_data.quest_progress.get("khai_khieu", false)):
 		errors.append("Awaken dialog choice failed")
 	game.hud.close_modal()
+	if game.mobility.active():
+		game.use_gu(4)
+		for _land in range(70):
+			await physics_frame
+	game.player.reset_motion()
 	game.player.global_position = Vector3(0.0, game.world.get_walkable_height(0.0, 29.0), 29.0)
 	game.perform_action("interact")
 	if not game.is_dialog_open():

@@ -120,6 +120,22 @@ func _run_capture() -> void:
 	await _step_frames(10)
 	ok = ok and await _capture_png(out_dir, "village_3_tea_jars.png")
 
+	# Shot 4: south village well, water carrier, chopping block, tea lane.
+	_pose(game, -4.2, 65.8, 1.16)
+	for npc in game.active_npcs:
+		if str(npc.npc_info.get("id", "")) in ["water_carrier", "villager_2"]:
+			npc._speech_timer = 0.01
+	await _step_frames(10)
+	ok = ok and await _capture_png(out_dir, "village_4_south_well.png")
+
+	# Shot 5: shrine incense and herb rack on the plaza's west side.
+	_pose(game, -6.8, 45.2, 1.12)
+	for npc in game.active_npcs:
+		if str(npc.npc_info.get("id", "")) in ["villager_4", "chicken_granny"]:
+			npc._speech_timer = 0.01
+	await _step_frames(10)
+	ok = ok and await _capture_png(out_dir, "village_5_shrine_incense.png")
+
 	game.queue_free()
 	await process_frame
 	_restore_save()

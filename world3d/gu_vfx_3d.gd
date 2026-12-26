@@ -355,6 +355,14 @@ static func facet_mesh() -> SphereMesh:
 		_facet.rings = 1
 	return _facet
 
+# Delayed four-point sparkle: pops in after the main burst and shrinks
+# away, so trails and auras twinkle instead of only fading. Two thin
+# facets, no light, counted in the same live-effect cap as everything else.
+func _add_twinkle(at: Vector3, tint: Color, reach: float, delay: float, vel: Vector3 = Vector3.ZERO) -> void:
+	var size := Vector3(0.045, reach, 0.045)
+	_add_piece(facet_mesh(), tint, at, Vector3(-0.55, 0.0, 0.35), size, size * 0.08, vel, Vector3.ZERO, 3.0, delay)
+	_add_piece(facet_mesh(), tint, at, Vector3(-0.55, 0.0, 0.35 + PI * 0.5), size * 0.72, size * 0.06, vel, Vector3.ZERO, 3.0, delay)
+
 func _build_melee_contact() -> void:
 	var tint := Color("ffad37") if empowered else Color("98f9ef")
 	for i in range(5):
@@ -399,7 +407,9 @@ func _build_moon_muzzle() -> void:
 		mote.height = 0.12
 		var v := Vector3(sin(a), randf_range(-0.25, 0.35), -cos(a)) * randf_range(2.2, 3.8)
 		_add_piece(mote, cyan, Vector3(0.0, 0.0, -0.1), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, v, Vector3.ZERO, 2.5)
-	_add_halo(Vector3(0.0, 0.0, -0.12), Color(cyan, 0.42), 1.55)
+	_add_halo(Vector3(0.0, 0.0, -0.12), Color(cyan, 0.46), 1.85)
+	_add_twinkle(Vector3(0.42, 0.30, -0.25), ice, 0.62, 0.30, Vector3(0.8, 0.7, -1.2))
+	_add_twinkle(Vector3(-0.45, -0.22, -0.20), Color(1.0, 0.88, 0.55, 0.95), 0.52, 0.52, Vector3(-0.9, 0.4, -1.0))
 	var ring_col := Color(1.0, 0.84, 0.42, 0.85) if empowered else Color(ice, 0.55)
 	_add_torus(0.30, 0.345, ring_col, Vector3(0.0, 0.0, -0.18), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.55, Vector3.ONE * 1.9, 2.6)
 	_add_light(cyan, 1.8, 3.5, Vector3(0.0, 0.1, -0.2))
@@ -442,7 +452,7 @@ func _build_fizzle() -> void:
 func _build_moon_impact() -> void:
 	var cyan := Color(0.12, 0.71, 1, 0.92)
 	var ice := Color(1.0, 0.88, 0.52, 0.96) if empowered else Color(0.94, 1.0, 1.0, 0.96)
-	_add_ground_ring(cyan, 2.3)
+	_add_ground_ring(cyan, 2.65)
 	_add_torus(0.514, 0.56, Color(cyan, 0.78), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 3.2, 2.8, 0.13)
 	_add_halo(Vector3.ZERO, Color(cyan, 0.64), 3.0)
 	_add_flash(Vector3.ZERO, ice, 2.1)
@@ -456,19 +466,25 @@ func _build_moon_impact() -> void:
 		var vel := Vector3(cos(a), randf_range(0.15, 0.55), sin(a)) * randf_range(2.8, 4.8)
 		var col: Color = ice if i % 2 == 0 else cyan
 		_add_piece(facet_mesh(), col, Vector3(cos(a), 0.0, sin(a)) * 0.15, Vector3(PI * 0.5, PI * 0.5 - a, 0.0), shard, shard * 0.3, vel, Vector3(randf_range(-5, 5), randf_range(-5, 5), 0.0), 2.8)
+	for i in range(6):
+		var ta: float = TAU * float(i) / 6.0 + 0.35
+		var tpos := Vector3(cos(ta) * 1.25, 0.35 + float(i % 3) * 0.30, sin(ta) * 1.25)
+		_add_twinkle(tpos, ice if i % 2 == 0 else Color(cyan, 0.95), 0.78, 0.34 + float(i % 3) * 0.16, Vector3(cos(ta) * 0.7, 0.9, sin(ta) * 0.7))
 	_add_light(cyan, 2.5, 4.8, Vector3(0.0, 0.2, 0.0))
 
 func _build_moon_trail() -> void:
-	var cyan := Color(0.12, 0.80, 1.0, 0.61)
-	_add_crescent_arc(0.70, 2.5, 6, 0.13, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.42, Vector3.BACK * 0.8)
-	_add_halo(Vector3.ZERO, Color(cyan, 0.30), 1.35)
+	var cyan := Color(0.12, 0.80, 1.0, 0.74)
+	_add_crescent_arc(0.76, 2.5, 6, 0.15, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.58, Vector3.BACK * 0.8)
+	_add_halo(Vector3.ZERO, Color(cyan, 0.40), 1.80)
+	_add_twinkle(Vector3(0.38, 0.28, 0.35), Color(0.92, 1.0, 1.0, 0.95), 0.66, 0.32, Vector3(0.5, 0.8, 1.4))
+	_add_twinkle(Vector3(-0.42, -0.18, 0.45), Color(1.0, 0.88, 0.55, 0.92) if empowered else Color(0.70, 0.95, 1.0, 0.92), 0.56, 0.58, Vector3(-0.6, 0.6, 1.5))
 	if empowered:
 		var streak := Vector3(0.055, 1.5, 0.055)
 		_add_piece(facet_mesh(), Color(1.0, 0.86, 0.46, 0.80), Vector3(0.0, 0.0, 0.42), Vector3(PI * 0.5, 0.0, 0.0), streak, streak * 0.15, Vector3(0.0, 0.35, 1.6), Vector3.ZERO, 2.8)
 	for i in range(2):
 		var mote := _small_sphere()
-		mote.radius = 0.045
-		mote.height = 0.09
+		mote.radius = 0.062
+		mote.height = 0.124
 		var side := float(i * 2 - 1)
 		_add_piece(mote, Color(0.75, 0.96, 1.0, 0.85), Vector3(side * 0.34, 0.10 * side, 0.30), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.25, Vector3(side * 0.7, 0.85, 1.9), Vector3.ZERO, 2.6)
 	for side: float in [-1.0, 1.0]:
@@ -657,6 +673,8 @@ func _build_wing_launch() -> void:
 			var tilt := Vector3(0, 0, -side * (0.78 + i * 0.27))
 			var vel := Vector3(2.5 * side, 1.7 - i * 0.32, 0)
 			_add_piece(facet_mesh(), white if i % 2 == 0 else sky, base, tilt, size * 0.44, size, vel, Vector3(0, 0, side * 0.68))
+		_add_twinkle(Vector3(1.05 * side, 1.55, 0.0), Color(0.92, 1.0, 0.95, 0.92), 0.72, 0.38, Vector3(1.4 * side, 0.9, 0.0))
+		_add_twinkle(Vector3(0.62 * side, 0.55, 0.15), Color(1.0, 0.90, 0.62, 0.90), 0.56, 0.60, Vector3(1.0 * side, 0.5, 0.3))
 
 func _build_flight_trail() -> void:
 	# Local +Z follows the wake, including when flying backwards or vertically.
@@ -666,11 +684,15 @@ func _build_flight_trail() -> void:
 	var width := 0.88 if wings else 0.21
 	for side: float in [-1.0, 1.0]:
 		var origin := Vector3(side * width, 0.0, length * 0.48)
-		var size := Vector3(0.115, length, 0.06)
+		var size := Vector3(0.155, length, 0.075)
 		var velocity := Vector3(side * (0.65 if wings else 0.18), 0, 2.2)
 		var roll := side * (0.24 if wings else 0.05)
 		_add_piece(facet_mesh(), color, origin, Vector3(PI * 0.5, roll, 0), size, size * Vector3(0.12, 1.5, 0.12), velocity)
-	var ribbon := Vector3(0.07, length * 1.15, 0.045)
+	_add_halo(Vector3(0.0, 0.0, length * 0.45), Color(color, 0.20), 1.55 if wings else 1.25)
+	for side: float in [-1.0, 1.0]:
+		var tip := Vector3(side * width, -0.06, length * 0.85)
+		_add_twinkle(tip, Color(1.0, 0.92, 0.66, 0.92) if empowered else Color(0.90, 1.0, 0.97, 0.90), 0.60, 0.30 + (0.28 if side > 0.0 else 0.0), Vector3(side * 0.8, -0.55, 1.6))
+	var ribbon := Vector3(0.09, length * 1.15, 0.055)
 	var ribbon_col := Color(1.0, 0.90, 0.62, 0.85) if empowered else (Color(0.92, 1.0, 0.97, 0.72) if wings else Color(0.82, 0.96, 1.0, 0.78))
 	_add_piece(facet_mesh(), ribbon_col, Vector3(0.0, -0.04, length * 0.52), Vector3(PI * 0.5, 0.0, 0.0), ribbon, ribbon * Vector3(0.10, 1.45, 0.10), Vector3(0.0, 0.22, 2.0), Vector3.ZERO, 2.6)
 
@@ -752,12 +774,16 @@ func _build_cultivation_aura() -> void:
 	var gold := Color(1.0, 0.88, 0.55, 0.85)
 	_add_torus(0.80, 0.90, Color(teal, 0.72), Vector3.UP * 0.07, Vector3.ZERO, Vector3(1.9, 1.0, 1.9), Vector3(0.85, 1.0, 0.85), 2.3)
 	_add_torus(0.52, 0.58, Color(pale, 0.60), Vector3.UP * 0.34, Vector3(0.16, 0.0, 0.10), Vector3.ONE * 1.25, Vector3.ONE * 0.62, 2.2, 0.16)
-	_add_halo(Vector3.UP * 0.95, Color(teal, 0.26), 2.0)
-	for i in range(8):
-		var a: float = TAU * float(i) / 8.0 + 0.4
+	_add_halo(Vector3.UP * 0.95, Color(teal, 0.34), 2.55)
+	_add_crescent_arc(0.52, 2.4, 7, 0.09, Color(gold, 0.88), Vector3.UP * 1.05, Vector3(0.35, 0.0, 0.0), Vector3.ONE * 0.7, Vector3.ONE * 1.05, Vector3.UP * 0.85, 3.4, 2.8)
+	for i in range(6):
+		var ga: float = TAU * float(i) / 6.0 + 0.2
+		_add_twinkle(Vector3(cos(ga) * 1.08, 0.16, sin(ga) * 1.08), gold if i % 2 == 0 else pale, 0.62, float(i % 3) * 0.20, Vector3(0.0, 0.55, 0.0))
+	for i in range(10):
+		var a: float = TAU * float(i) / 10.0 + 0.4
 		var mote := _small_sphere()
-		mote.radius = 0.06
-		mote.height = 0.12
+		mote.radius = 0.075
+		mote.height = 0.15
 		var origin := Vector3(cos(a) * 1.12, 0.22 + float(i % 3) * 0.22, sin(a) * 1.12)
 		var vel := Vector3(-cos(a) * 1.05 - sin(a) * 0.85, 1.55, -sin(a) * 1.05 + cos(a) * 0.85)
 		_add_piece(mote, gold if i % 3 == 0 else teal, origin, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.35, vel, Vector3.ZERO, 2.6, float(i % 4) * 0.09)
@@ -769,6 +795,10 @@ func _build_song_nguyet_cast() -> void:
 	var gold := Color(1.0, 0.86, 0.46, 0.92)
 	for side: float in [-1.0, 1.0]:
 		var tilt := Vector3(0.0, side * 0.42, side * 0.55)
-		_add_crescent_arc(0.58, 2.45, 7, 0.12, moon, Vector3(side * 0.34, 0.05, -0.22), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.45, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 2.9)
-		_add_crescent_arc(0.44, 2.2, 6, 0.05, gold, Vector3(side * 0.34, 0.05, -0.26), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.45, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 3.0)
-	_add_halo(Vector3(0.0, 0.05, -0.25), Color(moon, 0.40), 1.9)
+		_add_crescent_arc(0.58, 2.45, 7, 0.12, moon, Vector3(side * 0.34, 0.05, -0.22), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.72, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 2.9)
+		_add_crescent_arc(0.44, 2.2, 6, 0.05, gold, Vector3(side * 0.34, 0.05, -0.26), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.72, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 3.0)
+	_add_halo(Vector3(0.0, 0.05, -0.25), Color(moon, 0.48), 2.45)
+	_add_flash(Vector3(0.0, 0.05, -0.30), Color(1.0, 0.94, 0.72, 0.96), 1.7)
+	for side: float in [-1.0, 1.0]:
+		_add_twinkle(Vector3(side * 0.85, 0.48, -0.35), gold, 0.74, 0.34, Vector3(side * 1.1, 0.8, -1.3))
+		_add_twinkle(Vector3(side * 0.55, -0.38, -0.25), Color(0.92, 1.0, 1.0, 0.94), 0.60, 0.58, Vector3(side * 0.8, 0.3, -1.1))

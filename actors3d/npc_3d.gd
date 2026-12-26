@@ -46,30 +46,72 @@ var _wander_radius: float = 5.5
 var _walk_speed: float = NPC_WALK_SPEED
 
 # Short ambient lines so the village talks to itself between quests.
-# Flavor follows Cổ Chân Nhân: khai khiếu, nguyên thạch, cổ trùng, gia tộc.
+# Flavor follows Cổ Chân Nhân: khai khiếu, tư chất, Không Khiếu, nguyên
+# thạch, cổ trùng ăn uống, học đường khảo hạch và ba nhà Thanh Mao Sơn.
 const AMBIENT_LINES: Dictionary = {
-	"elder": ["Khai khiếu là cửa ải đầu tiên.", "Tư chất chỉ là khởi đầu thôi."],
-	"waiter": ["Khách quan, trà trúc mới pha!", "Quán trọ còn phòng thượng hạng."],
-	"merchant": ["Cổ trùng tốt không rẻ đâu.", "Nguyên thạch đủ, hàng sẽ tới."],
-	"herbalist": ["Dược thảo phải hái lúc sương tan.", "Đừng nhầm độc thảo với linh thảo."],
-	"guard": ["Cổng trại không phận sự miễn vào.", "Đêm nay tuần sơn gấp đôi."],
-	"villager_0": ["Mai là ngày khai khiếu rồi...", "Không biết tư chất ta mấy phần?"],
-	"villager_1": ["Ta luyện được nguyệt quang cổ rồi!", "Học đường hôm nay đông thật."],
-	"villager_2": ["Trà này hái trên Thanh Mao Sơn.", "Uống một chén cho ấm bụng đi."],
-	"villager_3": ["Gỗ trúc này làm cán thương tốt.", "Sửa xong mái nhà là tới mùa mưa."],
-	"villager_4": ["Sư phụ dặn phơi thuốc ba nắng.", "Cổ trùng cũng cần ăn đúng bữa."],
-	"student_a": ["Ngươi đoán tư chất ai cao nhất?", "Ta chỉ mong được ba phần tư chất."],
-	"student_b": ["Phương Nguyên chắc chắn là giáp đẳng!", "Đừng nói bậy, khai khiếu mới biết."],
-	"herb_vendor": ["Dược thảo tươi, mới hái sáng nay!", "Mua hai bó tặng một bó lá trúc."],
-	"gufood_vendor": ["Cổ thực cho nguyệt quang cổ đây!", "Nuôi cổ tốn nguyên thạch lắm..."],
-	"herb_customer": ["Cho ta một bó thanh tâm thảo.", "Giá này hơi chát đấy chị Liễu."],
-	"tea_guest": ["Trà ở sơn trại vẫn là nhất.", "Nghe nói ngoài trại có sói dữ."],
-	"village_child": ["Ta sẽ thành cổ sư mạnh nhất!", "Chạy nhanh lên, sắp tới giờ học!"],
-	"chicken_granny": ["Gà ăn no mới đẻ trứng to.", "Hồi trẻ ta cũng từng khai khiếu."],
+	"elder": ["Khai khiếu là cửa ải đầu tiên.", "Tư chất chỉ là khởi đầu thôi.", "Không Khiếu chưa ôn dưỡng, chớ ham đột phá.", "Học đường trợ cấp nguyên thạch theo khảo hạch."],
+	"waiter": ["Khách quan, trà trúc mới pha!", "Quán trọ còn phòng thượng hạng.", "Thương đội dưới núi sắp lên trại rồi."],
+	"merchant": ["Cổ trùng tốt không rẻ đâu.", "Nguyên thạch đủ, hàng sẽ tới.", "Nuôi cổ cũng tốn kém như nuôi người vậy."],
+	"herbalist": ["Dược thảo phải hái lúc sương tan.", "Đừng nhầm độc thảo với linh thảo.", "Giã thuốc phải đều tay, vội là hỏng dược tính."],
+	"guard": ["Cổng trại không phận sự miễn vào.", "Đêm nay tuần sơn gấp đôi.", "Lang triều mà động, cổng trại là tuyến đầu."],
+	"villager_0": ["Mai là ngày khai khiếu rồi...", "Không biết tư chất ta mấy phần?", "Đinh đẳng cũng phải cố, biết đâu gặp cơ duyên."],
+	"villager_1": ["Ta luyện được nguyệt quang cổ rồi!", "Học đường hôm nay đông thật.", "Chân nguyên cạn thì ngồi ôn dưỡng thôi."],
+	"villager_2": ["Trà này hái trên Thanh Mao Sơn.", "Uống một chén cho ấm bụng đi.", "Nguyệt lan hoa nở là nguyệt quang cổ đòi ăn."],
+	"villager_3": ["Gỗ trúc này làm cán thương tốt.", "Sửa xong mái nhà là tới mùa mưa.", "Đóng bàn học cho học đường, phải chắc tay."],
+	"villager_4": ["Sư phụ dặn phơi thuốc ba nắng.", "Cổ trùng cũng cần ăn đúng bữa.", "Thảo mộc cổ đói là nó yếu đi trông thấy."],
+	"student_a": ["Ngươi đoán tư chất ai cao nhất?", "Ta chỉ mong được ba phần tư chất.", "Giáp đẳng thì cả nhà được nở mày nở mặt."],
+	"student_b": ["Phương Nguyên chắc chắn là giáp đẳng!", "Đừng nói bậy, khai khiếu mới biết.", "Nghe nói Bạch gia cũng có thiên tài năm nay."],
+	"herb_vendor": ["Dược thảo tươi, mới hái sáng nay!", "Mua hai bó tặng một bó lá trúc.", "Thanh tâm thảo giải độc, nhà nào cũng nên trữ."],
+	"gufood_vendor": ["Cổ thực cho nguyệt quang cổ đây!", "Nuôi cổ tốn nguyên thạch lắm...", "Nguyệt lan hoa khô, để dành mùa đông cho cổ ăn."],
+	"herb_customer": ["Cho ta một bó thanh tâm thảo.", "Giá này hơi chát đấy chị Liễu.", "Đi săn về phải trữ sẵn thuốc trị thương."],
+	"tea_guest": ["Trà ở sơn trại vẫn là nhất.", "Nghe nói ngoài trại có sói dữ.", "Hùng gia với Bạch gia dạo này yên ắng lạ."],
+	"village_child": ["Ta sẽ thành cổ sư mạnh nhất!", "Chạy nhanh lên, sắp tới giờ học!", "Mười lăm tuổi ta cũng khai khiếu như các anh!"],
+	"chicken_granny": ["Gà ăn no mới đẻ trứng to.", "Hồi trẻ ta cũng từng khai khiếu.", "Quét sân sạch, khách tới trại mới khen."],
 	"hunter": ["Dấu lợn rừng còn mới lắm.", "Vào rừng nhớ mang theo cổ trùng."],
 	"peddler": ["Hàng từ chợ dưới núi đây!", "Đường xa, giá phải chăng thôi."],
 	"market_0": ["Đi thêm nửa ngày là tới sơn trại.", "Trời sắp mưa rồi, tìm chỗ trú thôi."],
 	"market_1": ["Củi này đốt được cả mùa đông.", "Trên núi dạo này nhiều thú dữ."],
+	"academy_scribe": ["Danh sách khai khiếu phải chép cho đủ.", "Ai tư chất cao, học đường đều ghi lại.", "Chép sai một chữ là hỏng cả sổ tộc."],
+	"water_carrier": ["Gánh nước cho học đường đây, tránh đường nào!", "Giếng trại nước ngọt nhất Thanh Mao Sơn.", "Một ngày mười gánh, vai ta quen rồi."],
+}
+
+# Extra line villagers add once the player has opened their aperture:
+# the village notices a new Cổ sư walking its lanes.
+const POST_KHAI_LINES: Dictionary = {
+	"elder": "Đã khai khiếu rồi thì phải chăm ôn dưỡng.",
+	"student_a": "Ngươi khai khiếu rồi à? Tư chất mấy phần thế?",
+	"student_b": "Cổ sư mới của Cổ Nguyệt gia đây rồi!",
+	"villager_0": "Ta cũng sắp được như ngươi thôi...",
+	"herb_vendor": "Cổ sư trẻ mua thuốc trị thương không?",
+	"gufood_vendor": "Nguyệt quang cổ của ngươi ăn nguyệt lan hoa nhé!",
+	"chicken_granny": "Thành cổ sư rồi, đừng quên bà Năm này nhé.",
+	"academy_scribe": "Tên ngươi đã vào sổ cổ sư của học đường.",
+	"water_carrier": "Cổ sư nhường đường cho gánh nước với nào!",
+}
+
+# Daily-life activity per NPC id: what their hands do while they dwell.
+# Poses and hand props are built in _attach_activity_prop/_animate_npc.
+const ACTIVITY_BY_ID: Dictionary = {
+	"elder": "lecture",
+	"waiter": "serve",
+	"merchant": "vend",
+	"herbalist": "pound",
+	"guard": "drill",
+	"villager_0": "read",
+	"villager_1": "cultivate",
+	"villager_2": "serve",
+	"villager_3": "hammer",
+	"villager_4": "pound",
+	"student_a": "read",
+	"student_b": "read",
+	"herb_vendor": "vend",
+	"herb_customer": "inspect",
+	"gufood_vendor": "vend",
+	"tea_guest": "sip",
+	"village_child": "play",
+	"chicken_granny": "sweep",
+	"academy_scribe": "write",
+	"water_carrier": "carry",
 }
 
 var _move_vel: Vector3 = Vector3.ZERO
@@ -77,6 +119,7 @@ var _near_distance: float = 14.0
 var _important: bool = false
 var _turn_target: Vector3 = Vector3.ZERO
 var _turning_to_player: bool = false
+var _activity_prop: Node3D
 
 static func palette_for_role(role: String, special: String = "") -> Dictionary:
 	var key: String = role.to_lower()
@@ -262,6 +305,7 @@ func _ready() -> void:
 		speech_bubble.outline_modulate = Color(0.05, 0.10, 0.10, 0.95)
 		speech_bubble.visible = false
 		add_child(speech_bubble)
+	_attach_activity_prop()
 
 func _sample_terrain_height(x: float, z: float) -> float:
 	if world != null and world.has_method("get_walkable_height"):
@@ -319,9 +363,21 @@ func _update_nameplate_visibility() -> void:
 
 func _ambient_lines() -> Array:
 	var npc_id: String = str(npc_info.get("id", ""))
-	if AMBIENT_LINES.has(npc_id):
-		return AMBIENT_LINES[npc_id]
-	return []
+	if not AMBIENT_LINES.has(npc_id):
+		return []
+	var lines: Array = (AMBIENT_LINES[npc_id] as Array).duplicate()
+	# Once Khai Khiếu is done the village greets its new Cổ sư by name.
+	if POST_KHAI_LINES.has(npc_id) and game != null and game.get("save_data") != null:
+		var qp: Variant = game.save_data.get("quest_progress")
+		if qp is Dictionary and bool(qp.get("khai_khieu", false)):
+			lines.append(POST_KHAI_LINES[npc_id])
+	return lines
+
+func current_activity() -> String:
+	var explicit: String = str(npc_info.get("activity", ""))
+	if explicit != "":
+		return explicit
+	return str(ACTIVITY_BY_ID.get(str(npc_info.get("id", "")), ""))
 
 func _update_speech(delta: float) -> void:
 	if speech_bubble == null:
@@ -509,6 +565,17 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 		arm_r_rot = Vector3(-s * arm_r_amp, 0.0, -0.09)
 		forearm_l_rot.x = -0.28
 		forearm_r_rot.x = -0.34 if npc_role in ["guard", "elder"] else -0.28
+		match current_activity():
+			"carry":
+				# One hand up steadying the shoulder pole, other arm swings free.
+				arm_r_rot = Vector3(-0.25, 0.0, -2.45)
+				forearm_r_rot = Vector3(-0.55, 0.0, 0.0)
+				hips_y = BASE_HIPS_Y + absf(s) * 0.035
+				torso_rot = Vector3(0.07, s * 0.05, 0.05 * s)
+			"play":
+				# Wooden sword held high while running to class.
+				arm_r_rot = Vector3(-2.35 + 0.25 * s, 0.0, -0.35)
+				forearm_r_rot = Vector3(-0.45, 0.0, 0.0)
 		hips_y = BASE_HIPS_Y + absf(s) * 0.024
 		torso_rot = Vector3(0.05, s * 0.05, 0.0)
 		hair_rot.x = 0.12 + absf(s) * 0.06
@@ -519,7 +586,108 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 		arm_l_rot = Vector3(0.02 * b, 0.0, 0.08)
 		arm_r_rot = Vector3(-0.02 * b, 0.0, -0.08)
 		hair_rot.x = 0.05 + b * 0.02
-		if _speaking:
+		# Daily-life activity pose: hands busy with the village's work.
+		var t: float = anim_time
+		match current_activity():
+			"read":
+				arm_l_rot = Vector3(-0.62, 0.0, 0.38)
+				arm_r_rot = Vector3(-0.62, 0.0, -0.38)
+				forearm_l_rot = Vector3(-0.72, 0.0, 0.0)
+				forearm_r_rot = Vector3(-0.72 + 0.10 * maxf(0.0, sin(t * 0.7)), 0.0, 0.0)
+				torso_rot = Vector3(0.16 + 0.02 * b, 0.0, 0.0)
+			"write":
+				arm_l_rot = Vector3(-0.55, 0.0, 0.30)
+				forearm_l_rot = Vector3(-0.80, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.58 + 0.05 * sin(t * 4.6), 0.0, -0.28)
+				forearm_r_rot = Vector3(-0.78 + 0.09 * sin(t * 4.6 + 1.2), 0.0, 0.0)
+				torso_rot = Vector3(0.22, 0.0, 0.0)
+			"lecture":
+				arm_l_rot = Vector3(-0.48, 0.0, 0.30)
+				forearm_l_rot = Vector3(-0.85, 0.0, 0.0)
+				torso_rot = Vector3(0.03, 0.08 * sin(t * 0.9), 0.0)
+			"sweep":
+				var sway: float = sin(t * 2.4)
+				arm_l_rot = Vector3(-0.72 + 0.14 * sway, 0.0, 0.30)
+				arm_r_rot = Vector3(-0.52 + 0.14 * sway, 0.0, -0.24)
+				forearm_l_rot = Vector3(-0.35, 0.0, 0.0)
+				forearm_r_rot = Vector3(-0.55, 0.0, 0.0)
+				torso_rot = Vector3(0.30, 0.22 * sway, 0.0)
+				hips_y = BASE_HIPS_Y - 0.02 + 0.012 * absf(sway)
+			"pound":
+				var pound: float = maxf(0.0, sin(t * 3.6))
+				arm_l_rot = Vector3(-0.55, 0.0, 0.32)
+				forearm_l_rot = Vector3(-0.95, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.45 - 0.38 * pound, 0.0, -0.26)
+				forearm_r_rot = Vector3(-0.65 - 0.45 * pound, 0.0, 0.0)
+				torso_rot = Vector3(0.14 + 0.05 * pound, 0.0, 0.0)
+			"hammer":
+				var strike: float = pow(maxf(0.0, sin(t * 2.9)), 1.6)
+				arm_l_rot = Vector3(-0.66, 0.0, 0.26)
+				forearm_l_rot = Vector3(-0.40, 0.0, 0.0)
+				arm_r_rot = Vector3(-1.55 + 1.05 * strike, 0.0, -0.20)
+				forearm_r_rot = Vector3(-0.85 + 0.65 * strike, 0.0, 0.0)
+				torso_rot = Vector3(0.10 + 0.10 * strike, 0.0, 0.0)
+			"serve":
+				var pour: float = smoothstep(0.55, 0.95, sin(t * 0.85))
+				arm_l_rot = Vector3(-0.38, 0.0, 0.62)
+				forearm_l_rot = Vector3(-1.25, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.30 - 0.55 * pour, 0.0, -0.30)
+				forearm_r_rot = Vector3(-0.45 - 0.55 * pour, 0.0, 0.0)
+				torso_rot = Vector3(0.05 + 0.07 * pour, 0.0, 0.0)
+			"sip":
+				var sip: float = smoothstep(0.35, 0.9, sin(t * 0.75))
+				arm_l_rot = Vector3(-0.42, 0.0, 0.30)
+				forearm_l_rot = Vector3(-0.80, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.35 - 0.45 * sip, 0.0, -0.22)
+				forearm_r_rot = Vector3(-0.55 - 1.05 * sip, 0.0, 0.0)
+				torso_rot = Vector3(0.04 - 0.05 * sip, 0.0, 0.0)
+			"inspect":
+				arm_l_rot = Vector3(-0.30, 0.0, 0.24)
+				forearm_l_rot = Vector3(-0.55, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.85 + 0.06 * sin(t * 1.8), 0.0, -0.18)
+				forearm_r_rot = Vector3(-0.95, 0.0, 0.0)
+				torso_rot = Vector3(0.10, 0.10 * sin(t * 0.9), 0.0)
+			"vend":
+				var beckon: float = maxf(0.0, sin(t * 1.15))
+				arm_l_rot = Vector3(-0.52, 0.0, 0.34)
+				forearm_l_rot = Vector3(-0.62, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.45 - 0.42 * beckon, 0.0, -0.26)
+				forearm_r_rot = Vector3(-0.55 - 0.55 * beckon, 0.0, 0.0)
+				torso_rot = Vector3(0.06 + 0.04 * beckon, 0.0, 0.0)
+			"drill":
+				var thrust: float = pow(maxf(0.0, sin(t * 1.7)), 3.0)
+				leg_l_rot.x = -0.34
+				shin_l_rot.x = 0.42
+				leg_r_rot.x = 0.30
+				shin_r_rot.x = 0.10
+				hips_y = BASE_HIPS_Y - 0.07
+				arm_l_rot = Vector3(-0.55, 0.0, 0.30)
+				forearm_l_rot = Vector3(-0.70, 0.0, 0.0)
+				arm_r_rot = Vector3(-0.42 - 0.62 * thrust, 0.0, -0.16)
+				forearm_r_rot = Vector3(-0.55 + 0.40 * thrust, 0.0, 0.0)
+				torso_rot = Vector3(0.09 + 0.10 * thrust, -0.16 + 0.22 * thrust, 0.0)
+			"cultivate":
+				# Standing ôn dưỡng: palms together before the Không Khiếu.
+				arm_l_rot = Vector3(-0.52, 0.0, 0.34)
+				arm_r_rot = Vector3(-0.52, 0.0, -0.34)
+				forearm_l_rot = Vector3(-1.05, 0.0, 0.0)
+				forearm_r_rot = Vector3(-1.05, 0.0, 0.0)
+				hips_y = BASE_HIPS_Y + 0.016 * sin(t * 1.15)
+				torso_rot = Vector3(0.02 + 0.02 * sin(t * 1.15), 0.0, 0.0)
+			"play":
+				var hop: float = absf(sin(t * 3.4))
+				hips_y = BASE_HIPS_Y + 0.07 * hop
+				leg_l_rot.x = -0.30 * hop
+				leg_r_rot.x = 0.24 * hop
+				arm_l_rot = Vector3(-0.70 * hop, 0.0, 0.55)
+				arm_r_rot = Vector3(-2.15 + 0.55 * sin(t * 3.4), 0.0, -0.35)
+				forearm_r_rot = Vector3(-0.50, 0.0, 0.0)
+				torso_rot = Vector3(0.08, 0.12 * sin(t * 3.4), 0.0)
+			"carry":
+				arm_r_rot = Vector3(-0.25, 0.0, -2.45)
+				forearm_r_rot = Vector3(-0.55, 0.0, 0.0)
+				torso_rot = Vector3(0.05, 0.0, 0.03 * b)
+		if _speaking and current_activity() in ["", "lecture", "vend", "serve", "sip", "inspect"]:
 			# Talk with the hands: raised forearm, small nods.
 			arm_r_rot = Vector3(-0.55 + 0.16 * sin(anim_time * 3.4), 0.0, -0.22)
 			forearm_r_rot = Vector3(-0.85 + 0.22 * sin(anim_time * 3.4 + 0.6), 0.0, 0.0)
@@ -538,6 +706,181 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 	_leg_r.rotation = _leg_r.rotation.lerp(leg_r_rot, blend)
 	_shin_r.rotation = _shin_r.rotation.lerp(shin_r_rot, blend)
 	RigBuilderScript.animate_silk(rig, anim_time)
+	if _activity_prop != null and is_instance_valid(_activity_prop) and current_activity() == "carry":
+		_activity_prop.rotation.z = 0.055 * sin(anim_time * 2.6)
+		_activity_prop.position.y = 1.52 + 0.02 * absf(sin(anim_time * 3.4))
+
+
+# --- Daily-life hand props -------------------------------------------------
+# Small readable props so a dwelling NPC's work reads at gameplay camera:
+# book, brush, broom, mortar, hammer, tea tray, shoulder pole, wooden sword.
+
+func _prop_mat(col: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = 0.82
+	return mat
+
+func _prop_box(parent: Node3D, pos: Vector3, size: Vector3, col: Color, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var inst := MeshInstance3D.new()
+	inst.mesh = mesh
+	inst.material_override = _prop_mat(col)
+	inst.position = pos
+	inst.rotation = rot
+	parent.add_child(inst)
+	return inst
+
+func _prop_cyl(parent: Node3D, pos: Vector3, r_top: float, r_bot: float, height: float, col: Color, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = r_top
+	mesh.bottom_radius = r_bot
+	mesh.height = height
+	mesh.radial_segments = 10
+	var inst := MeshInstance3D.new()
+	inst.mesh = mesh
+	inst.material_override = _prop_mat(col)
+	inst.position = pos
+	inst.rotation = rot
+	parent.add_child(inst)
+	return inst
+
+func _prop_sphere(parent: Node3D, pos: Vector3, radius: float, col: Color, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 10
+	mesh.rings = 6
+	var inst := MeshInstance3D.new()
+	inst.mesh = mesh
+	inst.material_override = _prop_mat(col)
+	inst.position = pos
+	inst.scale = scl
+	parent.add_child(inst)
+	return inst
+
+func _attach_activity_prop() -> void:
+	var activity := current_activity()
+	if activity == "" or visual_root == null:
+		return
+	var wood := Color(0.42, 0.30, 0.18)
+	var wood_dark := Color(0.28, 0.19, 0.11)
+	var paper := Color(0.95, 0.89, 0.72)
+	var red := Color(0.72, 0.20, 0.15)
+	var jade := Color(0.30, 0.62, 0.50)
+	var prop := Node3D.new()
+	prop.name = "ActivityProp_" + activity
+	_activity_prop = prop
+	match activity:
+		"read", "write":
+			# Open book held at the chest; the scribe also gets a brush.
+			_torso.add_child(prop)
+			prop.position = Vector3(0.0, 0.30, 0.34)
+			prop.rotation.x = -0.55
+			_prop_box(prop, Vector3(-0.11, 0.0, 0.0), Vector3(0.22, 0.30, 0.025), paper, Vector3(0.0, 0.16, 0.0))
+			_prop_box(prop, Vector3(0.11, 0.0, 0.0), Vector3(0.22, 0.30, 0.025), paper, Vector3(0.0, -0.16, 0.0))
+			_prop_box(prop, Vector3(0.0, 0.0, -0.022), Vector3(0.47, 0.33, 0.015), Color(0.16, 0.30, 0.42))
+			for i in range(3):
+				_prop_box(prop, Vector3(-0.11, 0.08 - float(i) * 0.08, 0.018), Vector3(0.15, 0.022, 0.006), wood_dark)
+				_prop_box(prop, Vector3(0.11, 0.08 - float(i) * 0.08, 0.018), Vector3(0.15, 0.022, 0.006), wood_dark)
+			if activity == "write":
+				var brush := Node3D.new()
+				brush.position = Vector3(0.0, -0.26, 0.05)
+				brush.rotation.x = 0.9
+				_forearm_r.add_child(brush)
+				_prop_cyl(brush, Vector3(0.0, 0.05, 0.0), 0.014, 0.017, 0.30, wood_dark)
+				_prop_cyl(brush, Vector3(0.0, -0.13, 0.0), 0.006, 0.020, 0.09, Color(0.08, 0.08, 0.10))
+		"lecture":
+			# Rolled clan scroll in the free hand (staff stays in the other).
+			prop.position = Vector3(0.0, -0.27, 0.06)
+			prop.rotation = Vector3(0.0, 0.0, PI * 0.5)
+			_forearm_l.add_child(prop)
+			_prop_cyl(prop, Vector3.ZERO, 0.045, 0.045, 0.52, paper)
+			_prop_cyl(prop, Vector3(0.0, 0.10, 0.0), 0.052, 0.052, 0.07, red)
+			_prop_cyl(prop, Vector3(0.0, -0.28, 0.0), 0.030, 0.030, 0.06, wood_dark)
+			_prop_cyl(prop, Vector3(0.0, 0.28, 0.0), 0.030, 0.030, 0.06, wood_dark)
+		"sweep":
+			prop.position = Vector3(0.0, -0.26, 0.05)
+			prop.rotation.x = 0.55
+			_forearm_r.add_child(prop)
+			_prop_cyl(prop, Vector3(0.0, -0.42, 0.0), 0.022, 0.026, 1.25, wood)
+			_prop_cyl(prop, Vector3(0.0, -1.12, 0.0), 0.05, 0.20, 0.34, Color(0.76, 0.62, 0.34))
+			_prop_cyl(prop, Vector3(0.0, -0.98, 0.0), 0.07, 0.07, 0.07, red)
+		"pound":
+			# Mortar bowl in the left hand, pestle working in the right.
+			prop.position = Vector3(0.0, -0.30, 0.10)
+			_forearm_l.add_child(prop)
+			_prop_cyl(prop, Vector3.ZERO, 0.16, 0.10, 0.15, Color(0.36, 0.38, 0.40))
+			_prop_cyl(prop, Vector3(0.0, 0.075, 0.0), 0.165, 0.165, 0.03, Color(0.24, 0.26, 0.28))
+			_prop_sphere(prop, Vector3(0.0, 0.08, 0.0), 0.12, Color(0.34, 0.58, 0.30), Vector3(1.0, 0.38, 1.0))
+			var pestle := Node3D.new()
+			pestle.position = Vector3(0.0, -0.26, 0.05)
+			pestle.rotation.x = 0.7
+			_forearm_r.add_child(pestle)
+			_prop_cyl(pestle, Vector3(0.0, -0.08, 0.0), 0.030, 0.045, 0.34, Color(0.45, 0.42, 0.38))
+		"hammer":
+			prop.position = Vector3(0.0, -0.26, 0.04)
+			prop.rotation.x = 0.35
+			_forearm_r.add_child(prop)
+			_prop_cyl(prop, Vector3(0.0, 0.10, 0.0), 0.022, 0.026, 0.52, wood)
+			_prop_box(prop, Vector3(0.0, 0.38, 0.0), Vector3(0.11, 0.11, 0.24), Color(0.30, 0.32, 0.36))
+		"serve":
+			# Tea tray balanced on the left forearm, pot and two cups aboard.
+			prop.position = Vector3(0.0, -0.30, 0.10)
+			prop.rotation.x = 1.25
+			_forearm_l.add_child(prop)
+			_prop_cyl(prop, Vector3.ZERO, 0.30, 0.26, 0.035, wood_dark)
+			_prop_sphere(prop, Vector3(0.08, 0.10, 0.02), 0.11, Color(0.88, 0.90, 0.86), Vector3(1.0, 0.85, 1.0))
+			_prop_cyl(prop, Vector3(0.20, 0.12, 0.02), 0.018, 0.035, 0.16, Color(0.88, 0.90, 0.86), Vector3(0.0, 0.0, -1.0))
+			_prop_cyl(prop, Vector3(-0.14, 0.05, 0.10), 0.055, 0.042, 0.07, paper)
+			_prop_cyl(prop, Vector3(-0.16, 0.05, -0.10), 0.055, 0.042, 0.07, paper)
+		"sip":
+			prop.position = Vector3(0.0, -0.27, 0.06)
+			_forearm_r.add_child(prop)
+			_prop_cyl(prop, Vector3.ZERO, 0.065, 0.048, 0.09, paper)
+			_prop_cyl(prop, Vector3(0.0, 0.045, 0.0), 0.058, 0.058, 0.012, Color(0.55, 0.42, 0.20))
+		"inspect":
+			# A fresh herb sprig held up to the light.
+			prop.position = Vector3(0.0, -0.27, 0.05)
+			prop.rotation.x = -0.4
+			_forearm_r.add_child(prop)
+			_prop_cyl(prop, Vector3(0.0, 0.10, 0.0), 0.012, 0.016, 0.34, Color(0.30, 0.48, 0.24))
+			for i in range(5):
+				var a := float(i) * TAU / 5.0
+				_prop_sphere(prop, Vector3(cos(a) * 0.07, 0.24 + 0.03 * sin(a * 2.0), sin(a) * 0.07), 0.055, Color(0.38, 0.66, 0.32), Vector3(1.0, 1.5, 0.45))
+		"play":
+			# Wooden practice sword, far too grand for its owner.
+			prop.position = Vector3(0.0, -0.26, 0.04)
+			_forearm_r.add_child(prop)
+			_prop_cyl(prop, Vector3(0.0, 0.02, 0.0), 0.024, 0.028, 0.22, wood_dark)
+			_prop_box(prop, Vector3(0.0, 0.15, 0.0), Vector3(0.16, 0.035, 0.05), Color(0.78, 0.62, 0.28))
+			_prop_box(prop, Vector3(0.0, 0.52, 0.0), Vector3(0.055, 0.72, 0.022), wood)
+			_prop_box(prop, Vector3(0.0, 0.92, 0.0), Vector3(0.030, 0.12, 0.018), wood)
+		"carry":
+			# Shoulder pole with a water bucket swinging at each end.
+			visual_root.add_child(prop)
+			prop.position = Vector3(0.0, 1.52, -0.04)
+			_prop_cyl(prop, Vector3.ZERO, 0.028, 0.028, 2.15, Color(0.55, 0.62, 0.34), Vector3(0.0, 0.0, PI * 0.5))
+			for side in [-1.0, 1.0]:
+				var bx: float = side * 0.98
+				_prop_cyl(prop, Vector3(bx, -0.20, 0.0), 0.014, 0.014, 0.40, wood_dark)
+				_prop_cyl(prop, Vector3(bx, -0.62, 0.0), 0.27, 0.21, 0.46, wood)
+				_prop_cyl(prop, Vector3(bx, -0.46, 0.0), 0.285, 0.285, 0.05, wood_dark)
+				_prop_cyl(prop, Vector3(bx, -0.70, 0.0), 0.245, 0.245, 0.05, wood_dark)
+				_prop_cyl(prop, Vector3(bx, -0.40, 0.0), 0.24, 0.24, 0.03, Color(0.35, 0.68, 0.72))
+		"cultivate":
+			# A single jade bead of condensed essence between the palms.
+			_torso.add_child(prop)
+			prop.position = Vector3(0.0, 0.22, 0.38)
+			var bead := _prop_sphere(prop, Vector3.ZERO, 0.055, jade)
+			var bead_mat := bead.material_override as StandardMaterial3D
+			bead_mat.emission_enabled = true
+			bead_mat.emission = Color(0.30, 0.85, 0.65)
+			bead_mat.emission_energy_multiplier = 0.8
+		_:
+			_activity_prop = null
+			prop.queue_free()
 
 func turn_to_player() -> void:
 	if game == null or game.get("player") == null:
