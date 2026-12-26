@@ -253,6 +253,31 @@ static func npc_dialog(special: String, info: Dictionary, save_data) -> Dictiona
 					{"id": "close", "label": "Rời đi"}
 				]
 			}
+		"thanh_mao_patrol":
+			return {
+				"lines": [
+					"Đường sơn đạo này ta tuần mỗi ngày: phía đông là Đầm Nguyệt Quang, trúc lâm che lối, phía tây có Đài Đá Cổ bỏ hoang từ đời trước.",
+					"Càng lên cao lang càng dữ, đỉnh núi lại có Bách Thú Vương trấn giữ. Chân nguyên chưa đầy thì đừng ham hang đá phía đông bắc, đá rơi không báo trước đâu.",
+					guide
+				],
+				"options": [
+					{"id": "rumor", "label": "Hỏi tình hình Thanh Mao Sơn"},
+					{"id": "close", "label": "Tiếp tục lên núi"}
+				]
+			}
+		"moon_pond":
+			return {
+				"lines": [
+					"Đầm này tộc ta xây từ lâu để hứng nguyệt quang; đêm trăng sáng, mặt nước sáng như gương, Nguyệt Quang Cổ trong Không Khiếu cũng rục rịch theo.",
+					"Quanh bờ đầm và trong trúc lâm mọc linh thảo tốt lắm. Nhưng nhớ: hái thuốc thì được, đừng lội xuống đầm, nước lạnh thấu xương đấy.",
+					guide
+				],
+				"options": [
+					{"id": "buy_herb", "label": "Mua linh thảo (2 nguyên thạch)"},
+					{"id": "rumor", "label": "Hỏi chuyện đầm Nguyệt Quang"},
+					{"id": "close", "label": "Rời đi"}
+				]
+			}
 	return {
 		"lines": [
 			"%s khẽ chắp tay hành lễ theo quy củ Cổ Nguyệt Sơn Trại." % npc_name,

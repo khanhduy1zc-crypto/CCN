@@ -11,6 +11,7 @@ var damage: float = 21.0
 var life: float = 0.72
 var launch_y: float = 0.0
 var consumed: bool = false
+var empowered: bool = false
 
 var _trail_timer: float = 0.0
 var _spin_clock: float = 0.0
@@ -18,8 +19,9 @@ var _visual_root: Node3D = null
 var _light: OmniLight3D = null
 
 ## Configures the 3D projectile with owner game node, spawn position, aim direction, kind ("moon" or "fire"), and damage power.
-func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "moon", power: float = 21.0) -> void:
+func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "moon", power: float = 21.0, is_empowered: bool = false) -> void:
 	game = main
+	empowered = is_empowered
 	kind = fx_kind if fx_kind in ["moon", "fire"] else "moon"
 	damage = power
 	launch_y = start.y
@@ -36,7 +38,7 @@ func configure(main: Node, start: Vector3, aim_dir: Vector3, fx_kind: String = "
 	rotation.x = asin(clampf(direction.y, -1.0, 1.0))
 
 	_build_visuals()
-	GuVfx3D.spawn(_fx_parent(), position, "%s_muzzle" % kind, direction)
+	GuVfx3D.spawn(_fx_parent(), position, "%s_muzzle" % kind, direction, empowered)
 	_resolve_segment(position, position + direction * 0.45)
 
 func _fx_parent() -> Node:
@@ -86,6 +88,31 @@ func _make_glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	mat.emission_energy_multiplier = energy
 	return mat
 
+# Soft additive glow so the blade/fireball reads at gameplay distance.
+func _add_glow_halo(tint: Color, diameter: float) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * diameter
+	var halo := MeshInstance3D.new()
+	halo.mesh = quad
+	var mat := _make_glow_mat(tint, 1.7)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_texture = GuVfx3D.halo_texture()
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo.material_override = mat
+	_visual_root.add_child(halo)
+
+# Projectile lights share the Gu flash budget: at most four effect lights
+# burn at once, however many blades are in the air.
+func _add_budget_light(color: Color, energy: float, light_range: float) -> void:
+	if is_inside_tree() and get_tree().get_node_count_in_group(&"gu_flash") >= 4:
+		return
+	_light = OmniLight3D.new()
+	_light.add_to_group(&"gu_flash")
+	_light.light_color = color
+	_light.light_energy = energy
+	_light.omni_range = light_range
+	_visual_root.add_child(_light)
+
 func _build_moon_mesh() -> void:
 	var outer_col := Color(0.12, 0.72, 1.0, 0.94)
 	var core_col := Color(0.95, 1.0, 1.0, 0.98)
@@ -99,11 +126,15 @@ func _build_moon_mesh() -> void:
 	core.material_override = _make_glow_mat(core_col, 3.2)
 	_visual_root.add_child(core)
 
-	_light = OmniLight3D.new()
-	_light.light_color = Color(0.55, 0.94, 1.0)
-	_light.light_energy = 1.6
-	_light.omni_range = 3.6
-	_visual_root.add_child(_light)
+	if empowered:
+		var gold_edge := MeshInstance3D.new()
+		gold_edge.mesh = GuVfx3D.crescent_mesh(0.60, 2.35, 24, 0.055)
+		gold_edge.position.z = 0.05
+		gold_edge.material_override = _make_glow_mat(Color(1.0, 0.86, 0.46, 0.95), 3.0)
+		_visual_root.add_child(gold_edge)
+
+	_add_glow_halo(Color(0.45, 0.88, 1.0, 0.22), 1.65 if empowered else 1.45)
+	_add_budget_light(Color(0.55, 0.94, 1.0), 1.6, 3.6)
 
 func _build_fire_mesh() -> void:
 	# The broad nose leads; three tapered flames stream along local +Z.
@@ -133,11 +164,8 @@ func _build_fire_mesh() -> void:
 		tongue.material_override = _make_glow_mat(tint, 2.8)
 		_visual_root.add_child(tongue)
 
-	_light = OmniLight3D.new()
-	_light.light_color = Color(1.0, 0.58, 0.18)
-	_light.light_energy = 2.4
-	_light.omni_range = 4.6
-	_visual_root.add_child(_light)
+	_add_glow_halo(Color(1.0, 0.52, 0.14, 0.26), 1.75)
+	_add_budget_light(Color(1.0, 0.58, 0.18), 2.4, 4.6)
 
 func _physics_process(delta: float) -> void:
 	if consumed or game == null or not is_instance_valid(game):
@@ -173,7 +201,7 @@ func _physics_process(delta: float) -> void:
 	_trail_timer += delta
 	if _trail_timer >= 0.045:
 		_trail_timer = fmod(_trail_timer, 0.045)
-		GuVfx3D.spawn(_fx_parent(), position, "%s_trail" % kind, direction)
+		GuVfx3D.spawn(_fx_parent(), position, "%s_trail" % kind, direction, empowered)
 
 	life -= delta
 	if life <= 0.0:
@@ -249,7 +277,7 @@ func _impact_at(hit_pos: Vector3, allow_splash: bool) -> void:
 			if splash_enemy != null and is_instance_valid(splash_enemy) and splash_enemy.has_method("take_hit"):
 				splash_enemy.call("take_hit", damage)
 				effect = "%s_impact" % kind
-	GuVfx3D.spawn(_fx_parent(), position, effect, direction)
+	GuVfx3D.spawn(_fx_parent(), position, effect, direction, empowered, _terrain_height(position.x, position.z))
 	consumed = true
 	queue_free()
 
@@ -328,7 +356,7 @@ func _resolve_segment(prev_pos: Vector3, next_pos: Vector3) -> void:
 			nearest_enemy.call("take_hit", damage)
 			if kind == "moon" and is_instance_valid(nearest_enemy) and nearest_enemy.has_method("on_moon_contact"):
 				nearest_enemy.call("on_moon_contact")
-		GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction)
+		GuVfx3D.spawn(_fx_parent(), position, "%s_impact" % kind, direction, empowered, _terrain_height(position.x, position.z))
 		consumed = true
 		queue_free()
 	elif wall_t <= 1.0:

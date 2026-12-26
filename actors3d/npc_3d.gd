@@ -36,6 +36,41 @@ var _shin_l: Node3D
 var _leg_r: Node3D
 var _shin_r: Node3D
 var nameplate: Label3D
+var speech_bubble: Label3D
+var _speech_timer: float = 4.0
+var _speech_index: int = 0
+var _speaking: bool = false
+var _base_yaw: float = 0.0
+var _has_base_yaw: bool = false
+var _wander_radius: float = 5.5
+var _walk_speed: float = NPC_WALK_SPEED
+
+# Short ambient lines so the village talks to itself between quests.
+# Flavor follows Cổ Chân Nhân: khai khiếu, nguyên thạch, cổ trùng, gia tộc.
+const AMBIENT_LINES: Dictionary = {
+	"elder": ["Khai khiếu là cửa ải đầu tiên.", "Tư chất chỉ là khởi đầu thôi."],
+	"waiter": ["Khách quan, trà trúc mới pha!", "Quán trọ còn phòng thượng hạng."],
+	"merchant": ["Cổ trùng tốt không rẻ đâu.", "Nguyên thạch đủ, hàng sẽ tới."],
+	"herbalist": ["Dược thảo phải hái lúc sương tan.", "Đừng nhầm độc thảo với linh thảo."],
+	"guard": ["Cổng trại không phận sự miễn vào.", "Đêm nay tuần sơn gấp đôi."],
+	"villager_0": ["Mai là ngày khai khiếu rồi...", "Không biết tư chất ta mấy phần?"],
+	"villager_1": ["Ta luyện được nguyệt quang cổ rồi!", "Học đường hôm nay đông thật."],
+	"villager_2": ["Trà này hái trên Thanh Mao Sơn.", "Uống một chén cho ấm bụng đi."],
+	"villager_3": ["Gỗ trúc này làm cán thương tốt.", "Sửa xong mái nhà là tới mùa mưa."],
+	"villager_4": ["Sư phụ dặn phơi thuốc ba nắng.", "Cổ trùng cũng cần ăn đúng bữa."],
+	"student_a": ["Ngươi đoán tư chất ai cao nhất?", "Ta chỉ mong được ba phần tư chất."],
+	"student_b": ["Phương Nguyên chắc chắn là giáp đẳng!", "Đừng nói bậy, khai khiếu mới biết."],
+	"herb_vendor": ["Dược thảo tươi, mới hái sáng nay!", "Mua hai bó tặng một bó lá trúc."],
+	"gufood_vendor": ["Cổ thực cho nguyệt quang cổ đây!", "Nuôi cổ tốn nguyên thạch lắm..."],
+	"herb_customer": ["Cho ta một bó thanh tâm thảo.", "Giá này hơi chát đấy chị Liễu."],
+	"tea_guest": ["Trà ở sơn trại vẫn là nhất.", "Nghe nói ngoài trại có sói dữ."],
+	"village_child": ["Ta sẽ thành cổ sư mạnh nhất!", "Chạy nhanh lên, sắp tới giờ học!"],
+	"chicken_granny": ["Gà ăn no mới đẻ trứng to.", "Hồi trẻ ta cũng từng khai khiếu."],
+	"hunter": ["Dấu lợn rừng còn mới lắm.", "Vào rừng nhớ mang theo cổ trùng."],
+	"peddler": ["Hàng từ chợ dưới núi đây!", "Đường xa, giá phải chăng thôi."],
+	"market_0": ["Đi thêm nửa ngày là tới sơn trại.", "Trời sắp mưa rồi, tìm chỗ trú thôi."],
+	"market_1": ["Củi này đốt được cả mùa đông.", "Trên núi dạo này nhiều thú dữ."],
+}
 
 var _move_vel: Vector3 = Vector3.ZERO
 var _near_distance: float = 14.0
@@ -135,6 +170,12 @@ func initialize(data: Dictionary, world_ref: Node, main: Node) -> void:
 	position = anchor
 	target = anchor
 	dwell_timer = randf_range(0.4, 1.8)
+	_has_base_yaw = data.has("face_yaw")
+	_base_yaw = float(data.get("face_yaw", 0.0))
+	_wander_radius = float(data.get("wander_radius", 5.5))
+	_walk_speed = float(data.get("walk_speed", NPC_WALK_SPEED))
+	# Stagger first lines deterministically so neighbours alternate talking.
+	_speech_timer = 2.0 + float(absi(str(data.get("id", "")).hash()) % 1000) / 100.0
 
 func _resolve_spawn_world(data: Dictionary, world_ref: Node) -> Vector3:
 	if data.has("world_pos") and data["world_pos"] is Vector3:
@@ -174,6 +215,11 @@ func _ready() -> void:
 	rig = RigBuilderScript.build_humanoid_rig(palette_for_role(role, special))
 	visual_root = rig["visual_root"]
 	add_child(visual_root)
+	var visual_scale: float = float(npc_info.get("visual_scale", 1.0))
+	if not is_equal_approx(visual_scale, 1.0):
+		visual_root.scale = Vector3.ONE * visual_scale
+	if _has_base_yaw:
+		visual_root.rotation.y = _base_yaw
 	_hips = rig["hips"]
 	_torso = rig["torso"]
 	_head = rig["head"]
@@ -203,7 +249,19 @@ func _ready() -> void:
 		nameplate.modulate = Color("f0e2be") if _important else Color("dff4e6")
 		nameplate.outline_modulate = Color(0.03, 0.06, 0.07, 0.95)
 		add_child(nameplate)
-		_add_name_backing(display_name)
+		_add_label_backing(nameplate, display_name, Color("0b1c21bd"))
+		speech_bubble = Label3D.new()
+		speech_bubble.name = "SpeechBubble"
+		speech_bubble.position = Vector3(0.0, 3.32, 0.0)
+		speech_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		speech_bubble.fixed_size = true
+		speech_bubble.pixel_size = 0.00046
+		speech_bubble.font_size = 32
+		speech_bubble.outline_size = 8
+		speech_bubble.modulate = Color("fff3d6")
+		speech_bubble.outline_modulate = Color(0.05, 0.10, 0.10, 0.95)
+		speech_bubble.visible = false
+		add_child(speech_bubble)
 
 func _sample_terrain_height(x: float, z: float) -> float:
 	if world != null and world.has_method("get_walkable_height"):
@@ -225,11 +283,10 @@ func _is_point_walkable(x: float, z: float) -> bool:
 
 # Same billboard and font metrics as the text. A horizontal fade keeps
 # long Vietnamese names readable against bright plaster and lanterns.
-func _add_name_backing(display_name: String) -> void:
+func _add_label_backing(label: Label3D, text: String, ink: Color) -> void:
 	var font := ThemeDB.fallback_font
-	var width := font.get_string_size(display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, nameplate.font_size).x
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
 	var ramp := Gradient.new()
-	var ink := Color("0b1c21bd")
 	ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.88, 1.0])
 	ramp.colors = PackedColorArray([Color(ink, 0), ink, ink, Color(ink, 0)])
 	var strip := GradientTexture2D.new()
@@ -240,13 +297,13 @@ func _add_name_backing(display_name: String) -> void:
 	var backing := Sprite3D.new()
 	backing.name = "NameBacking"
 	backing.texture = strip
-	backing.pixel_size = nameplate.pixel_size
+	backing.pixel_size = label.pixel_size
 	backing.scale = Vector3((width + 88.0) / strip.width, 53.0 / strip.height, 1.0)
 	backing.fixed_size = true
 	backing.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	backing.render_priority = -2
 	backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	nameplate.add_child(backing)
+	label.add_child(backing)
 
 func _update_nameplate_visibility() -> void:
 	if nameplate == null:
@@ -260,8 +317,63 @@ func _update_nameplate_visibility() -> void:
 	var dist: float = global_position.distance_to(player_node.global_position)
 	nameplate.visible = dist <= _near_distance
 
+func _ambient_lines() -> Array:
+	var npc_id: String = str(npc_info.get("id", ""))
+	if AMBIENT_LINES.has(npc_id):
+		return AMBIENT_LINES[npc_id]
+	return []
+
+func _update_speech(delta: float) -> void:
+	if speech_bubble == null:
+		return
+	var lines: Array = _ambient_lines()
+	if lines.is_empty():
+		speech_bubble.visible = false
+		_speaking = false
+		return
+	_speech_timer -= delta
+	if _speech_timer > 0.0:
+		return
+	if _speaking:
+		_speaking = false
+		speech_bubble.visible = false
+		_speech_index = (_speech_index + 1) % lines.size()
+		_speech_timer = 9.0 + float((_speech_index * 37 + absi(str(npc_info.get("id", "")).hash())) % 600) / 100.0
+		return
+	# Only talk when the player is close enough to read it.
+	if game != null and game.get("player") != null:
+		var p: Node3D = game.player as Node3D
+		if p != null and global_position.distance_to(p.global_position) > 16.0:
+			_speech_timer = 1.5
+			return
+	_speaking = true
+	speech_bubble.text = str(lines[_speech_index % lines.size()])
+	for child in speech_bubble.get_children():
+		child.queue_free()
+	_add_label_backing(speech_bubble, speech_bubble.text, Color("17332bd9"))
+	speech_bubble.visible = true
+	_speech_timer = 3.6
+
+func _face_nearest_npc(delta: float) -> void:
+	if _turning_to_player or game == null or game.get("active_npcs") == null:
+		return
+	var best: Node3D = null
+	var best_dist: float = 7.0
+	for other in game.active_npcs:
+		if other == self or not (other is Node3D) or not is_instance_valid(other):
+			continue
+		var dist: float = global_position.distance_to(other.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = other
+	if best != null:
+		var to_other := Vector3(best.global_position.x - global_position.x, 0.0, best.global_position.z - global_position.z)
+		if to_other.length_squared() > 0.04:
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, atan2(to_other.x, to_other.z), minf(1.0, delta * 5.0))
+
 func _physics_process(delta: float) -> void:
 	_update_nameplate_visibility()
+	_update_speech(delta)
 	if _turning_to_player:
 		var yaw_target: float = atan2(_turn_target.x, _turn_target.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, yaw_target, minf(1.0, delta * 12.0))
@@ -269,6 +381,8 @@ func _physics_process(delta: float) -> void:
 			_turning_to_player = false
 
 	if bool(npc_info.get("stationary", false)):
+		if _has_base_yaw and not _turning_to_player:
+			visual_root.rotation.y = _base_yaw + sin(anim_time * 0.45) * 0.10
 		_move_vel = Vector3.ZERO
 		_snap_to_terrain(delta)
 		_animate_npc(delta, false, 0.0)
@@ -282,6 +396,7 @@ func _physics_process(delta: float) -> void:
 			return
 
 	if dwell_timer > 0.0:
+		_face_nearest_npc(delta)
 		dwell_timer = maxf(0.0, dwell_timer - delta)
 		_move_vel = _move_vel.move_toward(Vector3.ZERO, 14.0 * delta)
 		_snap_to_terrain(delta)
@@ -299,7 +414,7 @@ func _physics_process(delta: float) -> void:
 			var picked := anchor
 			for _i in range(6):
 				var angle: float = randf_range(0.0, TAU)
-				var radius: float = randf_range(1.8, 5.5)
+				var radius: float = randf_range(minf(1.8, _wander_radius * 0.5), _wander_radius)
 				var cx: float = anchor.x + cos(angle) * radius
 				var cz: float = anchor.z + sin(angle) * radius
 				if _is_point_walkable(cx, cz):
@@ -317,7 +432,7 @@ func _physics_process(delta: float) -> void:
 
 	var dir: Vector3 = to_target.normalized()
 	facing = dir
-	_move_vel = _move_vel.move_toward(dir * NPC_WALK_SPEED, 12.0 * delta)
+	_move_vel = _move_vel.move_toward(dir * _walk_speed, 12.0 * delta)
 
 	var next_x: float = global_position.x + _move_vel.x * delta
 	var next_z: float = global_position.z + _move_vel.z * delta
@@ -340,7 +455,7 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, minf(1.0, delta * 10.0))
 
 	if actual_speed > 0.25:
-		_animate_npc(delta, true, actual_speed / NPC_WALK_SPEED)
+		_animate_npc(delta, true, actual_speed / _walk_speed)
 	else:
 		dwell_timer = randf_range(0.8, 1.8)
 		_move_vel = Vector3.ZERO
@@ -404,6 +519,12 @@ func _animate_npc(delta: float, walking: bool, speed_ratio: float) -> void:
 		arm_l_rot = Vector3(0.02 * b, 0.0, 0.08)
 		arm_r_rot = Vector3(-0.02 * b, 0.0, -0.08)
 		hair_rot.x = 0.05 + b * 0.02
+		if _speaking:
+			# Talk with the hands: raised forearm, small nods.
+			arm_r_rot = Vector3(-0.55 + 0.16 * sin(anim_time * 3.4), 0.0, -0.22)
+			forearm_r_rot = Vector3(-0.85 + 0.22 * sin(anim_time * 3.4 + 0.6), 0.0, 0.0)
+			arm_l_rot = Vector3(-0.18 + 0.08 * sin(anim_time * 2.2), 0.0, 0.16)
+			torso_rot = Vector3(0.04 + 0.03 * sin(anim_time * 3.4), 0.06 * sin(anim_time * 1.7), 0.0)
 
 	_hips.position.y = lerpf(_hips.position.y, hips_y, blend)
 	_torso.rotation = _torso.rotation.lerp(torso_rot, blend)

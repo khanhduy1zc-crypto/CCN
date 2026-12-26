@@ -7,6 +7,7 @@ const SceneryCollision := preload("res://world3d/scenery_collision_3d.gd")
 const ClanHouse = preload("res://world3d/clan_house_3d.gd")
 const TerrainGrid = preload("res://world3d/terrain_grid_3d.gd")
 const WuxiaStyleScript: GDScript = preload("res://world3d/wuxia_style_3d.gd")
+const VillageLife = preload("res://world3d/village_life_3d.gd")
 
 const WORLD_HALF: float = 105.0
 const BOUNDARY_WALL_POS: float = 103.0
@@ -694,6 +695,10 @@ func _build_village_zone() -> void:
 	_create_stone_gate(holder, Vector3(29.0, get_terrain_height(29.0, 46.0), 46.0), PI * 0.5, 5.8)
 	_create_stone_gate(holder, Vector3(-29.0, get_terrain_height(-29.0, 48.0), 48.0), PI * 0.5, 5.8)
 	_build_herb_garden_and_signposts(holder)
+	var village_life := VillageLife.new()
+	village_life.name = "VillageLife"
+	holder.add_child(village_life)
+	village_life.build(self, _mats)
 
 func _build_plaza_monument(holder: Node3D) -> void:
 	var mono := Node3D.new()
@@ -1066,11 +1071,19 @@ func _build_mountain_and_summit_zone() -> void:
 			continue
 		if absf(mx - get_mountain_trail_x(mz)) < 6.5:
 			continue
+		# Keep the Thanh Mao expansion pockets clear of random pines/boulders.
+		if Vector2(mx - 4.0, mz + 45.0).length() < 10.5:
+			continue
+		if Vector2(mx - 15.0, mz + 57.0).length() < 8.5:
+			continue
+		if Vector2(mx + 27.0, mz + 52.0).length() < 8.0:
+			continue
 		if _is_prop_spot_clear(mx, mz, 3.0):
 			if _rng.randf() < 0.72:
 				_create_pine_tree(holder, Vector3(mx, get_terrain_height(mx, mz), mz), _rng.randf_range(0.95, 1.5))
 			else:
 				_create_boulder(holder, Vector3(mx, get_terrain_height(mx, mz), mz), _rng.randf_range(1.1, 2.3), false)
+	_build_thanh_mao_expansion(holder)
 
 func _create_arena_pillar(parent: Node3D, pos: Vector3, has_omni: bool) -> void:
 	var root := Node3D.new()
@@ -1207,6 +1220,16 @@ func _populate_npcs_metadata() -> void:
 		["villager_2", "Bà bán trà", "merchant", "", -3.8, 67.5, false],
 		["villager_3", "Trần thợ mộc", "cultivator", "", 8.0, 31.0, false],
 		["villager_4", "Dược đồng", "cultivator", "", -9.5, 44.0, false],
+		# Ambient village life: chatting students, stall vendors and customers,
+		# a tea guest, a running child and the chicken granny.
+		["student_a", "Cổ Nguyệt Thanh", "cultivator", "", 5.5, 32.6, true],
+		["student_b", "Cổ Nguyệt Phong", "student", "", 6.7, 33.5, true],
+		["herb_vendor", "Chị Liễu bán dược", "merchant", "", -6.2, 48.8, true],
+		["herb_customer", "Khách mua dược", "cultivator", "", -8.1, 50.1, false],
+		["gufood_vendor", "Lão Trần bán cổ thực", "merchant", "", 6.2, 48.8, true],
+		["tea_guest", "Khách trà áo xanh", "waiter", "", 8.9, 37.4, true],
+		["village_child", "Tiểu Đậu", "student", "", 3.4, 50.6, false],
+		["chicken_granny", "Bà Năm", "elder", "", -6.2, 38.0, true],
 		# Ngoai Trai
 		["hunter", "Thợ săn lão Đỗ", "guard", "hunter", 40.5, 45.5, true],
 		["scout1", "Tuần sơn Cổ Nguyệt", "guard", "guard", 53.0, 24.5, false],
@@ -1216,19 +1239,38 @@ func _populate_npcs_metadata() -> void:
 		["market_0", "Khách bộ hành", "cultivator", "", -47.0, 54.0, false],
 		["market_1", "Tiều phu", "guard", "", -52.0, 36.5, false],
 		# Nui Thanh Mao
-		["cavekeeper", "Lão nhân hái thuốc", "elder", "cave", -7.5, -42.0, true]
+		["cavekeeper", "Lão nhân hái thuốc", "elder", "cave", -7.5, -42.0, true],
+		["tm_patrol", "Tuần sơn Cổ Nguyệt Thanh", "guard", "thanh_mao_patrol", 2.7, -36.6, true],
+		["tm_herb_girl", "Dược đồng Nguyệt Nhi", "cultivator", "moon_pond", -2.7, -41.6, true]
 	]
+	# Optional ambient behaviour per NPC id: facing, wander range, pace, size.
+	var ambient_extras: Dictionary = {
+		"student_a": {"face_yaw": 0.93},
+		"student_b": {"face_yaw": -2.21},
+		"herb_vendor": {"face_yaw": -0.85},
+		"herb_customer": {"wander_radius": 1.6},
+		"gufood_vendor": {"face_yaw": 0.85},
+		"tea_guest": {"face_yaw": -2.25},
+		"village_child": {"wander_radius": 4.2, "walk_speed": 3.5, "visual_scale": 0.78},
+		"chicken_granny": {"face_yaw": -0.85},
+		"elder": {"face_yaw": 0.0},
+		"merchant": {"face_yaw": -PI * 0.5},
+		"waiter": {"face_yaw": 2.60},
+	}
 	for d in defs:
 		var nx: float = float(d[4])
 		var nz: float = float(d[5])
-		npcs_meta.append({
+		var meta: Dictionary = {
 			"id": str(d[0]),
 			"name": str(d[1]),
 			"role": str(d[2]),
 			"special": str(d[3]),
 			"pos": Vector3(nx, get_walkable_height(nx, nz), nz),
 			"stationary": bool(d[6])
-		})
+		}
+		if ambient_extras.has(str(d[0])):
+			meta.merge(ambient_extras[str(d[0])])
+		npcs_meta.append(meta)
 
 func _populate_enemies_metadata() -> void:
 	enemy_spawns_meta.clear()
@@ -1329,7 +1371,12 @@ func _populate_resources_metadata() -> void:
 		["res_stone_2", "stone", false, 12.0, -52.0],
 		["res_clue_0", "clue", false, 58.0, 24.0],
 		["res_clue_1", "clue", false, -58.0, -4.0],
-		["res_clue_2", "clue", true, 4.5, -90.0]
+		["res_clue_2", "clue", true, 4.5, -90.0],
+		["res_tm_herb_pond", "herb", true, 6.8, -39.7],
+		["res_tm_herb_grove", "herb", false, -19.9, -46.0],
+		["res_tm_ore_cave", "ore", true, 14.2, -55.6],
+		["res_tm_clue_shrine", "clue", false, -25.2, -49.8],
+		["res_tm_herb_pond_north", "herb", false, 4.0, -51.8]
 	]
 	for r in res_defs:
 		var rx: float = float(r[3])
@@ -1814,3 +1861,233 @@ func _spawn_packed_model(parent: Node3D, path: String, pos: Vector3, rot_y: floa
 	WuxiaStyleScript.style_model(inst, _mats, tint)
 	SceneryCollision.packed_prop(inst, path)
 	return inst
+
+# ---------------------------------------------------------------------------
+# Thanh Mao Son expansion: moon pond terrace, bamboo grove, rock cave,
+# ruined stone dais, trail signposts and lanterns. Built on the existing
+# analytic terrain (no height/collision/save changes); a private RNG stream
+# keeps every pre-existing random prop placement identical.
+# ---------------------------------------------------------------------------
+
+func _build_thanh_mao_expansion(parent: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "ThanhMaoExpansion"
+	parent.add_child(holder)
+	var saved_state: int = _rng.state
+	_rng.seed = 20261226
+	_build_tm_trailhead(holder)
+	_build_tm_moon_pond(holder)
+	_build_tm_bamboo_grove(holder)
+	_build_tm_rock_cave(holder)
+	_build_tm_ruined_dais(holder)
+	_rng.state = saved_state
+
+func _tm_ground(x: float, z: float) -> Vector3:
+	return Vector3(x, get_terrain_height(x, z), z)
+
+func _tm_signpost(parent: Node3D, pos: Vector3, rot_y: float, boards: Array) -> void:
+	var root := Node3D.new()
+	root.name = "ThanhMaoSignpost"
+	root.position = pos
+	root.rotation.y = rot_y
+	parent.add_child(root, true)
+	_add_box_mesh(root, Vector3(0.0, 0.18, 0.0), Vector3(0.62, 0.36, 0.62), _mats["stone_dark"])
+	_add_cyl_mesh(root, Vector3(0.0, 1.25, 0.0), 0.09, 0.12, 2.5, _mats["wood_dark"])
+	_add_cone_mesh(root, Vector3(0.0, 2.68, 0.0), 0.34, 0.34, _mats["roof_jade"])
+	for i in range(boards.size()):
+		var y: float = 2.18 - float(i) * 0.46
+		var tilt: float = 0.045 if i % 2 == 0 else -0.045
+		_add_box_mesh(root, Vector3(0.0, y, 0.0), Vector3(4.30, 0.38, 0.09), _mats["wood"], Vector3(0.0, 0.0, tilt))
+		_add_box_mesh(root, Vector3(0.0, y + 0.20, 0.0), Vector3(4.33, 0.045, 0.10), _mats["gold_trim"], Vector3(0.0, 0.0, tilt))
+		var lbl := Label3D.new()
+		lbl.text = str(boards[i])
+		lbl.font_size = 38
+		lbl.pixel_size = 0.0070
+		lbl.modulate = Color(0.98, 0.93, 0.78)
+		lbl.outline_modulate = Color(0.10, 0.07, 0.04)
+		lbl.outline_size = 6
+		lbl.position = Vector3(0.0, y, 0.17)
+		lbl.rotation.z = tilt
+		root.add_child(lbl)
+	SceneryCollision.trunk(root, 0.16, 2.5)
+
+func _build_tm_trailhead(holder: Node3D) -> void:
+	# Junction where the switchback leaves the north gate avenue.
+	_tm_signpost(holder, _tm_ground(-1.2, -34.8), 0.12, [
+		"Đỉnh Bách Thú · phía bắc",
+		"Đầm Nguyệt Quang · phía đông",
+		"Cổ Nguyệt Sơn Trại · phía nam",
+	])
+	# Carved milestone naming the mountain, facing travellers from the clan.
+	var stone := Node3D.new()
+	stone.name = "ThanhMaoMilestone"
+	stone.position = _tm_ground(-3.4, -32.6)
+	stone.rotation.y = 0.18
+	holder.add_child(stone)
+	_add_cyl_mesh(stone, Vector3(0.0, 0.85, 0.0), 0.52, 0.78, 1.9, _mats["stone"], Vector3(0.03, 0.0, -0.04), 6)
+	_add_cyl_mesh(stone, Vector3(0.0, 0.12, 0.0), 0.95, 1.12, 0.30, _mats["stone_moss"], Vector3.ZERO, 8)
+	var lbl := Label3D.new()
+	lbl.text = "THANH MAO\nSƠN"
+	lbl.font_size = 44
+	lbl.pixel_size = 0.0060
+	lbl.modulate = Color(0.90, 0.97, 0.88)
+	lbl.outline_modulate = Color(0.05, 0.10, 0.07)
+	lbl.outline_size = 7
+	lbl.position = Vector3(0.0, 1.05, 0.74)
+	stone.add_child(lbl)
+	SceneryCollision.trunk(stone, 0.72, 1.9)
+	# Stone lanterns pacing the switchback so the ascent reads at dusk.
+	for spec in [[-38.0, 3.4], [-46.0, 3.4], [-50.0, -3.4], [-54.0, 3.4]]:
+		var lz: float = float(spec[0])
+		var lx: float = get_mountain_trail_x(lz) + float(spec[1])
+		_create_lantern_post(holder, _tm_ground(lx, lz), false)
+
+func _build_tm_moon_pond(holder: Node3D) -> void:
+	# Raised clan-built basin: the retaining wall absorbs the slope, so the
+	# water stays level without touching analytic terrain heights.
+	var center := Vector2(4.0, -45.0)
+	var cy: float = get_terrain_height(center.x, center.y)
+	var root := Node3D.new()
+	root.name = "DamNguyetQuang"
+	root.position = Vector3(center.x, cy, center.y)
+	holder.add_child(root)
+	_add_cyl_mesh(root, Vector3(0.0, -0.25, 0.0), 4.70, 5.35, 2.0, _mats["stone_moss"], Vector3.ZERO, 18)
+	_add_cyl_mesh(root, Vector3(0.0, 0.68, 0.0), 4.88, 4.88, 0.22, _mats["stone"], Vector3.ZERO, 18)
+	_add_cyl_mesh(root, Vector3(0.0, 0.76, 0.0), 4.38, 4.38, 0.12, _mats["stone_dark"], Vector3.ZERO, 18)
+	var water_mat: Material = _make_mat(Color(0.07, 0.42, 0.45), 0.32, 0.0, Color(0.05, 0.40, 0.42), 0.38, "crystal")
+	_add_cyl_mesh(root, Vector3(0.0, 0.84, 0.0), 4.30, 4.30, 0.07, water_mat, Vector3.ZERO, 18)
+	# Pale moon reflection disc drifting on the jade water.
+	var moon_mat: Material = _make_mat(Color(0.92, 0.95, 0.86), 0.30, 0.0, Color(0.80, 0.85, 0.72), 0.55, "crystal")
+	_add_cyl_mesh(root, Vector3(-0.9, 0.90, -0.7), 1.12, 1.12, 0.03, moon_mat, Vector3.ZERO, 18)
+	_add_cyl_mesh(root, Vector3(1.7, 0.895, 1.5), 0.55, 0.55, 0.03, moon_mat, Vector3.ZERO, 14)
+	var garden := Garden.new(7331)
+	garden.lotus(Vector3(2.1, 0.92, -1.6))
+	garden.lotus(Vector3(-2.5, 0.92, 1.8))
+	garden.lotus(Vector3(0.4, 0.92, 2.9))
+	# Rushes and blooms hug the outer foot of the retaining wall.
+	for i in range(22):
+		var ang: float = float(i) * TAU / 22.0 + 0.14
+		var wx: float = center.x + cos(ang) * 5.55
+		var wz: float = center.y + sin(ang) * 5.55
+		var local := Vector3(wx - center.x, get_terrain_height(wx, wz) - cy - 0.12, wz - center.y)
+		garden.tussock(local, 0.55, true)
+		if i % 3 == 0:
+			garden.bloom(local + Vector3.UP * 0.52, 0.16, i % 2 == 0)
+	garden.commit(root, "MoonPondLotus")
+	# Reeds rising from the inner rim.
+	for i in range(9):
+		var ang2: float = 0.6 + float(i) * 0.62
+		var rx: float = cos(ang2) * 3.95
+		var rz: float = sin(ang2) * 3.95
+		_add_cyl_mesh(root, Vector3(rx, 1.25, rz), 0.018, 0.045, 0.95, _mats["bamboo_stalk"], Vector3(sin(ang2) * 0.08, 0.0, cos(ang2) * 0.08), 5)
+		_add_cyl_mesh(root, Vector3(rx, 1.78, rz), 0.05, 0.07, 0.22, _mats["wood_dark"], Vector3.ZERO, 5)
+	_add_omni_light(root, Vector3(0.0, 2.3, 0.0), Color(0.62, 0.85, 0.95), 11.0, 0.50)
+	var body := StaticBody3D.new()
+	body.name = "MoonPondCollider"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	_add_cyl_collider(body, Vector3(0.0, 0.1, 0.0), 4.78, 2.4)
+	# South approach: stepping stones, lanterns, signpost and mossy boulders
+	# buttressing the downhill face of the terrace.
+	for i in range(5):
+		var sx: float = -2.4 + float(i) * 1.25
+		var sz: float = -38.6 - float(i) * 0.55
+		var sp := _tm_ground(sx, sz)
+		_add_cyl_mesh(holder, sp + Vector3.UP * 0.05, 0.58, 0.68, 0.16, _mats["stone"], Vector3.ZERO, 8)
+	_create_lantern_post(holder, _tm_ground(-0.7, -40.9), true)
+	_create_lantern_post(holder, _tm_ground(8.7, -40.9), false)
+	_tm_signpost(holder, _tm_ground(0.3, -38.9), 0.30, ["Đầm Nguyệt Quang", "Nguyệt Quang Cổ tu luyện"])
+	_create_boulder(holder, _tm_ground(-0.6, -42.6), 1.05, true)
+	_create_boulder(holder, _tm_ground(8.9, -43.4), 1.25, true)
+	_create_boulder(holder, _tm_ground(4.2, -39.3), 0.80, true)
+	# Bamboo ring sheltering the pond, open toward the south approach.
+	for spec in [[-6.9, -2.6], [-5.4, -5.6], [-1.8, -7.4], [2.2, -7.6], [5.8, -5.8], [7.4, -2.2], [7.6, 1.8], [-7.5, 1.4]]:
+		var bx: float = center.x + float(spec[0])
+		var bz: float = center.y + float(spec[1])
+		_create_bamboo_clump(holder, _tm_ground(bx, bz))
+
+func _build_tm_bamboo_grove(holder: Node3D) -> void:
+	# Trúc Lâm flanking the switchback: dense west wall, sparse east screen
+	# between the trail and the moon pond.
+	var grove := Node3D.new()
+	grove.name = "TrucLamThanhMao"
+	holder.add_child(grove)
+	for spec in [[-40.0, -7.6], [-43.0, -8.4], [-46.0, -7.8], [-49.0, -8.6], [-52.0, -8.2], [-44.5, 7.2], [-48.5, 7.6]]:
+		var gz: float = float(spec[0])
+		var gx: float = get_mountain_trail_x(gz) + float(spec[1])
+		_create_bamboo_clump(grove, _tm_ground(gx, gz))
+	# Fallen culms and fresh shoots at the grove edge (no colliders).
+	for spec in [[-22.6, -44.6, 0.7], [-20.8, -47.8, -0.4]]:
+		var fp := _tm_ground(float(spec[0]), float(spec[1]))
+		_add_cyl_mesh(grove, fp + Vector3.UP * 0.14, 0.07, 0.10, 4.6, _mats["bamboo_stalk"], Vector3(PI * 0.5, float(spec[2]), 0.0), 7)
+		for j in range(3):
+			var shoot := fp + Vector3(-0.7 + float(j) * 0.7, 0.30, 0.55 - float(j) * 0.3)
+			_add_cone_mesh(grove, shoot, 0.16, 0.62, _mats["bamboo_leaf"])
+
+func _build_tm_rock_cave(holder: Node3D) -> void:
+	# Shallow rock cave east of the upper switchback; the mouth stays open so
+	# the ore vein inside can be reached on foot.
+	var root := Node3D.new()
+	root.name = "HangDaNguyetQuang"
+	root.position = _tm_ground(15.0, -57.0)
+	root.rotation.y = -0.50
+	holder.add_child(root)
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Gateway_Small.gltf", Vector3(0.0, 0.55, 0.0), 0.0, Vector3(0.50, 0.50, 0.44), Color(0.64, 0.71, 0.67))
+	_add_box_mesh(root, Vector3(0.0, 2.1, -1.7), Vector3(3.7, 4.4, 1.1), _make_mat(Color(0.035, 0.045, 0.055), 0.98))
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Column_Broken_Low.gltf", Vector3(-3.1, 0.45, 1.7), 0.4, Vector3(0.5, 0.5, 0.5), Color(0.68, 0.74, 0.70))
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Column_Broken_Low.gltf", Vector3(3.1, 0.45, 1.7), -0.4, Vector3(0.5, 0.5, 0.5), Color(0.68, 0.74, 0.70))
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(-2.2, 2.0, 0.6), 0.3, Vector3(0.9, 0.9, 0.9), Color(0.55, 0.68, 0.52))
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_Vine2.gltf", Vector3(2.2, 1.9, 0.6), -0.3, Vector3(0.9, 0.9, 0.9), Color(0.55, 0.68, 0.52))
+	# Jade crystal clusters glowing in the cave mouth.
+	for spec in [[-1.55, 0.55], [1.6, 0.35], [-1.15, -0.5]]:
+		var cx: float = float(spec[0])
+		var cz: float = float(spec[1])
+		_add_cone_mesh(root, Vector3(cx, 0.55, cz), 0.34, 1.15, _mats["cave_jade"], 6)
+		_add_cone_mesh(root, Vector3(cx + 0.34, 0.36, cz + 0.18), 0.22, 0.72, _mats["cave_jade"], 6)
+		_add_cone_mesh(root, Vector3(cx - 0.30, 0.28, cz - 0.14), 0.17, 0.56, _mats["pool_jade"], 6)
+	# Stone slabs paving the mouth.
+	for i in range(3):
+		_add_cyl_mesh(root, Vector3(-0.8 + float(i) * 0.8, 0.05, 1.9 - float(i) * 0.35), 0.52, 0.62, 0.14, _mats["stone"], Vector3.ZERO, 7)
+	_add_omni_light(root, Vector3(0.0, 1.9, 0.9), Color(0.40, 0.90, 0.72), 8.5, 0.45)
+	var body := StaticBody3D.new()
+	body.name = "RockCaveCollider"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	_add_box_collider(body, Vector3(-2.55, 2.6, -0.2), Vector3(2.1, 5.6, 3.6), Vector3.ZERO)
+	_add_box_collider(body, Vector3(2.55, 2.6, -0.2), Vector3(2.1, 5.6, 3.6), Vector3.ZERO)
+	_add_box_collider(body, Vector3(0.0, 2.6, -1.9), Vector3(3.6, 5.6, 1.0), Vector3.ZERO)
+	_create_boulder(holder, _tm_ground(11.4, -59.6), 1.45, true)
+	_create_boulder(holder, _tm_ground(18.8, -54.6), 1.20, false)
+	_tm_signpost(holder, _tm_ground(11.6, -53.6), -0.35, ["Hang Đá Nguyệt Quang", "Cẩn thận đá rơi"])
+
+func _build_tm_ruined_dais(holder: Node3D) -> void:
+	# Weathered clan dais west of the trail, half-swallowed by pine shade.
+	var root := Node3D.new()
+	root.name = "DaiDaCoThanhMao"
+	root.position = _tm_ground(-27.0, -52.0)
+	root.rotation.y = 0.42
+	holder.add_child(root)
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Temple_Platform.gltf", Vector3(0.0, 0.22, 0.0), 0.0, Vector3(0.30, 0.28, 0.30), Color(0.70, 0.75, 0.71))
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Alcove.gltf", Vector3(0.0, 0.55, -1.6), 0.0, Vector3(0.55, 0.55, 0.55), Color(0.68, 0.73, 0.69))
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Column_Fallen.gltf", Vector3(2.6, 0.35, 1.9), 0.8, Vector3(0.5, 0.5, 0.5), Color(0.72, 0.76, 0.72))
+	_spawn_packed_model(root, "res://assets/models3d/ruins/MR_Wall_Short.gltf", Vector3(-3.4, 0.45, 0.6), 1.25, Vector3(0.48, 0.46, 0.48), Color(0.70, 0.74, 0.70))
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_Vine1.gltf", Vector3(-1.7, 1.6, -1.2), 0.25, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
+	_spawn_packed_model(root, "res://assets/models3d/village/Prop_Vine2.gltf", Vector3(1.8, 1.5, -1.2), -0.25, Vector3(0.85, 0.85, 0.85), Color(0.55, 0.68, 0.52))
+	# Cold incense burner before the alcove.
+	_add_cyl_mesh(root, Vector3(0.0, 0.95, 0.6), 0.42, 0.30, 0.55, _mats["bronze_lacquer"], Vector3.ZERO, 10)
+	_add_cyl_mesh(root, Vector3(0.0, 1.26, 0.6), 0.36, 0.36, 0.08, _mats["stone_dark"], Vector3.ZERO, 10)
+	for i in range(3):
+		var ax: float = -0.14 + float(i) * 0.14
+		_add_cyl_mesh(root, Vector3(ax, 1.55, 0.6), 0.014, 0.014, 0.55, _mats["cloth_red"], Vector3(0.06 * float(i - 1), 0.0, 0.05 * float(i - 1)), 4)
+	var body := StaticBody3D.new()
+	body.name = "RuinedDaisCollider"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	root.add_child(body)
+	_add_box_collider(body, Vector3(0.0, 2.4, -1.7), Vector3(4.4, 5.2, 1.6), Vector3.ZERO)
+	_create_lantern_post(holder, _tm_ground(-24.3, -49.2), false)
+	_tm_signpost(holder, _tm_ground(-24.4, -49.4), 0.50, ["Đài Đá Cổ", "Dấu Cổ liệu quanh đây"])
+	_create_pine_tree(holder, _tm_ground(-31.5, -55.5), 1.25)
+	_create_pine_tree(holder, _tm_ground(-22.8, -55.8), 1.05)

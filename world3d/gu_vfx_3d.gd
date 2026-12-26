@@ -29,8 +29,18 @@ const DURATIONS: Dictionary = {
 	"wing_trail": 0.24,
 	"flight_land": 0.32,
 	"foot_dust": 0.28,
-	"boss_stomp": 0.48
+	"boss_stomp": 0.48,
+	"khai_khieu": 1.15,
+	"cultivation_aura": 0.85,
+	"song_nguyet_cast": 0.34
 }
+
+# Hard caps so stacked casts stay smooth: trail-class effects are dropped
+# first, impacts and self-casts always show. Flash lights share the
+# four-light budget in _add_light (projectile lights join the same group).
+const MAX_LIVE_EFFECTS: int = 40
+const TRAIL_KINDS: Array[String] = ["moon_trail", "fire_trail", "flight_trail", "wing_trail", "speed_afterimage", "foot_dust"]
+const NO_GROUND: float = -9999.0
 
 # Geometry is shared across repeated casts. Each instance fades independently.
 static var _blades: Dictionary[Vector4, ArrayMesh] = {}
@@ -42,6 +52,7 @@ static var _halo: GradientTexture2D
 var kind: String = "moon_muzzle"
 var direction: Vector3 = Vector3.FORWARD
 var empowered: bool = false
+var ground_y: float = NO_GROUND
 var age: float = 0.0
 var duration: float = 0.25
 
@@ -50,18 +61,22 @@ var _pieces: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
 
 ## Spawns a 3D Gu VFX node at `at` under `parent` and returns the instance.
-static func spawn(parent: Node, at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_empowered: bool = false) -> GuVfx3D:
+static func spawn(parent: Node, at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_empowered: bool = false, ground_height: float = NO_GROUND) -> GuVfx3D:
 	if parent == null:
+		return null
+	if fx_kind in TRAIL_KINDS and parent.is_inside_tree() and parent.get_tree().get_node_count_in_group(&"gu_vfx") >= MAX_LIVE_EFFECTS:
 		return null
 	var fx: GuVfx3D = new()
 	parent.add_child(fx)
-	fx.configure(at, fx_kind, dir, is_empowered)
+	fx.add_to_group(&"gu_vfx")
+	fx.configure(at, fx_kind, dir, is_empowered, ground_height)
 	return fx
 
 ## Configures the effect type, world position, facing direction, and empowered state.
-func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_empowered: bool = false) -> void:
+func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_empowered: bool = false, ground_height: float = NO_GROUND) -> void:
 	position = at
 	kind = fx_kind
+	ground_y = ground_height
 	direction = dir.normalized() if dir.length_squared() > 0.0001 else Vector3.FORWARD
 	empowered = is_empowered
 	age = 0.0
@@ -78,7 +93,7 @@ func configure(at: Vector3, fx_kind: String, dir: Vector3 = Vector3.FORWARD, is_
 	if kind in ["punch", "punch_2", "kick", "melee_contact", "moon_muzzle", "fire_muzzle", "moon_trail", "fire_trail", "flight_trail", "wing_trail"]:
 		_root.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
 	# Self casts arrive at the torso. Their geometry is measured from the feet.
-	if kind in ["speed_burst", "jade_activate", "jade_shatter", "strength_burst", "sword_launch", "wing_launch"]:
+	if kind in ["speed_burst", "jade_activate", "jade_shatter", "strength_burst", "sword_launch", "wing_launch", "khai_khieu", "cultivation_aura"]:
 		_root.position.y = -0.78
 	_build_effect()
 	_update_visuals(0.0)
@@ -281,10 +296,24 @@ func _build_effect() -> void:
 			_build_foot_dust()
 		"boss_stomp":
 			_build_boss_stomp()
+		"khai_khieu":
+			_build_khai_khieu()
+		"cultivation_aura":
+			_build_cultivation_aura()
+		"song_nguyet_cast":
+			_build_song_nguyet_cast()
 		_:
 			_build_moon_muzzle()
 
 func _add_halo(at: Vector3, tint: Color, diameter: float) -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * diameter
+	var mat := _add_piece(quad, tint, at, Vector3.ZERO, Vector3.ONE * 0.55, Vector3.ONE)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.albedo_texture = halo_texture()
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+
+static func halo_texture() -> GradientTexture2D:
 	if _halo == null:
 		_halo = GradientTexture2D.new()
 		_halo.width = 64
@@ -294,11 +323,19 @@ func _add_halo(at: Vector3, tint: Color, diameter: float) -> void:
 		_halo.fill_to = Vector2(1.0, 0.5)
 		_halo.gradient = Gradient.new()
 		_halo.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	return _halo
+
+# Expanding ring + soft glow disc projected on the terrain under an impact,
+# so a hit reads at gameplay camera height even when it lands mid-body.
+func _add_ground_ring(color: Color, reach: float) -> void:
+	if ground_y <= NO_GROUND + 1.0:
+		return
+	var local_y: float = ground_y - position.y + 0.07 - _root.position.y
+	_add_torus(0.46, 0.52, Color(color, 0.80), Vector3(0.0, local_y, 0.0), Vector3.ZERO, Vector3.ONE * 0.35, Vector3(reach, 1.0, reach), 2.4, 0.05)
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * diameter
-	var mat := _add_piece(quad, tint, at, Vector3.ZERO, Vector3.ONE * 0.55, Vector3.ONE)
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_texture = _halo
+	quad.size = Vector2.ONE * reach * 1.15
+	var mat := _add_piece(quad, Color(color, 0.34), Vector3(0.0, local_y + 0.012, 0.0), Vector3(-PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.4, Vector3.ONE, Vector3.ZERO, Vector3.ZERO, 1.6, 0.05)
+	mat.albedo_texture = halo_texture()
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 
 # Short crossed glints mark contact while leaving the target readable.
@@ -362,6 +399,9 @@ func _build_moon_muzzle() -> void:
 		mote.height = 0.12
 		var v := Vector3(sin(a), randf_range(-0.25, 0.35), -cos(a)) * randf_range(2.2, 3.8)
 		_add_piece(mote, cyan, Vector3(0.0, 0.0, -0.1), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, v, Vector3.ZERO, 2.5)
+	_add_halo(Vector3(0.0, 0.0, -0.12), Color(cyan, 0.42), 1.55)
+	var ring_col := Color(1.0, 0.84, 0.42, 0.85) if empowered else Color(ice, 0.55)
+	_add_torus(0.30, 0.345, ring_col, Vector3(0.0, 0.0, -0.18), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE * 0.55, Vector3.ONE * 1.9, 2.6)
 	_add_light(cyan, 1.8, 3.5, Vector3(0.0, 0.1, -0.2))
 
 # Twelve tapered rays, one shared surface. A clear center keeps the target visible.
@@ -401,7 +441,8 @@ func _build_fizzle() -> void:
 
 func _build_moon_impact() -> void:
 	var cyan := Color(0.12, 0.71, 1, 0.92)
-	var ice := Color(0.94, 1.0, 1.0, 0.96)
+	var ice := Color(1.0, 0.88, 0.52, 0.96) if empowered else Color(0.94, 1.0, 1.0, 0.96)
+	_add_ground_ring(cyan, 2.3)
 	_add_torus(0.514, 0.56, Color(cyan, 0.78), Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.4, Vector3.ONE * 3.2, 2.8, 0.13)
 	_add_halo(Vector3.ZERO, Color(cyan, 0.64), 3.0)
 	_add_flash(Vector3.ZERO, ice, 2.1)
@@ -420,6 +461,16 @@ func _build_moon_impact() -> void:
 func _build_moon_trail() -> void:
 	var cyan := Color(0.12, 0.80, 1.0, 0.61)
 	_add_crescent_arc(0.70, 2.5, 6, 0.13, cyan, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.42, Vector3.BACK * 0.8)
+	_add_halo(Vector3.ZERO, Color(cyan, 0.30), 1.35)
+	if empowered:
+		var streak := Vector3(0.055, 1.5, 0.055)
+		_add_piece(facet_mesh(), Color(1.0, 0.86, 0.46, 0.80), Vector3(0.0, 0.0, 0.42), Vector3(PI * 0.5, 0.0, 0.0), streak, streak * 0.15, Vector3(0.0, 0.35, 1.6), Vector3.ZERO, 2.8)
+	for i in range(2):
+		var mote := _small_sphere()
+		mote.radius = 0.045
+		mote.height = 0.09
+		var side := float(i * 2 - 1)
+		_add_piece(mote, Color(0.75, 0.96, 1.0, 0.85), Vector3(side * 0.34, 0.10 * side, 0.30), Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.25, Vector3(side * 0.7, 0.85, 1.9), Vector3.ZERO, 2.6)
 	for side: float in [-1.0, 1.0]:
 		var size := Vector3(0.075, 1.65, 0.075)
 		var shift := Vector3(side * 0.62, 0, 0.48)
@@ -445,6 +496,7 @@ func _build_fire_muzzle() -> void:
 func _build_fire_impact() -> void:
 	var red_orange := Color(0.96, 0.28, 0.08, 0.86)
 	var gold := Color(1.0, 0.78, 0.24, 0.95)
+	_add_ground_ring(Color(1.0, 0.46, 0.10), 2.5)
 	_add_halo(Vector3.ZERO, Color(1.0, 0.32, 0.04, 0.95), 3.6)
 	_add_flash(Vector3.ZERO, Color(1, 0.96, 0.65), 2.4)
 	_add_piece(_burst_mesh(), gold, Vector3.ZERO, Vector3.ZERO, Vector3.ONE * 0.62, Vector3.ONE * 2.7)
@@ -582,7 +634,7 @@ func _build_sword_launch() -> void:
 	var cyan := Color("59f6e8e6")
 	var core := Color("ebfffbf6")
 	_add_wind_ring(cyan, 0.15)
-	_add_piece(_burst_mesh(), Color("ffe39ecc"), Vector3.UP * 0.1, Vector3.ZERO, Vector3.ONE * 0.45, Vector3.ONE * 2.0)
+	_add_torus(0.55, 0.62, Color(cyan, 0.75), Vector3.UP * 0.07, Vector3.ZERO, Vector3.ONE * 0.5, Vector3.ONE * 2.7, 2.4)
 	_add_torus(0.514, 0.56, cyan, Vector3.UP * 0.25, Vector3.ZERO, Vector3.ONE * 1.8, Vector3.ONE * 0.24, 2.0, 0.18)
 	# A pair of outward-canted spirit blades frames the rider, clear of the head.
 	for side: float in [-1.0, 1.0]:
@@ -597,7 +649,7 @@ func _build_sword_launch() -> void:
 func _build_wing_launch() -> void:
 	var white := Color(0.94, 0.96, 0.90, 0.88)
 	var sky := Color(0.76, 0.92, 0.96, 0.80)
-	_add_wind_ring(Color("78edc899"), 0.10)
+	_add_torus(0.55, 0.62, Color(0.72, 0.96, 0.88, 0.70), Vector3.UP * 0.07, Vector3.ZERO, Vector3.ONE * 0.5, Vector3.ONE * 2.7, 2.3)
 	for side in [-1.0, 1.0]:
 		for i in range(3):
 			var size := Vector3(0.26, 1.65 - i * 0.21, 0.14)
@@ -609,19 +661,18 @@ func _build_wing_launch() -> void:
 func _build_flight_trail() -> void:
 	# Local +Z follows the wake, including when flying backwards or vertically.
 	var wings := kind == "wing_trail"
-	var color := Color("94ffde9a") if wings else Color("77c9ffa8")
+	var color := Color("7df5d8d9") if wings else Color("6fc4ffd9")
 	var length := 2.0 if empowered else 1.25
 	var width := 0.88 if wings else 0.21
 	for side: float in [-1.0, 1.0]:
 		var origin := Vector3(side * width, 0.0, length * 0.48)
-		var size := Vector3(0.08, length, 0.048)
+		var size := Vector3(0.115, length, 0.06)
 		var velocity := Vector3(side * (0.65 if wings else 0.18), 0, 2.2)
 		var roll := side * (0.24 if wings else 0.05)
 		_add_piece(facet_mesh(), color, origin, Vector3(PI * 0.5, roll, 0), size, size * Vector3(0.12, 1.5, 0.12), velocity)
-	if empowered or absf(direction.y) > 0.28:
-		var glint := Color("ffe9a9be") if empowered else Color("ddf9ffb0")
-		var scale_from := Vector3(0.62, 0.62, 0.5)
-		_add_crescent_arc(width, 2.6, 5, 0.065, glint, Vector3.BACK * 0.6, Vector3(PI * 0.5, 0, 0), scale_from, Vector3.ONE, Vector3.BACK * 4.0)
+	var ribbon := Vector3(0.07, length * 1.15, 0.045)
+	var ribbon_col := Color(1.0, 0.90, 0.62, 0.85) if empowered else (Color(0.92, 1.0, 0.97, 0.72) if wings else Color(0.82, 0.96, 1.0, 0.78))
+	_add_piece(facet_mesh(), ribbon_col, Vector3(0.0, -0.04, length * 0.52), Vector3(PI * 0.5, 0.0, 0.0), ribbon, ribbon * Vector3(0.10, 1.45, 0.10), Vector3(0.0, 0.22, 2.0), Vector3.ZERO, 2.6)
 
 func _add_wind_ring(color: Color, height: float) -> void:
 	for side: float in [-1.0, 1.0]:
@@ -661,3 +712,63 @@ func _build_boss_stomp() -> void:
 		var vel := Vector3(cos(a) * randf_range(2.2, 4.5), randf_range(2.4, 4.4), sin(a) * randf_range(2.2, 4.5))
 		_add_piece(chunk, amber if i % 2 == 0 else crimson, orig, Vector3(randf(), a, randf()), Vector3.ONE, Vector3.ONE * 0.35, vel, Vector3(4.0, 3.0, 5.0), 2.5)
 	_add_light(amber, 3.4, 7.0, Vector3(0.0, 0.9, 0.0))
+
+# Khai Khieu: the aperture opens. A gold ground seal, a soft pillar of
+# moonlight, a crescent turning above the head and motes spiralling up.
+# Sixteen pieces and one budgeted light, once per character.
+func _build_khai_khieu() -> void:
+	var gold := Color(1.0, 0.84, 0.42, 0.92)
+	var moon := Color(0.62, 0.93, 1.0, 0.90)
+	var silver := Color(0.94, 1.0, 1.0, 0.96)
+	_add_torus(0.86, 0.92, gold, Vector3.UP * 0.07, Vector3.ZERO, Vector3.ONE * 0.45, Vector3(2.55, 1.0, 2.55), 2.7)
+	_add_torus(0.65, 0.70, moon, Vector3.UP * 0.10, Vector3.ZERO, Vector3.ONE * 0.45, Vector3(2.2, 1.0, 2.2), 2.5, 0.14)
+	_add_torus(0.44, 0.50, silver, Vector3.UP * 0.13, Vector3.ZERO, Vector3.ONE * 0.4, Vector3(1.55, 1.0, 1.55), 2.6, 0.28)
+	var pillar := CylinderMesh.new()
+	pillar.top_radius = 0.42
+	pillar.bottom_radius = 0.66
+	pillar.height = 3.3
+	pillar.radial_segments = 14
+	var pillar_mat := _add_piece(pillar, Color(0.78, 0.94, 1.0, 0.10), Vector3.UP * 1.65, Vector3.ZERO, Vector3(0.55, 0.25, 0.55), Vector3(1.05, 1.0, 1.05), Vector3.ZERO, Vector3(0.0, 1.6, 0.0), 1.7, 0.08)
+	pillar_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_add_halo(Vector3.UP * 1.25, Color(moon, 0.27), 3.1)
+	_add_crescent_arc(0.66, 2.55, 8, 0.13, silver, Vector3.UP * 2.42, Vector3(0.30, 0.0, 0.0), Vector3.ONE * 0.5, Vector3.ONE * 1.12, Vector3.UP * 0.35, 2.6, 3.0)
+	_add_crescent_arc(0.50, 2.3, 7, 0.07, gold, Vector3.UP * 2.42, Vector3(0.30, PI, 0.0), Vector3.ONE * 0.5, Vector3.ONE * 1.12, Vector3.UP * 0.35, -2.6, 2.8)
+	for i in range(10):
+		var a: float = TAU * float(i) / 10.0
+		var mote := _small_sphere()
+		mote.radius = 0.05
+		mote.height = 0.10
+		var origin := Vector3(cos(a) * 0.85, 0.18, sin(a) * 0.85)
+		var vel := Vector3(-sin(a) * 1.5, 2.35, cos(a) * 1.5)
+		_add_piece(mote, gold if i % 2 == 0 else moon, origin, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.3, vel, Vector3.ZERO, 2.8, float(i % 5) * 0.07)
+	_add_light(Color(1.0, 0.88, 0.55), 2.6, 6.2, Vector3.UP * 1.3)
+
+# Cultivation aura while absorbing a primeval stone: essence spirals inward
+# and up into the aperture. No light of its own; the caller re-spawns it on
+# a slow timer, so at most two overlap.
+func _build_cultivation_aura() -> void:
+	var teal := Color(0.45, 0.98, 0.78, 0.85)
+	var pale := Color(0.82, 1.0, 0.92, 0.80)
+	var gold := Color(1.0, 0.88, 0.55, 0.85)
+	_add_torus(0.80, 0.90, Color(teal, 0.72), Vector3.UP * 0.07, Vector3.ZERO, Vector3(1.9, 1.0, 1.9), Vector3(0.85, 1.0, 0.85), 2.3)
+	_add_torus(0.52, 0.58, Color(pale, 0.60), Vector3.UP * 0.34, Vector3(0.16, 0.0, 0.10), Vector3.ONE * 1.25, Vector3.ONE * 0.62, 2.2, 0.16)
+	_add_halo(Vector3.UP * 0.95, Color(teal, 0.26), 2.0)
+	for i in range(8):
+		var a: float = TAU * float(i) / 8.0 + 0.4
+		var mote := _small_sphere()
+		mote.radius = 0.06
+		mote.height = 0.12
+		var origin := Vector3(cos(a) * 1.12, 0.22 + float(i % 3) * 0.22, sin(a) * 1.12)
+		var vel := Vector3(-cos(a) * 1.05 - sin(a) * 0.85, 1.55, -sin(a) * 1.05 + cos(a) * 0.85)
+		_add_piece(mote, gold if i % 3 == 0 else teal, origin, Vector3.ZERO, Vector3.ONE, Vector3.ONE * 0.35, vel, Vector3.ZERO, 2.6, float(i % 4) * 0.09)
+
+# Song Nguyet cast flare: twin mirrored crescents announce the pair before
+# the blades separate. The projectiles carry the gold accent from here.
+func _build_song_nguyet_cast() -> void:
+	var moon := Color(0.45, 0.92, 0.99, 0.90)
+	var gold := Color(1.0, 0.86, 0.46, 0.92)
+	for side: float in [-1.0, 1.0]:
+		var tilt := Vector3(0.0, side * 0.42, side * 0.55)
+		_add_crescent_arc(0.58, 2.45, 7, 0.12, moon, Vector3(side * 0.34, 0.05, -0.22), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.45, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 2.9)
+		_add_crescent_arc(0.44, 2.2, 6, 0.05, gold, Vector3(side * 0.34, 0.05, -0.26), tilt, Vector3.ONE * 0.6, Vector3.ONE * 1.45, Vector3(side * 0.9, 0.25, -1.6), side * 2.2, 3.0)
+	_add_halo(Vector3(0.0, 0.05, -0.25), Color(moon, 0.40), 1.9)

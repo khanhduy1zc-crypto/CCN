@@ -65,6 +65,7 @@ var _wing_l: Node3D
 var _wing_r: Node3D
 var _sword_mount: Node3D
 var _shadow: MeshInstance3D
+var _flight_ground_ring: MeshInstance3D
 
 var _horizontal_vel: Vector3 = Vector3.ZERO
 var _hover_altitude: float = 0.0
@@ -118,6 +119,7 @@ func _ready() -> void:
 	_shadow = rig["shadow"]
 	_build_aim_chevron()
 	_collect_materials(visual_root)
+	_build_flight_ground_ring()
 
 func _build_aim_chevron() -> void:
 	_aim_marker = Node3D.new()
@@ -147,6 +149,30 @@ func _build_aim_chevron() -> void:
 		if not outer:
 			chevron.scale = Vector3.ONE * 0.69
 		_aim_marker.add_child(chevron)
+
+# Faint gold marker on the terrain under a flying rider: it pins the
+# landing spot and sells the altitude. It is a ground marker, never an
+# outline on the character, and it hides again near the ground.
+func _build_flight_ground_ring() -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.46
+	torus.outer_radius = 0.56
+	torus.rings = 36
+	torus.ring_segments = 6
+	_flight_ground_ring = MeshInstance3D.new()
+	_flight_ground_ring.name = "FlightGroundRing"
+	_flight_ground_ring.mesh = torus
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.90, 0.62, 0.58)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.86, 0.52)
+	mat.emission_energy_multiplier = 1.1
+	_flight_ground_ring.material_override = mat
+	_flight_ground_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flight_ground_ring.visible = false
+	add_child(_flight_ground_ring)
 
 func _collect_materials(node: Node) -> void:
 	for child in node.get_children():
@@ -495,8 +521,18 @@ func _physics_process(delta: float) -> void:
 
 	if _shadow != null:
 		_shadow.position.y = -air_height + 0.03
-		var alt_ratio: float = clampf(air_height / 9.5, 0.0, 0.50)
-		_shadow.scale = Vector3(0.44 * (1.0 - alt_ratio), 1.0, 0.44 * (1.0 - alt_ratio))
+		var alt_ratio: float = clampf(air_height / 7.5, 0.0, 1.0)
+		var disc: float = lerpf(0.52, 0.34, alt_ratio)
+		_shadow.scale = Vector3(disc, 1.0, disc)
+		var shadow_mat := _shadow.material_override as StandardMaterial3D
+		if shadow_mat != null:
+			shadow_mat.albedo_color.a = lerpf(0.36, 0.20, alt_ratio)
+	if _flight_ground_ring != null:
+		_flight_ground_ring.visible = air_height > 0.6
+		if _flight_ground_ring.visible:
+			_flight_ground_ring.position.y = -air_height + 0.055
+			var pulse: float = 1.0 + sin(anim_time * 4.5) * 0.05
+			_flight_ground_ring.scale = Vector3(pulse, 1.0, pulse)
 
 	var ref_speed: float = RUN_SPEED if running else WALK_SPEED
 	_animate_procedural(delta, anim_state, actual_speed / maxf(ref_speed, 0.1), mode, actually_moved)

@@ -472,14 +472,16 @@ func _update_player_auras(delta: float) -> void:
 		_speed_aura_ring.visible = gu_system.has_buff("speed")
 		if _speed_aura_ring.visible:
 			_speed_aura_ring.rotation.y -= delta * 4.5
+			_speed_aura_ring.scale = Vector3.ONE * (1.0 + sin(elapsed * 9.0) * 0.05)
 	if _absorb_aura_ring != null:
 		_absorb_aura_ring.visible = save_data.cultivation.absorbing
 		if _absorb_aura_ring.visible:
 			_absorb_aura_ring.rotation.y += delta * 3.0
+			_absorb_aura_ring.scale = Vector3.ONE * (1.0 + sin(elapsed * 5.0) * 0.07)
 			_absorb_fx_timer -= delta
 			if _absorb_fx_timer <= 0.0:
-				_absorb_fx_timer = 0.32
-				GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.8, 0.0), "heal_bloom")
+				_absorb_fx_timer = 0.42
+				GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.8, 0.0), "cultivation_aura")
 
 	_trail_fx_timer -= delta
 	if _trail_fx_timer <= 0.0:
@@ -820,7 +822,7 @@ func _talk_to(info: Dictionary) -> void:
 		"shop":
 			lines = ["Linh thảo tươi, Cổ liệu thô. Nguyên thạch trao tay, hàng trao tay.", "Các Cổ di chuyển chỉ phù hợp ngoài trại, nơi đủ khoảng trống."]
 			options = _shop_dialog_options()
-		"herbalist", "guard", "hunter", "cave":
+		"herbalist", "guard", "hunter", "cave", "thanh_mao_patrol", "moon_pond":
 			var lore_dlg: Dictionary = StoryQuestsScript.npc_dialog(special, info, save_data)
 			lines = lore_dlg.get("lines", ["Thanh Mao Sơn gần đây nhiều dị động."])
 			options = lore_dlg.get("options", [])
@@ -856,7 +858,7 @@ func apply_dialog_choice(action_id: String) -> void:
 			save_data.inventory.equip("nguyet_quang", 1, gu_system.database)
 			save_data.inventory.equip("trinh_sat", 2, gu_system.database)
 			save_data.quest_progress["khai_khieu"] = true
-			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "heal_bloom")
+			GuVfx3DScript.spawn(actors_root, player.global_position + Vector3(0.0, 0.9, 0.0), "khai_khieu")
 			save_now(false)
 			hud.show_aperture()
 			_notice("Khai Khiếu thành công: Tư chất Bính 44%, nhận Nguyệt Quang Cổ")

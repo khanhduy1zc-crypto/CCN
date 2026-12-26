@@ -31,11 +31,14 @@ static func unlock(save: SaveData021, database: Dictionary) -> String:
 
 static func twin_moons(game, origin: Vector3, aim: Vector3) -> void:
 	# A close enemy can intercept both blades. At range they cover two lanes.
+	# Empowered visuals (gold edge, twin cast flare) mark Song Nguyet apart
+	# from a plain Nguyet Quang blade; damage is unchanged.
+	Fx.spawn(game.actors_root, origin, "song_nguyet_cast", aim, true)
 	for side in [-1.0, 1.0]:
 		var direction := aim.rotated(Vector3.UP, side * deg_to_rad(9.0))
 		var moon := Moon.new()
 		game.actors_root.add_child(moon)
-		moon.configure(game, origin + direction * 0.7, direction, "moon", 17.0)
+		moon.configure(game, origin + direction * 0.7, direction, "moon", 17.0, true)
 
 static func needle(game, origin: Vector3, aim: Vector3) -> void:
 	var end := origin + aim * 18.0

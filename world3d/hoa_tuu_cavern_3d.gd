@@ -121,7 +121,7 @@ func is_walkable_world(where: Variant, traversal_mode: String = "ground") -> boo
 	return not is_water_blocked(wx, wz, traversal_mode != "ground")
 
 func allows_aerial() -> bool:
-	return true
+	return false
 
 func spawn_point(_entry: String = "start") -> Vector3:
 	return Vector3(0.0, get_walkable_height(0.0, 30.0), 30.0)

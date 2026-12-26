@@ -879,7 +879,9 @@ func show_dialog(person_name: String, lines: Array, options: Array, npc_info: Di
 	else:
 		var insignia: Label = _label("◈", 35)
 		portrait_column.add_child(insignia)
-	var role_label: Label = _label(str(npc_info.get("role", "Tộc nhân")), 13)
+	var role_names: Dictionary = {"elder": "Gia lão học đường", "guard": "Hộ vệ sơn trại", "merchant": "Thương nhân", "herbalist": "Dược sư", "waiter": "Tiểu nhị", "smith": "Thợ rèn", "cultivator": "Cổ sư", "villager": "Tộc nhân"}
+	var role_key: String = str(npc_info.get("role", "villager")).to_lower()
+	var role_label: Label = _label(str(role_names.get(role_key, "Tộc nhân")), 13)
 	role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	role_label.custom_minimum_size.x = 104.0
 	portrait_column.add_child(role_label)

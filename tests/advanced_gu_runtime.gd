@@ -44,9 +44,18 @@ func _run() -> void:
 			var fx := GuVfx3D.spawn(stage, Vector3(i, 0, 0), kind)
 			_check(not fx._pieces.is_empty(), "Light budget hid a skill")
 	_check(get_node_count_in_group(&"gu_flash") == 4, "Unbounded simultaneous flashes")
-	for i in 33:
+	for kind in ["khai_khieu", "cultivation_aura", "song_nguyet_cast"]:
+		var fx := GuVfx3D.spawn(stage, Vector3.ZERO, kind, Vector3.FORWARD, true, -0.9)
+		_check(fx != null and not fx._pieces.is_empty(), "Missing Gu ceremony effect " + kind)
+	_check(get_node_count_in_group(&"gu_flash") <= 4, "Ceremony broke the light budget")
+	var trails := 0
+	for i in 60:
+		if GuVfx3D.spawn(stage, Vector3(i, 0, 0), "flight_trail", Vector3.FORWARD) != null:
+			trails += 1
+	_check(trails == 0, "Trails spawned past the live cap")
+	for i in 80:
 		await process_frame
-	_check(stage.get_child_count() == 0 and get_node_count_in_group(&"gu_flash") == 0, "Effect or flash leaked")
+	_check(stage.get_child_count() == 0 and get_node_count_in_group(&"gu_flash") == 0 and get_node_count_in_group(&"gu_vfx") == 0, "Effect or flash leaked")
 	stage.queue_free()
 	_open()
 	game.apply_dialog_choice("awaken")

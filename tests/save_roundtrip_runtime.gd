@@ -82,6 +82,8 @@ func _run() -> void:
 	_check(is_equal_approx(game.gu_system.shield_cooldown, 10.5), "Lost shield cooldown")
 	_check(is_equal_approx(game.gu_system.buffs.get("strength", 0.0), 14.5), "Lost active strength buff")
 	_check(is_equal_approx(game.save_data.inventory.cooldown_until.get("cuong_luc", 0.0), 7.5), "Wrong remaining skill cooldown")
+	# Flight is banned inside the cavern, so verify airborne reload outdoors.
+	game._switch_world_3d("co_nguyet_trai")
 	game.save_data.inventory.obtain_gu("canh_duc")
 	game.save_data.inventory.equip("canh_duc", 5, game.gu_system.database)
 	game.use_gu(5)
